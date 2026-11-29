@@ -292,6 +292,8 @@ PGDATABASE=twenty
 {{ with nomadVar "nomad/jobs/crm-staging" }}
 APP_SECRET={{ .APP_SECRET }}
 HUB_API_SECRET={{ .HUB_API_SECRET }}
+# VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
+VERIDIAN_HMAC_REQUIRE_V2=true
 PGPASSWORD={{ .POSTGRES_PASSWORD }}
 PG_DATABASE_URL=postgres://twenty:{{ .POSTGRES_PASSWORD }}@127.0.0.1:5432/twenty
 REDIS_URL=redis://:{{ sha256Hex (printf "crm-redis-%s" .POSTGRES_PASSWORD) }}@{{ env "NOMAD_HOST_IP_http" }}:${var.redis_port}

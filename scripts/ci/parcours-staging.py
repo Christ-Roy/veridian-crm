@@ -50,12 +50,22 @@ def gql(requete, variables, jeton=None, origine=None):
     return donnees["data"]
 
 
+def entetes_v2(methode, url, corps=b""):
+    """Signature v2 du Hub (CONTRAT-HUB §6.1) : ts, méthode, chemin, requête, empreinte du corps ; seule acceptée sous REQUIRE_V2."""
+    t = str(int(time.time() * 1000))
+    u = urllib.parse.urlparse(url)
+    canon = "\n".join([t, methode.upper(), u.path, u.query, hashlib.sha256(corps).hexdigest()])
+    return {"X-Veridian-Timestamp": t, "X-Veridian-Sig-Version": "2",
+            "X-Veridian-Hub-Signature": hmac.new(SECRET.encode(), canon.encode(), hashlib.sha256).hexdigest()}
+
+
 def signe(chemin, charge, signer=True):
     corps = json.dumps(charge).encode()
-    t = str(int(time.time() * 1000))
-    entetes = {"Content-Type": "application/json", "X-Veridian-Timestamp": t}
+    entetes = {"Content-Type": "application/json"}
     if signer:
-        entetes["X-Veridian-Hub-Signature"] = hmac.new(SECRET.encode(), f"{t}.".encode() + corps, hashlib.sha256).hexdigest()
+        entetes.update(entetes_v2("POST", BASE + chemin, corps))
+    else:
+        entetes["X-Veridian-Timestamp"] = str(int(time.time() * 1000))
     return http(BASE + chemin, corps, entetes)
 
 
@@ -88,9 +98,8 @@ def nettoyer():
         return
     nettoye.append(True)
     for locataire, _ in locataires:
-        t = str(int(time.time() * 1000))
-        s = hmac.new(SECRET.encode(), f"{t}.".encode(), hashlib.sha256).hexdigest()
-        req = urllib.request.Request(f"{BASE}/api/tenants/{locataire}", headers={"X-Veridian-Timestamp": t, "X-Veridian-Hub-Signature": s}, method="DELETE")
+        url = f"{BASE}/api/tenants/{locataire}"
+        req = urllib.request.Request(url, headers=entetes_v2("DELETE", url), method="DELETE")
         try:
             with urllib.request.urlopen(req, timeout=240) as r:
                 print("espace retiré", locataire, r.status, flush=True)
@@ -147,10 +156,8 @@ code, texte = signe("/api/hub/users/sync", {"hub_user_id": str(uuid.uuid4()), "n
 controle("sync inconnu : 404 user_not_in_app", code == 404 and "user_not_in_app" in texte, f"{code} {texte[:80]}")
 
 
-def lecture(chemin, charge_signee):
-    t = str(int(time.time() * 1000))
-    signature = hmac.new(SECRET.encode(), f"{t}.{charge_signee}".encode(), hashlib.sha256).hexdigest()
-    return http(BASE + chemin, None, {"X-Veridian-Timestamp": t, "X-Veridian-Hub-Signature": signature})
+def lecture(chemin, charge_signee=None):
+    return http(BASE + chemin, None, entetes_v2("GET", BASE + chemin))
 
 
 code, _ = http(BASE + "/api/hub/users")

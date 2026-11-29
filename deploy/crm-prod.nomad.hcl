@@ -275,6 +275,8 @@ AUTH_GOOGLE_CLIENT_SECRET={{ .AUTH_GOOGLE_CLIENT_SECRET }}
 AUTH_GOOGLE_APIS_CALLBACK_URL={{ .AUTH_GOOGLE_APIS_CALLBACK_URL }}
 APP_SECRET={{ .APP_SECRET }}
 HUB_API_SECRET={{ .HUB_API_SECRET }}
+# VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
+VERIDIAN_HMAC_REQUIRE_V2=true
 PGPASSWORD={{ .PG_SAAS_PASSWORD }}
 PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}
 REDIS_URL=redis://:{{ .REDIS_PASSWORD }}@${var.redis_hote}:${var.redis_port}

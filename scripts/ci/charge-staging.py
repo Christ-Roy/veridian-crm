@@ -6,7 +6,7 @@ L'espace et son compte sont retirés à la fin. Le chiffre vaut pour la machine 
 Usage : HUB_API_SECRET=... charge-staging.py <url> [nb-societes] [secondes-par-palier]
 Sortie : 0 mesure rendue · 1 erreurs au-delà de 1 % à un palier · 2 mesure non aboutie
 """
-import atexit, hashlib, hmac, json, os, re, signal, statistics, sys, threading, time, urllib.error, urllib.request, uuid
+import atexit, hashlib, hmac, json, os, re, signal, statistics, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
@@ -33,11 +33,19 @@ def appel(url, corps=None, entetes=None, methode=None):
         return e.code, e.read().decode()
 
 
+def entetes_v2(methode, url, corps=b""):
+    """Signature v2 du Hub (CONTRAT-HUB §6.1) : ts, méthode, chemin, requête, empreinte du corps ; seule acceptée sous REQUIRE_V2."""
+    t = str(int(time.time() * 1000))
+    u = urllib.parse.urlparse(url)
+    canon = "\n".join([t, methode.upper(), u.path, u.query, hashlib.sha256(corps).hexdigest()])
+    return {"X-Veridian-Timestamp": t, "X-Veridian-Sig-Version": "2",
+            "X-Veridian-Hub-Signature": hmac.new(SECRET.encode(), canon.encode(), hashlib.sha256).hexdigest()}
+
+
 def signe(chemin, charge=None, methode=None):
     corps = json.dumps(charge).encode() if charge is not None else b""
-    t = str(int(time.time() * 1000))
-    entetes = {"Content-Type": "application/json", "X-Veridian-Timestamp": t,
-               "X-Veridian-Hub-Signature": hmac.new(SECRET.encode(), f"{t}.".encode() + corps, hashlib.sha256).hexdigest()}
+    methode_reelle = methode or ("POST" if charge is not None else "GET")
+    entetes = {"Content-Type": "application/json", **entetes_v2(methode_reelle, BASE + chemin, corps)}
     return appel(BASE + chemin, corps if charge is not None else None, entetes, methode)
 
 
