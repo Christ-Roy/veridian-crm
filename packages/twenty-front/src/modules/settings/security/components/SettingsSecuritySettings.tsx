@@ -2,7 +2,7 @@ import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
 import { authProvidersState } from '@/client-config/states/authProvidersState';
 import { isClickHouseConfiguredState } from '@/client-config/states/isClickHouseConfiguredState';
 import { isMultiWorkspaceEnabledState } from '@/client-config/states/isMultiWorkspaceEnabledState';
-import { SettingsEnterpriseFeatureGateCard } from '@/settings/components/SettingsEnterpriseFeatureGateCard';
+import { SettingsSsoVeridianHubCard } from '@/settings/security/components/SettingsSsoVeridianHubCard';
 import { SettingsOptionCardContentButton } from '@/settings/components/SettingsOptions/SettingsOptionCardContentButton';
 import { SettingsOptionCardContentCounter } from '@/settings/components/SettingsOptions/SettingsOptionCardContentCounter';
 import { SettingsRoleDefaultRole } from '@/settings/roles/components/SettingsRolesDefaultRole';
@@ -32,7 +32,6 @@ import {
   BillingEntitlementKey,
   UpdateWorkspaceDocument,
 } from '~/generated-metadata/graphql';
-import { OrganizationAdornment } from '@/settings/enterprise/components/OrganizationAdornment';
 
 import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
 import { checkIfBillingEntitlementIsEnabledOnWorkspace } from '@/workspace/utils/checkIfBillingEntitlementIsEnabledOnWorkspace';
@@ -152,7 +151,6 @@ export const SettingsSecuritySettings = () => {
   const isEventLogsEnabled = hasAuditLogsEntitlement && isClickHouseConfigured;
   const minEventLogRetentionInDays = EVENT_LOG_RETENTION.minInDays;
   const maxEventLogRetentionInDays = EVENT_LOG_RETENTION.maxInDays;
-  const proPlanEventLogRetentionInHours = EVENT_LOG_RETENTION.proPlanInHours;
   const hasSsoEntitlement =
     currentWorkspace?.billingEntitlements?.some(
       (entitlement) =>
@@ -168,16 +166,11 @@ export const SettingsSecuritySettings = () => {
             <Section.Header
               title={t`SSO`}
               description={t`Configure an SSO connection`}
-              actions={<OrganizationAdornment />}
             />
             {hasSsoEntitlement ? (
               <SettingsSsoIdentitiesProvidersListCard />
             ) : (
-              <SettingsEnterpriseFeatureGateCard
-                title={t`Organization feature`}
-                description={t`Upgrade to Organization to configure SSO.`}
-                buttonTitle={t`Activate`}
-              />
+              <SettingsSsoVeridianHubCard />
             )}
           </Section.Root>
         </StyledSectionContainer>
@@ -223,13 +216,12 @@ export const SettingsSecuritySettings = () => {
             <ImpersonationSwitch />
           </Section.Root>
         )}
-        <Section.Root>
-          <Section.Header
-            title={t`Audit Logs`}
-            description={t`Configure how long audit logs are retained`}
-            actions={<OrganizationAdornment />}
-          />
-          {hasAuditLogsEntitlement ? (
+        {hasAuditLogsEntitlement && (
+          <Section.Root>
+            <Section.Header
+              title={t`Audit Logs`}
+              description={t`Configure how long audit logs are retained`}
+            />
             <Card.Root>
               {isEventLogsEnabled ? (
                 <SettingsOptionCardContentCounter
@@ -253,14 +245,8 @@ export const SettingsSecuritySettings = () => {
                 />
               )}
             </Card.Root>
-          ) : (
-            <SettingsEnterpriseFeatureGateCard
-              title={t`Organization feature`}
-              description={t`Logs are kept ${proPlanEventLogRetentionInHours} hours on your plan. Upgrade to customize retention.`}
-              buttonTitle={t`Activate`}
-            />
-          )}
-        </Section.Root>
+          </Section.Root>
+        )}
         <Section.Root>
           <Section.Header
             title={t`Other`}

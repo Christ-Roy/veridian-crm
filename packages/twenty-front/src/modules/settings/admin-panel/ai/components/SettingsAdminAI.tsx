@@ -24,7 +24,6 @@ import { type GetAiProvidersResult } from '@/settings/admin-panel/ai/types/GetAi
 import { parseProviderItems } from '@/settings/admin-panel/ai/utils/parseProviderItems';
 import { useApolloAdminClient } from '@/settings/admin-panel/apollo/hooks/useApolloAdminClient';
 import { AiModelPinSelect } from '@/ai/components/AiModelPinSelect';
-import { SettingsEnterpriseFeatureGateCard } from '@/settings/components/SettingsEnterpriseFeatureGateCard';
 import { SettingsOptionCardContentSelect } from '@/settings/components/SettingsOptions/SettingsOptionCardContentSelect';
 import { StyledSettingsSelectGroup } from '@/settings/components/SettingsOptions/StyledSettingsSelectGroup';
 import { SettingsSectionSkeletonLoader } from '@/settings/components/SettingsSectionSkeletonLoader';
@@ -67,11 +66,7 @@ export const SettingsAdminAI = () => {
   const hasEnterpriseAccess =
     isBillingEnabled ||
     currentWorkspace?.hasValidEnterpriseValidityToken === true;
-  const {
-    hasAccess: hasCustomAiProviderAccess,
-    gateDescription: customAiProviderGateDescription,
-    tooltipContent: customAiProviderTooltipContent,
-  } = useCustomAiProviderAccess();
+  const { hasAccess: hasCustomAiProviderAccess } = useCustomAiProviderAccess();
   const [usagePeriod, setUsagePeriod] = useState<PeriodPreset>('30d');
   const periodOptions = getPeriodOptions();
   const usageDates = getPeriodDates(usagePeriod);
@@ -176,25 +171,12 @@ export const SettingsAdminAI = () => {
         <Section.Header
           title={t`Custom Providers`}
           description={t`Add custom endpoints, private gateways, or additional regions.`}
-          actions={
-            <OrganizationAdornment
-              tooltipContent={customAiProviderTooltipContent}
-            />
-          }
         />
 
         <SettingsAdminAiProviderListCard
           providers={customProviders}
           showAddButton={hasCustomAiProviderAccess}
         />
-
-        {!hasCustomAiProviderAccess && (
-          <SettingsEnterpriseFeatureGateCard
-            title={t`Organization feature`}
-            description={customAiProviderGateDescription}
-            buttonTitle={t`Activate`}
-          />
-        )}
       </Section.Root>
 
       {enabledModels.length > 0 && (
@@ -235,69 +217,70 @@ export const SettingsAdminAI = () => {
         </Section.Root>
       )}
 
-      <Section.Root>
-        <Section.Header
-          title={t`AI Usage by Workspace`}
-          description={t`AI consumption across all workspaces.`}
-          actions={
-            hasEnterpriseAccess ? (
-              <Select
-                dropdownId="admin-ai-usage-period"
-                value={usagePeriod}
-                options={periodOptions}
-                onChange={setUsagePeriod}
-                needIconCheck
-                selectSizeVariant="small"
-              />
-            ) : (
-              <OrganizationAdornment />
-            )
-          }
-        />
-        {hasEnterpriseAccess ? (
-          usageByWorkspace.length > 0 ? (
-            <Table>
-              <TableRow gridTemplateColumns={USAGE_TABLE_GRID_TEMPLATE_COLUMNS}>
-                <TableHeader>{t`Workspace`}</TableHeader>
-                <TableHeader align="right">{t`Usage`}</TableHeader>
-              </TableRow>
-              {usageByWorkspace.map((item) => (
+      {hasEnterpriseAccess && (
+        <Section.Root>
+          <Section.Header
+            title={t`AI Usage by Workspace`}
+            description={t`AI consumption across all workspaces.`}
+            actions={
+              hasEnterpriseAccess ? (
+                <Select
+                  dropdownId="admin-ai-usage-period"
+                  value={usagePeriod}
+                  options={periodOptions}
+                  onChange={setUsagePeriod}
+                  needIconCheck
+                  selectSizeVariant="small"
+                />
+              ) : (
+                <OrganizationAdornment />
+              )
+            }
+          />
+          {hasEnterpriseAccess ? (
+            usageByWorkspace.length > 0 ? (
+              <Table>
                 <TableRow
-                  key={item.key}
                   gridTemplateColumns={USAGE_TABLE_GRID_TEMPLATE_COLUMNS}
-                  to={getSettingsPath(SettingsPath.AdminPanelWorkspaceDetail, {
-                    workspaceId: item.key,
-                  })}
                 >
-                  <TableCell color={themeCssVariables.font.color.primary}>
-                    {item.label ?? item.key}
-                  </TableCell>
-                  <TableCell align="right">
-                    {formatUsageValue(item.creditsUsed)}
+                  <TableHeader>{t`Workspace`}</TableHeader>
+                  <TableHeader align="right">{t`Usage`}</TableHeader>
+                </TableRow>
+                {usageByWorkspace.map((item) => (
+                  <TableRow
+                    key={item.key}
+                    gridTemplateColumns={USAGE_TABLE_GRID_TEMPLATE_COLUMNS}
+                    to={getSettingsPath(
+                      SettingsPath.AdminPanelWorkspaceDetail,
+                      {
+                        workspaceId: item.key,
+                      },
+                    )}
+                  >
+                    <TableCell color={themeCssVariables.font.color.primary}>
+                      {item.label ?? item.key}
+                    </TableCell>
+                    <TableCell align="right">
+                      {formatUsageValue(item.creditsUsed)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </Table>
+            ) : (
+              <Card.Root>
+                <TableRow gridTemplateColumns="1fr">
+                  <TableCell
+                    color={themeCssVariables.font.color.tertiary}
+                    align="center"
+                  >
+                    {t`No AI usage data recorded yet.`}
                   </TableCell>
                 </TableRow>
-              ))}
-            </Table>
-          ) : (
-            <Card.Root>
-              <TableRow gridTemplateColumns="1fr">
-                <TableCell
-                  color={themeCssVariables.font.color.tertiary}
-                  align="center"
-                >
-                  {t`No AI usage data recorded yet.`}
-                </TableCell>
-              </TableRow>
-            </Card.Root>
-          )
-        ) : (
-          <SettingsEnterpriseFeatureGateCard
-            title={t`Organization feature`}
-            description={t`AI usage analytics across workspaces is available with an Organization key.`}
-            buttonTitle={t`Activate`}
-          />
-        )}
-      </Section.Root>
+              </Card.Root>
+            )
+          ) : null}
+        </Section.Root>
+      )}
     </>
   );
 };

@@ -8,11 +8,9 @@ import { isObjectMetadataReadOnly } from '@/object-record/read-only/utils/isObje
 import { SettingsObjectRelatedRecordPathsSection } from '@/related-record-paths/components/SettingsObjectRelatedRecordPathsSection';
 import { useHasRelatedRecordPathsEntitlement } from '@/related-record-paths/hooks/useHasRelatedRecordPathsEntitlement';
 import { SettingsCard } from '@/settings/components/SettingsCard';
-import { SettingsEnterpriseFeatureGateCard } from '@/settings/components/SettingsEnterpriseFeatureGateCard';
 import { SettingsUpdateDataModelObjectAboutForm } from '@/settings/data-model/object-details/components/SettingsUpdateDataModelObjectAboutForm';
 import { SettingsObjectValidationRulesSection } from '@/settings/data-model/object-details/components/tabs/SettingsObjectValidationRulesSection';
 import { SettingsDataModelObjectSettingsFormCard } from '@/settings/data-model/objects/forms/components/SettingsDataModelObjectSettingsFormCard';
-import { OrganizationAdornment } from '@/settings/enterprise/components/OrganizationAdornment';
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import {
   type SettingsDataModelObjectAboutFormValues,
@@ -173,15 +171,6 @@ export const ObjectSettings = ({
             <Section.Header
               title={t`Related records`}
               description={t`Records reached through these relations follow access to ${objectLabel}.`}
-              actions={
-                <OrganizationAdornment
-                  tooltipContent={
-                    hasRelatedRecordPathsEntitlement
-                      ? undefined
-                      : t`Upgrade to Organization to change related records`
-                  }
-                />
-              }
             />
             <SettingsObjectRelatedRecordPathsSection
               objectMetadataItem={objectMetadataItem}
@@ -189,27 +178,20 @@ export const ObjectSettings = ({
             />
           </Section.Root>
         )}
-      {!objectMetadataItem.isRemote && !objectMetadataItem.isSystem && (
-        <Section.Root>
-          <Section.Header
-            title={t`Validation rules`}
-            description={t`Block records that break your rules, like an opportunity marked Won with no amount. Checked on every save.`}
-            actions={<OrganizationAdornment />}
-          />
-          {hasValidationRulesEntitlement ? (
+      {hasValidationRulesEntitlement &&
+        !objectMetadataItem.isRemote &&
+        !objectMetadataItem.isSystem && (
+          <Section.Root>
+            <Section.Header
+              title={t`Validation rules`}
+              description={t`Block records that break your rules, like an opportunity marked Won with no amount. Checked on every save.`}
+            />
             <SettingsObjectValidationRulesSection
               objectMetadataItem={objectMetadataItem}
               isReadOnly={isReadOnly}
             />
-          ) : (
-            <SettingsEnterpriseFeatureGateCard
-              title={t`Organization feature`}
-              description={t`Upgrade to Organization to set validation rules.`}
-              buttonTitle={t`Activate`}
-            />
-          )}
-        </Section.Root>
-      )}
+          </Section.Root>
+        )}
       <Section.Root>
         <Section.Header
           title={t`Advanced`}

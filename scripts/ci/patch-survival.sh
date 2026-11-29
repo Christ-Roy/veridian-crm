@@ -181,6 +181,9 @@ if python3 -c "import yaml" 2>/dev/null; then
     || { echo "WORKFLOW INVALIDE : .github/workflows"; echec=1; }
 fi
 
+# Veridian (29/11/2026) : l'interface servie ne porte aucune chaîne commerciale Enterprise ni verrou (lot 1).
+bash scripts/ci/interface-sans-commerce.sh || { echo "PATCH ABSENT : l'interface propose de nouveau une offre ou un verrou"; echec=1; }
+
 if [ "${1:-}" = "--statique" ]; then
   exit "$echec"
 fi

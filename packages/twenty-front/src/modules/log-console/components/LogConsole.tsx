@@ -35,8 +35,6 @@ import { logConsoleHeightState } from '@/log-console/states/logConsoleHeightStat
 import { logConsoleSelectedLogState } from '@/log-console/states/logConsoleSelectedLogState';
 import { type LogConsoleSource } from '@/log-console/types/LogConsoleSource';
 import { SettingsEmptyPlaceholder } from '@/settings/components/SettingsEmptyPlaceholder';
-import { SettingsEnterpriseFeatureGateCard } from '@/settings/components/SettingsEnterpriseFeatureGateCard';
-import { SETTINGS_CONTENT_MAX_WIDTH } from '@/settings/constants/SettingsContentMaxWidth';
 import { APP_HEADER_HEIGHT } from '@/ui/layout/constants/AppHeaderHeight';
 import { RootStackingContextZIndices } from '@/ui/layout/constants/RootStackingContextZIndices';
 import { TabList } from '@/ui/layout/tab-list/components/TabList';
@@ -224,14 +222,6 @@ const subscribeToWindowResize = (onWindowResize: () => void) => {
 };
 
 const getWindowHeight = () => window.innerHeight;
-
-const StyledUpgradeCardContainer = styled.div`
-  box-sizing: border-box;
-  margin: auto;
-  max-width: ${SETTINGS_CONTENT_MAX_WIDTH}px;
-  padding: 0 ${themeCssVariables.spacing[8]};
-  width: 100%;
-`;
 
 const StyledDetailPanelWrapper = styled.div<{
   detailPanelWidth: number;
@@ -571,15 +561,7 @@ export const LogConsole = () => {
     }
 
     if (isSourceLocked(activeSource)) {
-      return (
-        <StyledUpgradeCardContainer>
-          <SettingsEnterpriseFeatureGateCard
-            title={t`Upgrade to access audit logs`}
-            description={t`Record changes and app logs are available on your current plan. Other log types require an Organization subscription.`}
-            buttonTitle={t`Upgrade`}
-          />
-        </StyledUpgradeCardContainer>
-      );
+      return null;
     }
 
     return <LogConsoleResults key={activeSource.id} source={activeSource} />;

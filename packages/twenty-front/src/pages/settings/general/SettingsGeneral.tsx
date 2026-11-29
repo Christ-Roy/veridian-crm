@@ -7,7 +7,6 @@ import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLay
 import { SettingsTabBar } from '@/settings/components/layout/SettingsTabBar';
 import { useSettingsActiveTabId } from '@/settings/components/layout/useSettingsActiveTabId';
 import { SettingsWorkspaceDomainCard } from '@/settings/domains/components/SettingsWorkspaceDomainCard';
-import { SettingsLogs } from '@/settings/event-logs/components/SettingsLogs';
 import { SettingsOpenLogConsoleCard } from '@/settings/event-logs/components/SettingsOpenLogConsoleCard';
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import { SettingsSecuritySettings } from '@/settings/security/components/SettingsSecuritySettings';
@@ -46,7 +45,9 @@ export const SettingsGeneral = () => {
     ...(hasSecurityPermission
       ? [
           { id: GENERAL_TAB_SECURITY, title: t`Security`, Icon: IconKey },
-          { id: GENERAL_TAB_LOGS, title: t`Logs`, Icon: IconHistory },
+          ...(isLogConsoleAllowed
+            ? [{ id: GENERAL_TAB_LOGS, title: t`Logs`, Icon: IconHistory }]
+            : []),
         ]
       : []),
   ];
@@ -109,13 +110,7 @@ export const SettingsGeneral = () => {
       }
       links={[{ children: t`Workspace` }, { children: t`General` }]}
     >
-      {activeTabId === GENERAL_TAB_LOGS && !isLogConsoleAllowed ? (
-        <SettingsLogs />
-      ) : (
-        <SettingsPageContainer>
-          {renderActiveTabContent()}
-        </SettingsPageContainer>
-      )}
+      <SettingsPageContainer>{renderActiveTabContent()}</SettingsPageContainer>
     </SettingsPageLayout>
   );
 };

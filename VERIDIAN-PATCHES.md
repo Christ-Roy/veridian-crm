@@ -159,3 +159,37 @@ démarrage complet et parcours, témoin vu, navigateur sans hôte tiers. Épreuv
 | apps de base (`deploy/crm-staging.nomad.hcl`, `deploy/crm-prod.nomad.hcl`) | `VERIDIAN_BASE_APPS` étendu à Dossiers et Téléphonie (même éditeur) | posées à la création par `installBaseApps` ; `installe` aurait posé aussi chez les espaces existants | `apps-de-base.veridian.spec.ts` |
 
 Restent éteints, et pourquoi : Google Meet (sortant Google toutes les 5 min par espace, compte Google à connecter), Formation (lit Academy, utile aux seuls clients Academy), Assistant Veridian et drapeaux IA (VERIDIAN_AI_DISABLED), MCP serveurs tiers, code Enterprise, Chantier et Infra (internes à Veridian), inscription, mot de passe, invitation, SSO, double authentification d'espace, suivi d'ouverture et de clics, courriel de Twenty.
+
+## Interface sans commerce (29/11/2026, Robert : « le CRM est notre logiciel »)
+
+Lot 1, interface seulement. Les fonctions Enterprise restent éteintes côté serveur ; leur réécriture clean-room (lot 2)
+ne lit jamais le code EE. Garde : `scripts/ci/interface-sans-commerce.sh`, appelée par `patch-survival.sh --statique` ;
+épreuve : `scripts/ci/mutations-interface-commerciale.sh` (7 sabotages).
+
+| Fichier (`packages/twenty-front/src/`) | Ce qui change | Pourquoi | Test qui casse s'il disparaît |
+|---|---|---|---|
+| `modules/settings/enterprise/components/OrganizationAdornment.tsx` | ne rend plus rien (cadenas « Organization » et son lien d'achat) | étiquette commerciale sur chaque section | `interface-sans-commerce.sh`, `mutations-interface-commerciale.sh` |
+| `modules/settings/components/SettingsEnterpriseFeatureGateCard.tsx` | ne rend jamais de carte ni de bouton, même réintroduite par un sync amont | classe : un appel futur ne peut plus vendre | idem |
+| `modules/settings/security/components/SettingsSsoVeridianHubCard.tsx` (neuf) | « Veridian Hub sign-in » : SSO par le Hub, actif pour tous, rien à configurer | remplace la carte d'achat SSO | idem (contrôle positif) |
+| `modules/settings/security/components/SettingsSecuritySettings.tsx` | SSO : carte Veridian sans entitlement ; Audit Logs : section entière seulement avec entitlement ; plus d'étiquette | pas de verrou, pas de section vide | idem |
+| `modules/settings/data-model/object-details/components/tabs/ObjectSettings.tsx` | Validation rules : section seulement avec entitlement ; Related records sans étiquette | verrou retiré | idem |
+| `pages/settings/ai/components/SettingsAiUsageTab.tsx` | sans accès : rien | usage IA Enterprise, IA coupée | idem |
+| `modules/settings/admin-panel/ai/components/SettingsAdminAI.tsx` | carte des fournisseurs personnalisés retirée ; Usage par espace seulement avec accès | IA coupée | idem |
+| `modules/settings/admin-panel/ai/hooks/useCustomAiProviderAccess.ts` | ne renvoie plus que `hasAccess` (phrases commerciales retirées) | | idem |
+| `pages/settings/admin-panel/SettingsAdminNewAiProvider.tsx`, `SettingsAdminNewAiModel.tsx` | bannière « Activate » vers l'onglet Organisation retirée | onglet supprimé | idem |
+| `modules/log-console/components/LogConsole.tsx` | source verrouillée : rien (styled morte retirée) | console sans ClickHouse | idem |
+| `pages/settings/general/SettingsGeneral.tsx` | onglet Journaux seulement si la console existe (ClickHouse) | la page de verrou des journaux disparaît | idem |
+| `modules/settings/event-logs/components/SettingsLogs.tsx` (supprimé) | page « Upgrade to access audit logs » | verrou | idem |
+| `modules/settings/roles/components/SettingsRolesList.tsx` | « Create Role » seulement avec entitlement, sans étiquette | verrou | idem |
+| `modules/settings/billing/components/SettingsBillingLimitSpenderSelect.tsx` | entrée « Upgrade to Organization » retirée | verrou | idem |
+| `modules/settings/billing/components/SettingsBillingLimitsTable.tsx` | infobulle « require the Organization plan » retirée | verrou | idem |
+| `modules/settings/roles/.../record-level-permissions/SettingsRolePermissionsObjectLevelRecordLevelSection.tsx` | sans plan Organization : rien (ni carte, ni étiquette) | verrou | idem |
+| `modules/settings/admin-panel/hooks/useSettingsAdminTabs.ts`, `modules/settings/admin-panel/components/SettingsAdminTabContent.tsx` | onglet « Organization » (clé, achat) retiré de l'administration | page d'achat hors navigation | `interface-sans-commerce.sh` (`SETTINGS_ADMIN_TABS.ORGANIZATION`) |
+| `pages/settings/enterprise/SettingsEnterprise.tsx`, `modules/settings/enterprise/components/EnterprisePlanModal.tsx` (supprimés) | page de clé et d'achat | non atteignable | `interface-sans-commerce.sh` |
+| `modules/app/components/SettingsRoutes.tsx` | `/settings/enterprise` redirige vers l'administration (plus vers l'onglet retiré) | | |
+
+Fonctions Enterprise dont l'interface est retirée, à réécrire en clean-room (lot 2) : validation rules, record-level
+(partage d'enregistrements), rôles personnalisés, SSO (fournisseurs), rétention des audit logs, fournisseurs IA
+personnalisés, usage IA par espace, limites de membres par espace, console Logs des sources Enterprise.
+Restent à traiter (hors lot 1, pages de facturation non atteignables sans `IS_BILLING_ENABLED`) : textes « Upgrade » des
+bannières de crédits et du choix de forfait (`modules/settings/billing`, `modules/information-banner/components/billing`).

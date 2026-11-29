@@ -1,6 +1,5 @@
 import { useInstalledApplications } from '@/applications/hooks/useInstalledApplications';
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
-import { OrganizationAdornment } from '@/settings/enterprise/components/OrganizationAdornment';
 import { SettingsRolesTableHeader } from '@/settings/roles/components/SettingsRolesTableHeader';
 import { SettingsRolesTableRow } from '@/settings/roles/components/SettingsRolesTableRow';
 import { useSettingsAllRoles } from '@/settings/roles/hooks/useSettingsAllRoles';
@@ -179,18 +178,14 @@ export const SettingsRolesList = () => {
       </Table>
       <TableFooter>
         <StyledCreateRoleContainer>
-          {!hasCustomRolesEntitlement && (
-            <OrganizationAdornment
-              tooltipContent={t`Upgrade to Organization to create custom roles`}
-            />
+          {hasCustomRolesEntitlement && (
+            <Button
+              startIcon={<IconPlus />}
+              size="sm"
+              onClick={() => navigateSettings(SettingsPath.RoleCreate)}
+              variant="outline"
+            >{t`Create Role`}</Button>
           )}
-          <Button
-            startIcon={<IconPlus />}
-            size="sm"
-            onClick={() => navigateSettings(SettingsPath.RoleCreate)}
-            variant="outline"
-            disabled={!hasCustomRolesEntitlement}
-          >{t`Create Role`}</Button>
         </StyledCreateRoleContainer>
       </TableFooter>
     </Section.Root>

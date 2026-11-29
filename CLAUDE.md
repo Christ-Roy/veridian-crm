@@ -5,14 +5,10 @@ Fork de `twentyhq/twenty`, base `twenty/v2.56.1`. Directives techniques de l'amo
 
 ## 1. Vision
 
-- **On ne modifie plus ce fork** (Robert, 18/11/2026), sauf exception justifiée et listée dans le catalogue
-  `veridian-crm-apps/docs/CATALOGUE.md` (auth Hub, gating, rebrand du bundle). Tout le reste est un plugin du dépôt
-  `Veridian-site/veridian-crm-apps` (standard dans son `CLAUDE.md`) ou un réglage par l'API. Tout écart avec l'amont
-  figure dans `VERIDIAN-PATCHES.md`, sinon c'est une anomalie.
-- **Le Hub, seule source des utilisateurs** (Robert, 06/11/2026). Twenty n'a ni inscription, ni mot de passe client, ni double authentification locale,
-  ni changement d'email ou de nom hors Hub, ni invitation interne. Les tables `core` sont des copies alimentées par
-  `core-modules/veridian-hub-sso/`, identifiées par `hub_user_id` (= `hub_app.users.supabase_user_id`). Le contrat
-  est `veridian-hub/docs/CONTRAT-HUB.md` (§3.8, §5, §6bis.8.0) : c'est lui qui fait foi. Pas de base commune, pas d'OIDC.
+- **Le fork est notre logiciel** (Robert, 29/11/2026, remplace le 18/11). Lot 1 : les cartes de verrou Enterprise
+  sortent de l'interface (`scripts/ci/interface-sans-commerce.sh`). Lot 2 : réécriture clean-room dans des fichiers
+  neufs, code EE jamais ouvert. Les apps restent dans `veridian-crm-apps`. Tout écart avec l'amont figure dans
+  `VERIDIAN-PATCHES.md`, sinon c'est une anomalie.
 - **Rien ne sort sans décision.** Télémétrie, enrichissement, logos, iframes tierces, marketplace : coupés, et
   prouvés par capture réseau et navigateur (`VERIDIAN-PATCHES.md`). Un nouveau canal amont est une anomalie.
 - **Staging d'abord, puis prod.** Staging : `crm.staging.veridian.site`, privé au tailnet. Prod : `crm.app.veridian.site` sur `ovh-prod`, base sur `pg-saas`, Hub de prod. `main` = `staging` à chaque mise en prod.
@@ -52,6 +48,8 @@ code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), insta
 facturation.
 
 ## 2. Licence : ligne rouge
+
+Registre clean-room (fonctions réécrites, incidents, interdits) : `docs/claude/clean-room.md`.
 
 Chaque fichier `/* @license Enterprise */` (685 en v2.56.1) est sous licence commerciale :
 
