@@ -285,14 +285,14 @@ AUTH_GOOGLE_ENABLED=false
 MESSAGING_PROVIDER_GMAIL_ENABLED=false
 CALENDAR_PROVIDER_GOOGLE_ENABLED=false
 EMAIL_DRIVER=logger
-# Lot D (30/11/2026) : fichiers sur Garage (S3, 3 zones), bucket crm-staging ; retour : STORAGE_TYPE=local (volume gardé).
+# Lot D (30/11/2026) : fichiers sur Garage (S3, 3 zones), bucket crm-staging ; passerelle saine lue par le service Nomad garage-s3 (une adresse fixe a refusé la connexion le 30/11) ; retour : STORAGE_TYPE=local.
 STORAGE_TYPE=S_3
 PGHOST=127.0.0.1
 PGUSER=twenty
 PGDATABASE=twenty
 {{ with nomadVar "nomad/jobs/crm-staging" }}
 APP_SECRET={{ .APP_SECRET }}
-STORAGE_S3_ENDPOINT={{ .STORAGE_S3_ENDPOINT }}
+STORAGE_S3_ENDPOINT={{ range $i, $s := nomadService "garage-s3" }}{{ if eq $i 0 }}http://{{ $s.Address }}:{{ $s.Port }}{{ end }}{{ end }}
 STORAGE_S3_NAME={{ .STORAGE_S3_NAME }}
 STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
 STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
@@ -386,7 +386,7 @@ PGUSER=twenty
 PGDATABASE=twenty
 {{ with nomadVar "nomad/jobs/crm-staging" }}
 APP_SECRET={{ .APP_SECRET }}
-STORAGE_S3_ENDPOINT={{ .STORAGE_S3_ENDPOINT }}
+STORAGE_S3_ENDPOINT={{ range $i, $s := nomadService "garage-s3" }}{{ if eq $i 0 }}http://{{ $s.Address }}:{{ $s.Port }}{{ end }}{{ end }}
 STORAGE_S3_NAME={{ .STORAGE_S3_NAME }}
 STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
 STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
