@@ -18,13 +18,27 @@ const FIL_PONCTUEL = 'ponctuel';
 const FIL_VALIDE = /^[A-Za-z0-9_-]{1,128}$/;
 const DUREE_S = 60;
 
-export type ContexteIa = { workspaceId: string; userWorkspaceId: string | null; fil: string };
+// Qui est à l'initiative de l'appel (VER-278, 29/11/2026) : « utilisateur » = un geste d'un membre connecté (chat,
+// bouton, workflow lancé à la main) ; « automatique » = déclencheur sans geste (événement base, planning, webhook).
+// Garde fermée : toute valeur absente ou inconnue compte comme « automatique », le Hub refuse alors son moteur abonnement.
+export const INITIATIVES_IA = ['utilisateur', 'automatique'] as const;
+export type InitiativeIa = (typeof INITIATIVES_IA)[number];
+export const decoderInitiativeIa = (valeur: unknown): InitiativeIa =>
+  valeur === 'utilisateur' ? 'utilisateur' : 'automatique';
+
+export type ContexteIa = {
+  workspaceId: string;
+  userWorkspaceId: string | null;
+  fil: string;
+  initiative: InitiativeIa;
+};
 export type ClaimsIdentiteIa = {
   iss: string;
   aud: string;
   workspace_id: string;
   hub_user_id: string | null;
   fil: string;
+  initiative: InitiativeIa;
   iat: number;
   exp: number;
   jti: string;
@@ -37,11 +51,17 @@ export const encoderContexteIa = (c: {
   userWorkspaceId?: string | null;
   threadId?: string;
   agentId?: string | null;
+  initiative?: InitiativeIa;
 }): Record<string, string> =>
   c.workspaceId
     ? {
         [EN_TETE_CONTEXTE_IA]: b64url(
-          JSON.stringify({ workspaceId: c.workspaceId, userWorkspaceId: c.userWorkspaceId ?? null, fil: c.threadId ?? c.agentId ?? FIL_PONCTUEL }),
+          JSON.stringify({
+            workspaceId: c.workspaceId,
+            userWorkspaceId: c.userWorkspaceId ?? null,
+            fil: c.threadId ?? c.agentId ?? FIL_PONCTUEL,
+            initiative: decoderInitiativeIa(c.initiative),
+          }),
         ),
       }
     : {};
@@ -52,7 +72,12 @@ export const decoderContexteIa = (valeur: string | undefined): ContexteIa | null
     const c = JSON.parse(Buffer.from(valeur, 'base64url').toString('utf8'));
 
     return typeof c?.workspaceId === 'string'
-      ? { workspaceId: c.workspaceId, userWorkspaceId: c.userWorkspaceId ?? null, fil: typeof c.fil === 'string' && FIL_VALIDE.test(c.fil) ? c.fil : FIL_PONCTUEL }
+      ? {
+          workspaceId: c.workspaceId,
+          userWorkspaceId: c.userWorkspaceId ?? null,
+          fil: typeof c.fil === 'string' && FIL_VALIDE.test(c.fil) ? c.fil : FIL_PONCTUEL,
+          initiative: decoderInitiativeIa(c.initiative),
+        }
       : null;
   } catch {
     return null;
@@ -63,7 +88,7 @@ const signature = (secret: string, signe: string) => createHmac('sha256', secret
 
 export const signerIdentiteIa = (
   secret: string,
-  c: { workspaceId: string; hubUserId: string | null; fil: string },
+  c: { workspaceId: string; hubUserId: string | null; fil: string; initiative: InitiativeIa },
   maintenantMs = Date.now(),
 ): string => {
   const iat = Math.floor(maintenantMs / 1000);
@@ -73,6 +98,7 @@ export const signerIdentiteIa = (
     workspace_id: c.workspaceId,
     hub_user_id: c.hubUserId,
     fil: c.fil,
+    initiative: decoderInitiativeIa(c.initiative),
     iat,
     exp: iat + DUREE_S,
     jti: randomUUID(),
@@ -114,6 +140,7 @@ export const verifierIdentiteIa = (
   if (typeof claims.jti !== 'string' || claims.jti.length === 0) return { ok: false, raison: 'jti absent' };
   if (typeof claims.workspace_id !== 'string') return { ok: false, raison: 'workspace absent' };
   if (typeof claims.fil !== 'string' || !FIL_VALIDE.test(claims.fil)) return { ok: false, raison: 'fil invalide' };
+  if (!INITIATIVES_IA.includes(claims.initiative)) return { ok: false, raison: 'initiative absente ou inconnue' };
   if (attendu.workspaceId !== undefined && claims.workspace_id !== attendu.workspaceId) return { ok: false, raison: 'workspace qui ne correspond pas' };
 
   return { ok: true, claims };

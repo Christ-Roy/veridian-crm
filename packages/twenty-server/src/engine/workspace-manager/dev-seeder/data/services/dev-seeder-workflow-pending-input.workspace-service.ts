@@ -313,6 +313,7 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
               runSpec: buildWorkflowAgentRunSpec({
                 step,
                 applicationId,
+                initiative: 'automatique',
               }),
               summary: null,
               continuationCount: 0,

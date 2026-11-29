@@ -58,6 +58,7 @@ import { countNativeWebSearchCallsFromSteps } from 'src/engine/metadata-modules/
 import { extractCacheCreationTokensFromSteps } from 'src/engine/metadata-modules/ai/ai-billing/utils/extract-cache-creation-tokens.util';
 import { mergeLanguageModelUsage } from 'src/engine/metadata-modules/ai/ai-billing/utils/merge-language-model-usage.util';
 import { type AgentTurnStreamSource } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-turn-stream.service';
+import { type InitiativeIa } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
 import { buildAiTelemetry } from 'src/engine/metadata-modules/ai/ai-models/utils/build-ai-telemetry.util';
 import {
   AiException,
@@ -66,6 +67,8 @@ import {
 
 type AgentRunTurnInput = {
   persona: ResolvedAgentRunPersona;
+  // who the run answers to: a member's gesture or an automatic trigger (VER-278)
+  initiative: InitiativeIa;
   responseFormat?: AgentResponseFormat;
   messages: RunAgentMessage[];
   // a continued conversation, with the tool calls and results plain run messages cannot carry
@@ -119,6 +122,7 @@ export class AgentRunTurnService {
 
   async startTurn({
     persona,
+    initiative,
     responseFormat,
     messages,
     baseSystemPrompt,
@@ -218,6 +222,7 @@ export class AgentRunTurnService {
         workspaceId,
         userWorkspaceId,
         agentId: persona.agentId ?? undefined,
+        initiative,
       },
       // nobody resends a background run, so a provider error after streaming started is retried here
       streamRetries: 2,
@@ -254,12 +259,14 @@ export class AgentRunTurnService {
   async completeTurn({
     started: { turn, isStructuredOutputInSameRequest },
     persona,
+    initiative,
     responseFormat,
     workspaceId,
     executionContext,
     abortSignal,
   }: Pick<
     AgentRunTurnInput,
+    | 'initiative'
     | 'persona'
     | 'responseFormat'
     | 'workspaceId'
@@ -316,6 +323,7 @@ export class AgentRunTurnService {
           workspaceId,
           userWorkspaceId,
           agentId: persona.agentId ?? undefined,
+          initiative,
         }),
       });
 

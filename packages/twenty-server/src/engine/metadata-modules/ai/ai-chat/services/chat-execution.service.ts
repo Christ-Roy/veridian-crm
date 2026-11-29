@@ -321,6 +321,8 @@ export class ChatExecutionService {
       },
       onUserCreditsExhausted,
       telemetry: {
+        // a member's message in the chat
+        initiative: 'utilisateur',
         functionId: isWorkspaceSetupThread
           ? AI_CHAT_WORKSPACE_SETUP_STREAM_FUNCTION_ID
           : AI_CHAT_STREAM_FUNCTION_ID,

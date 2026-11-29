@@ -368,6 +368,7 @@ export class AgentStepLoopService {
           inputSchema,
           error,
           model: registeredModel.model,
+          initiative: telemetry.initiative,
           billingContext: {
             aiBillingService: this.aiBillingService,
             modelId: registeredModel.modelId,

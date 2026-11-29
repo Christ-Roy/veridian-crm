@@ -26,6 +26,7 @@ const buildStep = (
 describe('buildWorkflowAgentRunSpec', () => {
   it('keeps the agent from asking without human input instructions', () => {
     const spec = buildWorkflowAgentRunSpec({
+      initiative: 'automatique',
       step: buildStep({
         agentId: 'agent-id',
         prompt: 'Draft the quote',
@@ -47,6 +48,7 @@ describe('buildWorkflowAgentRunSpec', () => {
 
   it('lets the agent ask humans with the instructions the step gives', () => {
     const spec = buildWorkflowAgentRunSpec({
+      initiative: 'automatique',
       step: buildStep({
         agentId: 'agent-id',
         humanInputInstructions: ' Ask before choosing a plan. ',
@@ -71,6 +73,7 @@ describe('buildWorkflowAgentRunSpec', () => {
     };
 
     const spec = buildWorkflowAgentRunSpec({
+      initiative: 'automatique',
       step: buildStep({ agentId: 'agent-id', responseFormat }),
       applicationId: 'application-id',
     });
@@ -80,6 +83,7 @@ describe('buildWorkflowAgentRunSpec', () => {
 
   it("leaves the agent's output format to apply when the step gives none", () => {
     const spec = buildWorkflowAgentRunSpec({
+      initiative: 'automatique',
       step: buildStep({ agentId: 'agent-id' }),
       applicationId: 'application-id',
     });
@@ -95,6 +99,7 @@ describe('buildWorkflowAgentRunSpec', () => {
     };
 
     const spec = buildWorkflowAgentRunSpec({
+      initiative: 'automatique',
       step: buildStep({
         instructions: 'Qualify the lead.',
         modelConfiguration: { webSearch: { enabled: true } },
@@ -119,6 +124,7 @@ describe('buildWorkflowAgentRunSpec', () => {
 
   it('gives a step without an agent or scope no data tools', () => {
     const spec = buildWorkflowAgentRunSpec({
+      initiative: 'automatique',
       step: buildStep({ instructions: 'Summarize.' }),
       applicationId: 'application-id',
     });

@@ -32,6 +32,7 @@ import { findStepOrThrow } from 'src/modules/workflow/workflow-executor/utils/fi
 import { resolveConversationThreadKey } from 'src/modules/workflow/workflow-executor/utils/resolve-conversation-thread-key.util';
 import { WorkflowAgentConversationWorkspaceService } from 'src/modules/workflow/workflow-executor/workflow-actions/ai-agent/services/workflow-agent-conversation.workspace-service';
 import { type WorkflowAiAgentActionInput } from 'src/modules/workflow/workflow-executor/workflow-actions/ai-agent/types/workflow-ai-agent-action-input.type';
+import { resolveWorkflowAiAgentInitiative } from 'src/modules/workflow/workflow-executor/workflow-actions/ai-agent/utils/resolve-workflow-ai-agent-initiative.util';
 import { getWorkflowRunUserWorkspaceId } from 'src/modules/workflow/workflow-executor/workflow-actions/ai-agent/utils/get-workflow-run-user-workspace-id.util';
 import { buildWorkflowAgentRunSpec } from 'src/modules/workflow/workflow-executor/workflow-actions/ai-agent/utils/build-workflow-agent-run-spec.util';
 import { WorkflowRunStepLogWorkspaceService } from 'src/modules/workflow/workflow-runner/workflow-run/workflow-run-step-log.workspace-service';
@@ -125,8 +126,12 @@ export class AiAgentWorkflowAction implements WorkflowAction {
     const executionContext =
       await this.workflowExecutionContextService.getExecutionContext(runInfo);
 
+    // a MANUAL trigger is a member's click; any other trigger fires with no gesture (VER-278)
     const spec = buildWorkflowAgentRunSpec({
       step,
+      initiative: resolveWorkflowAiAgentInitiative(
+        executionContext.triggerType,
+      ),
       // a run without an application id belongs to the workspace custom application
       applicationId:
         executionContext.application?.id ??

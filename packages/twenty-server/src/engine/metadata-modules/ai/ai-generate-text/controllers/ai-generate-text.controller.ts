@@ -116,6 +116,8 @@ export class AiGenerateTextController {
           prompt: body.userPrompt,
           ...buildAiTelemetry({
             functionId: 'ai-generate-text',
+            // an HTTP request from a signed-in user (JwtAuthGuard)
+            initiative: 'utilisateur',
             workspaceId: workspace.id,
             userWorkspaceId,
           }),

@@ -11,6 +11,7 @@ import { type AgentRunContinuationCompletion } from 'src/engine/metadata-modules
 import { type AgentRunSpec } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-spec.type';
 import { type AgentRunSuspension } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-suspension.type';
 import { parseAgentInputOrThrow } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/parse-agent-input-or-throw.util';
+import { INITIATIVES_IA } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
 
 const INLINE_CONFIG_SCHEMA = workflowAiAgentInlineConfigSchema
   .required()
@@ -27,6 +28,7 @@ const INLINE_CONFIG_SCHEMA = workflowAiAgentInlineConfigSchema
 const RUN_SPEC_SCHEMA: z.ZodType<AgentRunSpec> = z.intersection(
   z.object({
     title: z.string(),
+    initiative: z.enum(INITIATIVES_IA).optional(),
     baseSystemPrompt: z.string(),
     instructions: z.string().nullable(),
     responseFormat: agentResponseFormatSchema.optional(),

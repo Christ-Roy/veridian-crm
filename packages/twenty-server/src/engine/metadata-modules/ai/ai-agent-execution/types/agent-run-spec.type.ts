@@ -1,5 +1,6 @@
 import { type AgentResponseFormat } from 'twenty-shared/ai';
 
+import { type InitiativeIa } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
 import { type AgentRunInlineConfig } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-inline-config.type';
 import { type AgentToolLoadingStrategy } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-tool-loading-strategy.type';
 
@@ -11,6 +12,8 @@ export type AgentRunPersonaSpec =
 
 export type AgentRunSpec = AgentRunPersonaSpec & {
   title: string;
+  // who started the run: a member's gesture or an automatic trigger (VER-278). Kept with a suspended run; absent means automatic
+  initiative?: InitiativeIa;
   baseSystemPrompt: string;
   // the caller's own instructions, after what the engine says about its pausing tools
   instructions: string | null;

@@ -145,6 +145,7 @@ export class WorkflowExecutionContextService {
 
     return {
       isActingOnBehalfOfUser,
+      triggerType: workflowRun.state?.flow?.trigger?.type ?? null,
       initiator: workflowRun.createdBy,
       authContext,
       application,

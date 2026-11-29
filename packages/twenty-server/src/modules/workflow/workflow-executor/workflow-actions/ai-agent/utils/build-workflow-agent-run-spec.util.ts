@@ -3,6 +3,7 @@ import { AUTO_SELECT_WORKSPACE_DEFAULT_MODEL_ID } from 'twenty-shared/ai';
 import { isDefined } from 'twenty-shared/utils';
 import { isWorkflowAiAgentGenerateStep } from 'twenty-shared/workflow';
 
+import { type InitiativeIa } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
 import {
   type AgentRunPersonaSpec,
   type AgentRunSpec,
@@ -44,10 +45,12 @@ const buildPersonaSpec = ({
 export const buildWorkflowAgentRunSpec = ({
   step,
   applicationId,
+  initiative,
 }: {
   step: WorkflowAiAgentAction;
   // the application the workflow belongs to, which a step without an agent runs under
   applicationId: string;
+  initiative: InitiativeIa;
 }): AgentRunSpec => {
   const { humanInputInstructions, responseFormat } = step.settings.input;
   const trimmedHumanInputInstructions = humanInputInstructions?.trim();
@@ -56,6 +59,7 @@ export const buildWorkflowAgentRunSpec = ({
   return {
     ...buildPersonaSpec({ step, applicationId }),
     title: step.name,
+    initiative,
     baseSystemPrompt: WORKFLOW_BASE_SYSTEM_PROMPT,
     instructions: canAskHumans
       ? `${WORKFLOW_AGENT_HUMAN_INPUT_PROMPT}\n\n${trimmedHumanInputInstructions}`

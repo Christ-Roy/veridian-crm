@@ -270,6 +270,8 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
       spec: {
         agentId: agent.id,
         title,
+        // a signed-in member's call is a gesture; an API-key caller is not (VER-278)
+        initiative: isUserAuthContext(executionContext.authContext) ? 'utilisateur' : 'automatique',
         baseSystemPrompt: AGENT_RUN_BASE_SYSTEM_PROMPT,
         // kept with the run rather than in its messages, so a run that waits still has them when it goes on
         instructions: input.additionalInstructions ?? null,

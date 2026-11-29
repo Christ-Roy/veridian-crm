@@ -46,6 +46,7 @@ const startTurn = async (persona: ResolvedAgentRunPersona) => {
 
   const started = await service.startTurn({
     persona,
+    initiative: 'automatique',
     responseFormat: JSON_RESPONSE_FORMAT,
     messages: [{ role: 'user', content: 'Hi' }],
     baseSystemPrompt: 'Base prompt.',

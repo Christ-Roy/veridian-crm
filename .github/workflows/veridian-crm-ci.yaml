@@ -57,6 +57,7 @@ jobs:
           - patch-survival
           - mutations-connexion
           - mutations-identite-ia
+          - mutations-initiative-ia
           - mutations-jeton-action
           - mutations-catalogue
           - mutations-apps-mcp

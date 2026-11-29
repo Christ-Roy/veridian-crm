@@ -18,7 +18,7 @@ const WS = '38627be0-428f-4924-aa67-4a35884ba7b4';
 const AUTRE_WS = 'c6005824-6d1a-4c72-b5e6-b94ee950477a';
 
 describe('assertion d’identité IA : vérificateur de référence', () => {
-  const jeton = (maintenantMs = Date.now()) => signerIdentiteIa(SECRET, { workspaceId: WS, hubUserId: 'hub-robert', fil: 'fil-1' }, maintenantMs);
+  const jeton = (maintenantMs = Date.now()) => signerIdentiteIa(SECRET, { workspaceId: WS, hubUserId: 'hub-robert', fil: 'fil-1', initiative: 'automatique' }, maintenantMs);
 
   it('accepte une assertion valide pour son espace', () => {
     const v = verifierIdentiteIa(jeton(), SECRET, { workspaceId: WS });
@@ -45,7 +45,7 @@ describe('assertion d’identité IA : vérificateur de référence', () => {
       return `${signe}.${createHmac('sha256', SECRET).update(signe).digest('base64url')}`;
     };
     const iat = Math.floor(Date.now() / 1000);
-    const base = { iss: 'veridian-crm', aud: 'https://app.veridian.site/api/ia/v1', workspace_id: WS, hub_user_id: 'h', fil: 'f', iat, exp: iat + 60, jti: 'j' };
+    const base = { iss: 'veridian-crm', aud: 'https://app.veridian.site/api/ia/v1', workspace_id: WS, hub_user_id: 'h', fil: 'f', initiative: 'automatique', iat, exp: iat + 60, jti: 'j' };
 
     expect(verifierIdentiteIa(forger(base), SECRET).ok).toBe(true);
     expect(verifierIdentiteIa(forger({ ...base, aud: 'veridian-hub-ia' }), SECRET)).toEqual({ ok: false, raison: 'émetteur ou audience refusés' });
@@ -99,7 +99,7 @@ describe('assertion d’identité IA : câblage réel (generateText, fabrique de
     await generateText({
       model: fournisseur.createModel!('auto'),
       prompt: 'Combien de sociétés ?',
-      ...buildAiTelemetry({ functionId: 'test', workspaceId: WS, userWorkspaceId: 'uw-robert', threadId: 'fil-1' }),
+      ...buildAiTelemetry({ functionId: 'test', workspaceId: WS, userWorkspaceId: 'uw-robert', threadId: 'fil-1', initiative: 'automatique' }),
     });
 
     return requetes[0];

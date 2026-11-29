@@ -3,7 +3,7 @@ import { buildAiTelemetry } from 'src/engine/metadata-modules/ai/ai-models/utils
 
 describe('buildAiTelemetry', () => {
   it('should spread the shared telemetry config and set the functionId', () => {
-    const { telemetry } = buildAiTelemetry({ functionId: 'ai-chat-stream' });
+    const { telemetry } = buildAiTelemetry({ functionId: 'ai-chat-stream', initiative: 'utilisateur' });
 
     expect(telemetry).toMatchObject(AI_TELEMETRY_CONFIG);
     expect(telemetry.functionId).toBe('ai-chat-stream');
@@ -12,6 +12,7 @@ describe('buildAiTelemetry', () => {
   it('should carry every provided identifier as runtime context and opt it into telemetry', () => {
     const { telemetry, runtimeContext } = buildAiTelemetry({
       functionId: 'agent-execution',
+      initiative: 'utilisateur',
       workspaceId: 'workspace-id',
       userWorkspaceId: 'user-workspace-id',
       agentId: 'agent-id',
@@ -41,6 +42,7 @@ describe('buildAiTelemetry', () => {
   it('should omit undefined, null, and empty identifiers', () => {
     const { telemetry, runtimeContext } = buildAiTelemetry({
       functionId: 'agent-title-generation',
+      initiative: 'utilisateur',
       workspaceId: 'workspace-id',
       userWorkspaceId: null,
       agentId: undefined,

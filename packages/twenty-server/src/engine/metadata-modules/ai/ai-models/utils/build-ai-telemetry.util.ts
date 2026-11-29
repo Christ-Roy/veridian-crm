@@ -1,11 +1,16 @@
 import { isNonEmptyString } from '@sniptt/guards';
 import { type TelemetryOptions } from 'ai';
 
-import { encoderContexteIa } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
+import {
+  encoderContexteIa,
+  type InitiativeIa,
+} from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
 import { AI_TELEMETRY_CONFIG } from 'src/engine/metadata-modules/ai/ai-models/constants/ai-telemetry.const';
 
 type BuildAiTelemetryArgs = {
   functionId: string;
+  // Veridian (VER-278) : obligatoire, pour que chaque appel dise s'il vient d'un geste ou d'un déclencheur
+  initiative: InitiativeIa;
   workspaceId?: string;
   userWorkspaceId?: string | null;
   agentId?: string | null;
@@ -23,6 +28,7 @@ type AiTelemetryCallOptions = {
 // telemetry integrations only receive per-call attributes opted in from runtime context
 export const buildAiTelemetry = ({
   functionId,
+  initiative,
   ...identifiers
 }: BuildAiTelemetryArgs): AiTelemetryCallOptions => {
   const runtimeContext = Object.fromEntries(
@@ -39,6 +45,6 @@ export const buildAiTelemetry = ({
     },
     runtimeContext,
     // Veridian (VER-203) : contexte d'identité, retiré par le middleware du fournisseur, signé pour le seul Hub.
-    headers: encoderContexteIa(identifiers),
+    headers: encoderContexteIa({ ...identifiers, initiative }),
   };
 };

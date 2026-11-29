@@ -41,7 +41,7 @@ saboter "1. sans en-tête accepté" "$U" "if (!jeton) return { ok: false, raison
 saboter "2. signature non vérifiée" "$U" "!timingSafeEqual(recue, attendue)) return" "false) return"
 saboter "3. expiration ignorée" "$U" "claims.exp <= maintenantS ||" "false ||"
 saboter "4. workspace non comparé" "$U" "claims.workspace_id !== attendu.workspaceId) return" "false) return"
-saboter "5. contexte non posé par buildAiTelemetry" "$T" "headers: encoderContexteIa(identifiers)," "headers: {},"
+saboter "5. contexte non posé par buildAiTelemetry" "$T" "headers: encoderContexteIa({ ...identifiers, initiative })," "headers: {},"
 saboter "6. modèle non enveloppé par la fabrique" "$F" "const instance = this.withVeridianIdentity(
       providerName,
       this.buildProviderInstance(config),

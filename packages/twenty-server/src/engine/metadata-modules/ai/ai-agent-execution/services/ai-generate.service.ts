@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import { randomUUID } from 'node:crypto';
 
 import { AUTO_SELECT_WORKSPACE_DEFAULT_MODEL_ID } from 'twenty-shared/ai';
@@ -111,6 +112,8 @@ export class AiGenerateService {
         workspaceId: workspace.id,
         executionContext,
         spec: {
+          // a signed-in member's request is a gesture; an API-key caller is not (VER-278)
+          initiative: isUserAuthContext(executionContext.authContext) ? 'utilisateur' : 'automatique',
           agentId: null,
           inlineConfig: {
             instructions: input.instructions ?? '',

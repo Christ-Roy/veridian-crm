@@ -16,6 +16,7 @@ import { UsageOperationType } from 'src/engine/core-modules/usage/enums/usage-op
 import { type UsageSpenders } from 'src/engine/core-modules/usage/types/usage-spenders.type';
 import { AiBillingService } from 'src/engine/metadata-modules/ai/ai-billing/services/ai-billing.service';
 import { extractCacheCreationTokensFromSteps } from 'src/engine/metadata-modules/ai/ai-billing/utils/extract-cache-creation-tokens.util';
+import { type InitiativeIa } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
 import { buildAiTelemetry } from 'src/engine/metadata-modules/ai/ai-models/utils/build-ai-telemetry.util';
 
 const logger = new Logger('repairToolCall');
@@ -42,6 +43,7 @@ export const repairToolCall = async ({
   error,
   model,
   billingContext,
+  initiative,
 }: {
   toolCall: ToolCall;
   tools: Record<string, unknown>;
@@ -49,6 +51,7 @@ export const repairToolCall = async ({
   error: Error;
   model: LanguageModel;
   billingContext: RepairToolCallBillingContext;
+  initiative: InitiativeIa;
 }): Promise<ToolCall | null> => {
   if (NoSuchToolError.isInstance(error)) {
     return null;
@@ -90,6 +93,7 @@ export const repairToolCall = async ({
       ].join('\n'),
       ...buildAiTelemetry({
         functionId: 'repair-tool-call',
+        initiative,
         workspaceId: billingContext.workspaceId,
         userWorkspaceId: billingContext.spenders.userWorkspaceId,
       }),

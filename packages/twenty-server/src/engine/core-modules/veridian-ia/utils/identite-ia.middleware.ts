@@ -47,6 +47,7 @@ export const middlewareIdentiteIa = (providerName: string): LanguageModelMiddlew
           workspaceId: contexte.workspaceId,
           hubUserId,
           fil: contexte.fil,
+          initiative: contexte.initiative,
         }),
       },
     };

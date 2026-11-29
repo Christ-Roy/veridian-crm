@@ -87,6 +87,8 @@ export class AgentTriggerRunnerService
       spec: {
         agentId: agent.id,
         title: agent.label,
+        // an agent trigger fires on an event or a schedule, nobody gestures (VER-278)
+        initiative: 'automatique',
         baseSystemPrompt: AGENT_TRIGGER_BASE_SYSTEM_PROMPT,
         instructions: null,
         // nobody is there to answer, so the run can wait but not ask

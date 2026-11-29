@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import { decoderInitiativeIa } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
 import { randomUUID } from 'node:crypto';
 
 import { isNonEmptyString, isUndefined } from '@sniptt/guards';
@@ -1096,6 +1097,8 @@ export class AgentRunnerService {
 
     const startedAtMs = Date.now();
     const turnInput = {
+      // a run without a recorded initiative counts as automatic (VER-278)
+      initiative: decoderInitiativeIa(spec.initiative),
       persona,
       messages: prompt?.messages ?? [],
       priorMessages,
