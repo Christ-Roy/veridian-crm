@@ -270,8 +270,8 @@ with sync_playwright() as p:
     textes = {}
     # Le menu latéral seul dépasse 200 caractères : sur /settings/ai on attend le contenu de la page, pas le menu
     # (lu « Home Settings … » sans le bloc MCP, 09/11/2026, nœud chargé).
-    contenu = {"/settings/ai": "MCP client configuration"}
-    for chemin in ["/objects/companies", "/objects/opportunities", "/settings/applications", "/settings/ai", "/objects/dashboards"]:
+    contenu = {"/settings/ai#mcp": "MCP client configuration", "/settings/ai#models": "Claude Opus"}
+    for chemin in ["/objects/companies", "/objects/opportunities", "/settings/applications", "/settings/ai#mcp", "/settings/ai#models", "/objects/dashboards"]:
         page.goto(racine + chemin, wait_until="domcontentloaded")
         try:
             page.wait_for_function("document.body && document.body.innerText.length > 200", timeout=60000)
@@ -281,10 +281,18 @@ with sync_playwright() as p:
             pass
         page.wait_for_timeout(3000)
         textes[chemin] = re.sub(r"\s+", " ", page.inner_text("body"))
-    # Aucun fournisseur IA (VERIDIAN_AI_DISABLED) : ni chat ni écran de modèles, MCP seul reste.
-    controle("navigation sans onglet IA", not re.search(r"Home AI Settings", textes["/objects/companies"]), textes["/objects/companies"][:60])
-    ia = textes["/settings/ai"]
-    controle("Paramètres > AI réduit à MCP", "MCP client configuration" in ia and not re.search(r"\bModels\b|\bSkills\b|\bUsage\b", ia), (ia[ia.find("AI MCP"):] if "AI MCP" in ia else ia)[:160].replace("\n", " "))
+        if chemin == "/settings/ai#models":
+            page.screenshot(path=f"{OUT}/3-ia-modeles.png")
+    # IA allumée par le seul fournisseur Veridian (Hub, abonnement ou clé de l'utilisateur), MCP dans son onglet (29/11/2026).
+    controle("navigation avec l'entrée IA", re.search(r"Home AI Settings", textes["/objects/companies"]) is not None, textes["/objects/companies"][:60])
+    _, brut = http(BASE + "/client-config")
+    config = json.loads(brut) if brut.startswith("{") else {}
+    fournisseurs = sorted({m.get("providerName") for m in config.get("aiModels", []) + config.get("aiEvaluationModels", [])})
+    controle("modèles servis par le seul fournisseur Veridian", fournisseurs == ["veridian"] and len(config.get("aiModels", [])) >= 2, f"{len(config.get('aiModels', []))} modèle(s), fournisseurs {fournisseurs}")
+    modeles = textes["/settings/ai#models"]
+    controle("Paramètres > AI > Models : modèles Claude du fournisseur Veridian", "Claude Opus" in modeles and "Claude Sonnet" in modeles, (modeles[modeles.find("Models"):] if "Models" in modeles else modeles)[:160])
+    ia = textes["/settings/ai#mcp"]
+    controle("Paramètres > AI > MCP : configuration du client", "MCP client configuration" in ia, (ia[ia.find("MCP"):] if "MCP" in ia else ia)[:160])
     # ChatGPT se branche sur notre MCP (connecteur), jamais sur l'app officielle du cloud Twenty (Robert, 09/11/2026).
     controle("carte ChatGPT vers notre MCP, pas l'app du cloud Twenty", "ChatGPT" in ia and "Official app" not in ia and "Developer mode" in ia, (ia[ia.find("ChatGPT"):] if "ChatGPT" in ia else ia)[:160].replace("\n", " "))
     # « Brancher mon IA » (Robert, 09/11/2026) : page ouverte à tout membre, boutons tirés des liens du Hub,
@@ -324,9 +332,9 @@ with sync_playwright() as p:
     }""", h)
     controle("renommage par /graphql refusé", '"Pirate"' not in essais[0], essais[0][:120])
     controle("renommage par /metadata refusé", "Identity is managed" in essais[1], essais[1][:120])
-    # IA coupée côté serveur, pas seulement masquée : un appel direct de l'Admin est refusé.
+    # IA allumée côté serveur : l'Admin lit agents et compétences natifs.
     for i, nom in ((2, "agents"), (3, "compétences")):
-        controle(f"IA refusée par l'API ({nom})", '"errors"' in essais[i] and ("PERMISSION" in essais[i].upper() or "FORBIDDEN" in essais[i].upper()), essais[i][:140])
+        controle(f"IA ouverte à l'Admin par l'API ({nom})", '"errors"' not in essais[i] and '"data"' in essais[i], essais[i][:140])
     tiers = [f.url for f in page.frames if urlparse(f.url).hostname and DOMAINE not in f.url]
     controle("tableau de bord sans iframe tiers", not tiers, str(tiers)[:100])
 
@@ -369,13 +377,24 @@ with sync_playwright() as p:
     mention = page.get_by_text("Basé sur Twenty, AGPL", exact=True).first
     controle("marque : mention amont et lien vers le code", mention.get_attribute("href") == "https://github.com/Christ-Roy/veridian-crm-source", str(mention.get_attribute("href")))
     controle("marque : titre du navigateur", "Twenty" not in page.title() and page.locator("link[rel=manifest]").count() > 0, page.title())
-    for chemin in ["/settings/general", "/settings/profile", "/settings/members", "/settings/ai", "/settings/applications", "/settings/billing", "/objects/people", "/objects/companies", "/getting-started"]:
-        page.goto(racine + chemin, wait_until="domcontentloaded")
-        # Un rendu réel, pas un délai fixe : 5 s ne suffisaient pas sur un nœud chargé (26 caractères lus).
-        try:
-            page.wait_for_function("document.body && document.body.innerText.length > 200", timeout=60000)
-        except Exception:
-            pass
+    # Sans facturation (IS_BILLING_ENABLED=false), /settings/billing rendait un écran blanc (0 caractère lu le 29/11/2026) : il renvoie à Général.
+    controle("réglages sans entrée Billing", not re.search(r"\bBilling\b", textes["/settings/applications"]), textes["/settings/applications"][:120])
+    page.goto(racine + "/settings/billing", wait_until="domcontentloaded")
+    try:
+        page.wait_for_url(re.compile(r"/settings/general"), timeout=60000)
+    except Exception:
+        pass
+    controle("facturation coupée : /settings/billing renvoie à Général", urlparse(page.url).path == "/settings/general", page.url[:90])
+    for chemin in ["/settings/general", "/settings/profile", "/settings/members", "/settings/ai", "/settings/applications", "/objects/people", "/objects/companies", "/getting-started"]:
+        # Un rendu réel, pas un délai fixe ; un second chargement si le premier reste vide (29 caractères lus le 29/11/2026).
+        for essai in range(2):
+            page.goto(racine + chemin, wait_until="domcontentloaded")
+            try:
+                page.wait_for_function("document.body && document.body.innerText.length > 200", timeout=60000)
+                break
+            except Exception:
+                page.screenshot(path=f"{OUT}/vide-{chemin.strip('/').replace('/', '-')}-{essai}.png")
+                print(f"LECTURE VIDE {chemin} essai {essai} : {len(page.locator('body').inner_text())} caractères, url {page.url[:90]}")
         page.wait_for_timeout(1500)
         reste = [l.strip() for l in page.locator("body").inner_text().splitlines() if "Twenty" in l and "Basé sur Twenty" not in l]
         controle(f"marque : {chemin} sans le nom amont, {len(page.locator('body').inner_text())} caractères lus", not reste and len(page.locator("body").inner_text()) > 40, str(reste)[:200])

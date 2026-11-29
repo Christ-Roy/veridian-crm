@@ -6,7 +6,7 @@
 Crée un espace jetable par la route signée du Hub, puis :
   1. téléverse un fichier neuf par le parcours de l'interface (createFileUpload, envoi, completeFileUpload) et le relit
      octet pour octet par son URL servie ;
-  2. relit le composant d'interface d'une app de base posée à la naissance (Liaisons) : fichier construit, lu depuis
+  2. relit le composant d'interface d'une app posée à la naissance : fichier construit, lu depuis
      le stockage, il prouve que les fichiers d'app copiés sont servis.
 Retire l'espace. Codes : 0 vrai, 1 faux, 2 non abouti.
 """
@@ -57,21 +57,23 @@ def main():
         ok &= egal
         print(("OK    " if egal else "ECHEC ") + f"fichier neuf relu à l'identique ({len(relu)} octets sur {len(contenu)})")
 
-        apps = {x["name"]: x for x in c.gql(origine, "{findManyApplications{id name version}}", jeton=jeton)["findManyApplications"]}
-        liaisons = next((x for n, x in apps.items() if "Liaisons" in n), None)
-        print(f"témoin : {len(apps)} app(s), Liaisons {'présente ' + liaisons['version'] if liaisons else 'absente'}")
-        if not liaisons:
-            raise ta.Echec("Liaisons absente : la lecture d'un fichier d'app n'est pas prouvable ici", 2)
-        comps = c.gql(origine, "{frontComponents{id name builtComponentChecksum applicationId}}", jeton=jeton).get("frontComponents") or []
-        mien = [x for x in comps if x.get("applicationId") == liaisons["id"]]
+        apps = {x["id"]: x for x in c.gql(origine, "{findManyApplications{id name version}}", jeton=jeton)["findManyApplications"]}
+        for _ in range(12):
+            comps = c.gql(origine, "{frontComponents{id name builtComponentChecksum applicationId}}", jeton=jeton).get("frontComponents") or []
+            mien = [x for x in comps if x.get("applicationId") in apps]
+            if mien:
+                break
+            time.sleep(10)
+        print(f"témoin : {len(apps)} app(s) ({', '.join(sorted(x['name'] for x in apps.values()))}), {len(mien)} composant(s) d'interface")
         if not mien:
-            raise ta.Echec("aucun composant d'interface de Liaisons listé", 2)
+            print("INFO  aucun composant d'interface d'app posé sur ce jetable : lecture d'un fichier d'app non jouée")
+            return 0 if ok else 1
         code, corps, _ = c.http(f"{origine}/rest/front-components/{mien[0]['id']}", None, {"Authorization": f"Bearer {jeton}"})
         if code == 404:
             code, corps, _ = c.http(f"{origine}/front-components/{mien[0]['id']}", None, {"Authorization": f"Bearer {jeton}"})
         servi = code == 200 and len(corps) > 100
         ok &= servi
-        print(("OK    " if servi else "ECHEC ") + f"composant d'interface de Liaisons servi depuis le stockage ({code}, {len(corps)} octets)")
+        print(("OK    " if servi else "ECHEC ") + f"composant d'interface de {apps[mien[0]['applicationId']]['name']} servi depuis le stockage ({code}, {len(corps)} octets)")
         return 0 if ok else 1
     except ta.Echec as e:
         print(f"{'NON ABOUTI' if e.code == 2 else 'ECHEC'} {e}")

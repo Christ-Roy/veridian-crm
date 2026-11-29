@@ -264,7 +264,8 @@ VERIDIAN_CORS_STRICT=true
 VERIDIAN_CSP=enforce
 VERIDIAN_CATALOGUE=1a1ab23e-60e5-4eca-be1f-718c96055c79:liste,58a58b5a-8a63-441b-b314-996221f309dd:liste,65f44458-3dde-49de-9b19-c52b60b5d1e8:liste,dccc9944-ddb7-4019-a95d-ec27679f70ba:liste,e3df4b02-559e-4624-b985-3fd49cfd1725:liste
 EMAIL_DRIVER=logger
-STORAGE_TYPE=local
+# Lot D (30/11/2026) : fichiers sur Garage (S3, 3 zones), bucket crm, copiés du volume local puis passe différentielle ; passerelle saine lue par le service Nomad garage-s3 ; retour : STORAGE_TYPE=local (volume gardé).
+STORAGE_TYPE=S_3
 PGUSER=twenty
 PGDATABASE=${var.pg_base}
 PGHOST=${var.pg_hote}
@@ -274,6 +275,11 @@ AUTH_GOOGLE_CLIENT_ID={{ .AUTH_GOOGLE_CLIENT_ID }}
 AUTH_GOOGLE_CLIENT_SECRET={{ .AUTH_GOOGLE_CLIENT_SECRET }}
 AUTH_GOOGLE_APIS_CALLBACK_URL={{ .AUTH_GOOGLE_APIS_CALLBACK_URL }}
 APP_SECRET={{ .APP_SECRET }}
+STORAGE_S3_ENDPOINT={{ range $i, $s := nomadService "garage-s3" }}{{ if eq $i 0 }}http://{{ $s.Address }}:{{ $s.Port }}{{ end }}{{ end }}
+STORAGE_S3_NAME={{ .STORAGE_S3_NAME }}
+STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
+STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
+STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 HUB_API_SECRET={{ .HUB_API_SECRET }}
 # VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
 VERIDIAN_HMAC_REQUIRE_V2=true
@@ -416,7 +422,8 @@ MARKETPLACE_CATALOG_SYNC_CRON_ENABLED=false
 # Grâce avant destruction d'un espace supprimé : 104 - 14 = 90 jours, comme le Hub (25/11/2026).
 WORKSPACE_INACTIVE_DAYS_BEFORE_DELETION=104
 EMAIL_DRIVER=logger
-STORAGE_TYPE=local
+# Lot D (30/11/2026) : fichiers sur Garage (S3, 3 zones), bucket crm, copiés du volume local puis passe différentielle ; passerelle saine lue par le service Nomad garage-s3 ; retour : STORAGE_TYPE=local (volume gardé).
+STORAGE_TYPE=S_3
 CALENDAR_PROVIDER_GOOGLE_ENABLED=true
 # Fonctions des apps (ROB-235, 18/11/2026) : LOCAL, mais seules s'exécutent les apps des couples
 # <workspaceId>:<appUniversalId> listés (garde du fork, veridian-coupures). Vide = rien ne s'exécute.
@@ -447,6 +454,11 @@ AUTH_GOOGLE_CLIENT_ID={{ .AUTH_GOOGLE_CLIENT_ID }}
 AUTH_GOOGLE_CLIENT_SECRET={{ .AUTH_GOOGLE_CLIENT_SECRET }}
 AUTH_GOOGLE_APIS_CALLBACK_URL={{ .AUTH_GOOGLE_APIS_CALLBACK_URL }}
 APP_SECRET={{ .APP_SECRET }}
+STORAGE_S3_ENDPOINT={{ range $i, $s := nomadService "garage-s3" }}{{ if eq $i 0 }}http://{{ $s.Address }}:{{ $s.Port }}{{ end }}{{ end }}
+STORAGE_S3_NAME={{ .STORAGE_S3_NAME }}
+STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
+STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
+STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 PGPASSWORD={{ .PG_SAAS_PASSWORD }}
 PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}
 REDIS_URL=redis://:{{ .REDIS_PASSWORD }}@${var.redis_hote}:${var.redis_port}
