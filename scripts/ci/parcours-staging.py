@@ -287,8 +287,10 @@ with sync_playwright() as p:
     controle("navigation avec l'entrée IA", re.search(r"Home AI Settings", textes["/objects/companies"]) is not None, textes["/objects/companies"][:60])
     _, brut = http(BASE + "/client-config")
     config = json.loads(brut) if brut.startswith("{") else {}
-    fournisseurs = sorted({m.get("providerName") for m in config.get("aiModels", []) + config.get("aiEvaluationModels", [])})
+    fournisseurs = sorted({str(m.get("providerName")) for m in config.get("aiModels", [])})
     controle("modèles servis par le seul fournisseur Veridian", fournisseurs == ["veridian"] and len(config.get("aiModels", [])) >= 2, f"{len(config.get('aiModels', []))} modèle(s), fournisseurs {fournisseurs}")
+    evaluation = [m.get("modelId") for m in config.get("aiEvaluationModels", []) if m.get("isAvailable")]
+    controle("aucun modèle d'évaluation tiers disponible", not evaluation, str(evaluation)[:120])
     modeles = textes["/settings/ai#models"]
     controle("Paramètres > AI > Models : modèles Claude du fournisseur Veridian", "Claude Opus" in modeles and "Claude Sonnet" in modeles, (modeles[modeles.find("Models"):] if "Models" in modeles else modeles)[:160])
     ia = textes["/settings/ai#mcp"]
