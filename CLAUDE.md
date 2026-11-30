@@ -31,10 +31,10 @@ code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), insta
 
 | Brique | Natif | Licence | Usage Veridian |
 |---|---|---|---|
-| Clés API | `createApiKey(name, expiresAt, roleId)` + `generateApiKeyToken` (`/metadata`) ; une clé porte un rôle (`getApiKeyRoles`) | AGPL | accès agent : rôle Admin. La commande `workspace:generate-api-key` refuse hors dev |
+| Clés API | `createApiKey(name, expiresAt, roleId)` + `generateApiKeyToken` ; une clé porte un rôle | AGPL | accès agent : rôle Admin, sans droit de publier du code d'app |
 | Webhooks | `createWebhook(targetUrl, operations, secret, roleId)`, HMAC SHA-256 du corps, filtrés par rôle ; SSRF bloqué sauf `OUTBOUND_HTTP_ALLOWED_INTERNAL_HOSTS` | AGPL | accès agent |
 | API | REST `/rest/*`, GraphQL `/graphql` et `/metadata`, sur l'hôte du workspace ou le domaine nu avec une clé | AGPL | |
-| MCP | `POST /mcp` (JSON-RPC, clé API ou OAuth), outils CRM ; page Paramètres > AI > MCP | AGPL | agent externe sans fournisseur IA chez nous ; la porte MCP du Hub y entre avec son JWT (`veridian-hub-mcp/`, CONTRAT-MCP) |
+| MCP | `POST /mcp` (JSON-RPC, clé API ou OAuth) ; Paramètres > AI > MCP | AGPL | la porte MCP du Hub y entre avec son JWT (`veridian-hub-mcp/`, CONTRAT-MCP) |
 | Serveur OAuth | `/.well-known/oauth-authorization-server`, `/oauth/register` (enregistrement dynamique), `/oauth/token` | AGPL | piste du Hub registre OAuth (Academy) |
 | CLI `twenty` (npm, MIT) | `api`, `metadata`, `data`, `app` | MIT | `~/.local/twenty-cli`, lancé par `~/bin/twenty` |
 | SDK (`twenty-sdk`) | apps : objets, fonctions, composants front | MIT | plugins : `Veridian-site/veridian-crm-apps` (`twenty-admin app:install`) |
@@ -64,7 +64,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 - Trunk sur `staging`, pas de PR.
 - `docs/spec/` : base légale `AUDIT-LIMITE-EE-TWENTY.md`.
 - Base : pas de table Veridian, liens Hub dans `core.keyValuePair`.
-- **Naissance d'un espace (Robert, 27/11) :** fonctions natives allumées et apps de base posées par le Hub à la création ; liste et raisons des éteints dans `constants/veridian-native-feature-flags.constant.ts`. Espaces existants : jamais touchés. Apps : `VERIDIAN_BASE_APPS` (pas `installe`, qui poserait chez tous).
+- **Naissance d'un espace (Robert, 27/11) :** drapeaux natifs et apps de base posés à la création (`constants/veridian-native-feature-flags.constant.ts`, `VERIDIAN_BASE_APPS`) ; espaces existants jamais touchés.
 
 ## 4. Tests : ce qui prouve
 
@@ -118,7 +118,8 @@ Avec `lourd` : `nx run twenty-shared:build` avant toute spec. Session : `POST /m
 - **AGPL :** `scripts/agpl/publier-source.sh <commit>` avant chaque image de prod (`--essai` pour voir sans pousser).
 - **Piège IA (23/11) :** changer `VERIDIAN_AI_DISABLED` exige `scripts/ci/invalider-cache-roles.sh <job>` (cache Redis des rôles figé).
 - Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.
-- **Une instance (parente, 27/11) :** `stack` count=1 jusqu'au lot D (Garage), seconde copie alors sur app-01.
+- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, passerelle lue par le service Nomad `garage-s3` ; retour : `STORAGE_TYPE=local`. Seconde copie de `stack` (app-01) à faire.
+- **Canari :** ovh-prod doit garder ~1,2 Gio libres (30/11) ; tag Traefik d'un router existant = garde canari, ajouter un router neuf.
 
 ## 6. Sync amont
 
