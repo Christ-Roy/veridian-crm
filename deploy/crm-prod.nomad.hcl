@@ -18,7 +18,7 @@ variable "noeud_provider" {
 
 variable "image_tag" {
   type    = string
-  default = "staging-be3e5aa" # 30/11/2026 : fonctions sans module natif, publication par le seul jeton d editeur, initiative IA (VER-278), Billing renvoye
+  default = "staging-59b80ba" # 30/11/2026 : fonctions sans module natif, publication par le seul jeton d editeur, initiative IA (VER-278), Billing renvoye
 }
 
 # Adresses fixes. Aucune ne vient d'un nomadService : le gabarit se rend sans attendre l'enregistrement.
