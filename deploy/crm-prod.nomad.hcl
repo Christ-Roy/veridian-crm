@@ -68,10 +68,11 @@ job "crm" {
     # Bleu-vert, comme hub : le canari démarre à côté (environ 2 min de démarrage Nest), Traefik ne le sert qu'une fois
     # /healthz vert, puis la promotion arrête l'ancienne après shutdown_delay. Pas de canary_tags : deux définitions du
     # même routeur, Traefik l'écarte (404 mesurés sur hub le 07/11/2026). Le canari ne double que le serveur (800 Mio).
+    # 30/11/2026 02:20Z : canari à 0 pour UN déploiement (correctif de sécurité) : ovh-prod sans place pour la copie
+    # (9,3 Gio réservés sur 9,4, analytics-rybbit placé à côté). Coupure d'environ 2 min la nuit, assumée. Remis à 1 ensuite.
     update {
       max_parallel      = 1
-      canary            = 1
-      auto_promote      = true
+      canary            = 0
       min_healthy_time  = "30s"
       healthy_deadline  = "20m"
       progress_deadline = "30m"
