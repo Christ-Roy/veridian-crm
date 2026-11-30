@@ -22,7 +22,7 @@ Aucun fournisseur IA tiers (Robert) : `VERIDIAN_AI_DISABLED=true` coupe l'IA, MC
 L'espace d'un compte prouvé se crée à la **première ouverture** depuis le Hub, ou par `hub app-access … --app twenty`,
 tous deux par `ensureCrmWorkspace` du Hub (provisioning signé). Une signature du Hub ne sert qu'une fois.
 **Dépôt public** : ni adresse, ni liste de failles (rapports : `~/.claude/releves/`).
-**Impersonate natif :** refusé entre espaces et muet (pas de ClickHouse) : passer par `hub open` ; sous emprunt, rien qui survive (26/11).
+**Impersonate natif :** refusé entre espaces : `hub open` ; sous emprunt, rien qui survive (26/11).
 **Accès agent, jetables, plugins :** skill `twenty-cli`, clés jamais affichées.
 **Coupé (parente, 08/11/2026) :** e-mailing de Twenty (Notifuse fait foi), console Logs (pas de ClickHouse, voulu),
 code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), installation d'app hors couples `VERIDIAN_APP_INSTALL_ALLOW` (VER-173) ou catalogue `VERIDIAN_CATALOGUE` (listé, vérifié, rien d'imposé, Robert 26/11), réglages en base.
@@ -32,7 +32,7 @@ code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), insta
 | Brique | Natif | Licence | Usage Veridian |
 |---|---|---|---|
 | Clés API | `createApiKey(name, expiresAt, roleId)` + `generateApiKeyToken` (`/metadata`) ; une clé porte un rôle (`getApiKeyRoles`) | AGPL | accès agent : rôle Admin. La commande `workspace:generate-api-key` refuse hors dev |
-| Webhooks | `createWebhook(targetUrl, operations, secret, roleId)`, signature HMAC SHA-256 du corps, filtrés par rôle ; sortie par `SecureHttpClient` (SSRF : privé bloqué sauf `OUTBOUND_HTTP_ALLOWED_INTERNAL_HOSTS`) | AGPL | accès agent |
+| Webhooks | `createWebhook(targetUrl, operations, secret, roleId)`, HMAC SHA-256 du corps, filtrés par rôle ; SSRF bloqué sauf `OUTBOUND_HTTP_ALLOWED_INTERNAL_HOSTS` | AGPL | accès agent |
 | API | REST `/rest/*`, GraphQL `/graphql` et `/metadata`, sur l'hôte du workspace ou le domaine nu avec une clé | AGPL | |
 | MCP | `POST /mcp` (JSON-RPC, clé API ou OAuth), outils CRM ; page Paramètres > AI > MCP | AGPL | agent externe sans fournisseur IA chez nous ; la porte MCP du Hub y entre avec son JWT (`veridian-hub-mcp/`, CONTRAT-MCP) |
 | Serveur OAuth | `/.well-known/oauth-authorization-server`, `/oauth/register` (enregistrement dynamique), `/oauth/token` | AGPL | piste du Hub registre OAuth (Academy) |
@@ -44,8 +44,7 @@ code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), insta
 | SSO OIDC/SAML | module `sso` | EE | interdit ; le rebond Hub le remplace |
 | Workspaces | multi-workspace par sous-domaine, provisioning par nos routes Hub | AGPL | |
 
-**Plans :** référence `veridian-hub/docs/PRICING-VERIDIAN.md` : générosité maximale, aucune limite, aucun écran de
-facturation.
+**Plans :** `veridian-hub/docs/PRICING-VERIDIAN.md` : aucune limite, aucun écran de facturation.
 
 ## 2. Licence : ligne rouge
 
@@ -89,6 +88,8 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `preuve-redemarrage-redis.py`, `preuve-cors.py`, `preuve-espace-public.py` | Redis sans perte ; CORS fermé ; sans session, le nom seul | prod (26/11) |
 | `adresses-personnes.sh` (pre-push, CI) | aucune adresse de personne dans ce dépôt PUBLIC | trois cas, code 1 |
 | `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation (VER-173), 3 apps de base et drapeaux natifs à la naissance | jetable, prod (26/11) |
+| `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur (`*_EDITEUR_API_KEY`) publie ; fonctions sans module natif | prod avant, sabotages (30/11) |
+| `preuve-stockage-s3.py` | fichier relu à l'identique sur Garage | ECONNREFUSED (30/11) |
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, panneau Liaisons, contrôle `onerror`, rien d'autre | spec avec `'unsafe-inline'` |
 | `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub, `e2e-` en test | sabotage |
 | `initiative-ia.veridian.spec.ts`, `mutations-initiative-ia.sh` | initiative IA (VER-278) : geste ou déclencheur signé, défaut `automatique`, refus 403 du Hub lisible | 9 sabotages (29/11) |
