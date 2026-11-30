@@ -270,7 +270,7 @@ with sync_playwright() as p:
     textes = {}
     # Le menu latéral seul dépasse 200 caractères : sur /settings/ai on attend le contenu de la page, pas le menu
     # (lu « Home Settings … » sans le bloc MCP, 09/11/2026, nœud chargé).
-    contenu = {"/settings/ai#mcp": "MCP client configuration", "/settings/ai#models": "Claude Opus"}
+    contenu = {"/settings/ai#mcp": "MCP client configuration", "/settings/ai#models": "Choose automatically"}
     for chemin in ["/objects/companies", "/objects/opportunities", "/settings/applications", "/settings/ai#mcp", "/settings/ai#models", "/objects/dashboards"]:
         page.goto(racine + chemin, wait_until="domcontentloaded")
         try:
@@ -292,7 +292,8 @@ with sync_playwright() as p:
     evaluation = [m.get("modelId") for m in config.get("aiEvaluationModels", []) if m.get("isAvailable")]
     controle("aucun modèle d'évaluation tiers disponible", not evaluation, str(evaluation)[:120])
     modeles = textes["/settings/ai#models"]
-    controle("Paramètres > AI > Models : modèles Claude du fournisseur Veridian", "Claude Opus" in modeles and "Claude Sonnet" in modeles, (modeles[modeles.find("Models"):] if "Models" in modeles else modeles)[:160])
+    # L'onglet présente des modes (Fast, Smart…) pour le chat et les agents ; les modèles eux-mêmes sont lus par l'API ci-dessus.
+    controle("Paramètres > AI > Models : modes du chat et des agents", "AI chat" in modeles and "Agents" in modeles and "Choose automatically" in modeles, (modeles[modeles.find("Models"):] if "Models" in modeles else modeles)[:160])
     ia = textes["/settings/ai#mcp"]
     controle("Paramètres > AI > MCP : configuration du client", "MCP client configuration" in ia, (ia[ia.find("MCP"):] if "MCP" in ia else ia)[:160])
     # ChatGPT se branche sur notre MCP (connecteur), jamais sur l'app officielle du cloud Twenty (Robert, 09/11/2026).
@@ -391,12 +392,13 @@ with sync_playwright() as p:
         # Un rendu réel, pas un délai fixe ; un second chargement si le premier reste vide (29 caractères lus le 29/11/2026).
         for essai in range(2):
             page.goto(racine + chemin, wait_until="domcontentloaded")
+            debut_lecture = time.time()
             try:
                 page.wait_for_function("document.body && document.body.innerText.length > 200", timeout=60000)
                 break
-            except Exception:
+            except Exception as e:
                 page.screenshot(path=f"{OUT}/vide-{chemin.strip('/').replace('/', '-')}-{essai}.png")
-                print(f"LECTURE VIDE {chemin} essai {essai} : {len(page.locator('body').inner_text())} caractères, url {page.url[:90]}")
+                print(f"LECTURE VIDE {chemin} essai {essai} après {time.time() - debut_lecture:.1f} s ({type(e).__name__}: {str(e)[:80]}) : {len(page.locator('body').inner_text())} caractères, url {page.url[:90]}")
         page.wait_for_timeout(1500)
         reste = [l.strip() for l in page.locator("body").inner_text().splitlines() if "Twenty" in l and "Basé sur Twenty" not in l]
         controle(f"marque : {chemin} sans le nom amont, {len(page.locator('body').inner_text())} caractères lus", not reste and len(page.locator("body").inner_text()) > 40, str(reste)[:200])
