@@ -57,7 +57,7 @@ job "crm" {
   # Sessions JWT, caches workspace et verrous en Redis : rien ne vit en mémoire d'un process. Crons : worker seul.
   # Migrations : au démarrage du serveur, mais la mise à jour roulante ne démarre qu'un exemplaire à la fois.
   group "stack" {
-    count          = 1
+    count          = 2
     # Annonce du changement de tags Traefik (fiche 34, déploiement 1 sur 2), au groupe seul : une meta de job
     # entrerait dans l'environnement de redis et du worker et les recréerait.
     meta {
@@ -65,25 +65,30 @@ job "crm" {
     }
     shutdown_delay = "30s" # plus haut que 5-10 s demandé par l'infra : Traefik doit retirer l'exemplaire avant qu'il tombe
 
-    # Bleu-vert, comme hub : le canari démarre à côté (environ 2 min de démarrage Nest), Traefik ne le sert qu'une fois
-    # /healthz vert, puis la promotion arrête l'ancienne après shutdown_delay. Pas de canary_tags : deux définitions du
-    # même routeur, Traefik l'écarte (404 mesurés sur hub le 07/11/2026). Le canari ne double que le serveur (800 Mio).
+    # Deux copies sur deux zones (30/11/2026, après le lot D : fichiers sur Garage), comme le Hub : mise à jour une copie
+    # à la fois, l'autre sert pendant ce temps ; pas de canari, donc pas de troisième copie à placer.
     update {
       max_parallel      = 1
-      canary            = 1
-      auto_promote      = true
+      canary            = 0
       min_healthy_time  = "30s"
       healthy_deadline  = "20m"
       progress_deadline = "30m"
       auto_revert       = true
     }
 
+    # Nœuds d'application (ovh-prod, app-01) : l'entrée pg-saas 172.26.64.1:15432 existe sur les deux (VER-270), Redis du
+    # CRM joint par le tailnet. Une copie par zone.
     constraint {
-      attribute = "${meta.provider}"
-      value     = var.noeud_provider
+      attribute = "${meta.role}"
+      operator  = "set_contains"
+      value     = "app"
     }
 
-    # Volumes locaux : le bind ne suit pas une replanification.
+    constraint {
+      attribute = "${meta.zone}"
+      operator  = "distinct_property"
+    }
+
     reschedule {
       attempts  = 0
       unlimited = false
@@ -211,7 +216,6 @@ EOH
         cap_drop     = ["ALL"]
         image        = "ghcr.io/christ-roy/veridian-crm:${var.image_tag}"
         ports        = ["http"]
-        volumes      = ["/opt/veridian-prod/crm/storage:/app/packages/twenty-server/.local-storage"]
       }
       template {
         destination = "secrets/server.env"
