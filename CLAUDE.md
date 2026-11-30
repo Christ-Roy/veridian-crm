@@ -109,8 +109,8 @@ Avec `lourd` : `nx run twenty-shared:build` avant toute spec. Session : `POST /m
 - **Déployer :** tag dans `deploy/crm-staging.nomad.hcl` (source : `~/nomad-veridian/jobs/SOURCES.tsv`), commit, push, puis
   `echo oui | timeout 280 nomad-v deploy deploy/crm-staging.nomad.hcl` (garde anti-recul : commit distant requis ; sans `echo oui`, le verrou global reste pris).
 - **Job prod `crm` : seule source `deploy/crm-prod.nomad.hcl`** (`SOURCES.tsv`). Tronc `staging` ; le garde lit `origin/main` pour la prod : avancer `main` sur `staging` (ff) avant de déployer.
-- **Prod :** base `twenty` sur la grappe `pg-saas` (Patroni, `172.26.64.1:15432`) ; job `crm` : `redis`, `stack` (serveur, prestart qui attend base et Redis) en canari
-  sans `canary_tags`, santé active Traefik, `shutdown_delay` 30 s ; `worker` hors canari. Réservations
+- **Prod :** base `twenty` sur la grappe `pg-saas` (Patroni, `172.26.64.1:15432`) ; job `crm` : `redis`, `stack` (serveur, prestart qui attend base et Redis) en 2 copies
+  roulantes, santé active Traefik, `shutdown_delay` 30 s ; `worker` 1 copie. Réservations
   par `infra` (non reprenable + 30 à 50 %, plafond = pointe × 1,5). Jamais de base sur `rise`.
 - **pg-saas :** budget 24 connexions (pool 8 serveur, 4 worker) ; check Nomad `base` sans redémarrage ; santé Traefik 3 s.
 - **Piège (08/11/2026) :** derrière Traefik par le tailnet, `TRUST_PROXY` doit inclure `100.64.0.0/10`, sinon Twenty se croit en
@@ -118,8 +118,8 @@ Avec `lourd` : `nx run twenty-shared:build` avant toute spec. Session : `POST /m
 - **AGPL :** `scripts/agpl/publier-source.sh <commit>` avant chaque image de prod (`--essai` pour voir sans pousser).
 - **Piège IA (23/11) :** changer `VERIDIAN_AI_DISABLED` exige `scripts/ci/invalider-cache-roles.sh <job>` (cache Redis des rôles figé).
 - Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.
-- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, passerelle lue par le service Nomad `garage-s3` ; retour : `STORAGE_TYPE=local`. Seconde copie de `stack` (app-01) à faire.
-- **Canari :** ovh-prod doit garder ~1,2 Gio libres (30/11) ; tag Traefik d'un router existant = garde canari, ajouter un router neuf.
+- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, passerelle lue par le service Nomad `garage-s3` ; retour : `STORAGE_TYPE=local`. `stack` en 2 copies (ovh-prod, app-01 : `meta.zone` distinct, sans canari, comme le Hub).
+- **Tags Traefik :** à count ≥ 2, un tag existant ne change pas (garde) : ajouter un router neuf.
 
 ## 6. Sync amont
 
