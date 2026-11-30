@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-d50435d" # 29/11/2026 : verrous Enterprise retirés de l interface (lot 1), modèles du fournisseur Veridian
+  default = "staging-be3e5aa" # 30/11/2026 : fonctions sans module natif, publication par le seul jeton d editeur, initiative IA (VER-278), Billing renvoye
 }
 
 variable "redis_port" {
