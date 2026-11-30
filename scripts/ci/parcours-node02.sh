@@ -20,7 +20,7 @@ set -a; source ~/credentials/.all-creds.env >/dev/null 2>&1; set +a
 printf '%s\n' "$CRM_HUB_API_SECRET_PROD" | ssh -o ConnectTimeout=10 node02 "
   IFS= read -r HUB_API_SECRET; export HUB_API_SECRET
   rm -rf /tmp/parcours-out; mkdir -p /tmp/parcours-out
-  nice -n 10 $VENV/bin/python -u /tmp/parcours-staging.py https://crm.app.veridian.site /tmp/parcours-out 1 &
+  nice -n 10 $VENV/bin/python -u /tmp/parcours-staging.py https://crm.app.veridian.site /tmp/parcours-out 1 allumee &
   P=\$!
   if [ $ARRET -gt 0 ]; then sleep $ARRET; kill -TERM \$P; fi
   wait \$P; echo code=\$?" > "$D/sortie.txt" 2>&1

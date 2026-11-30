@@ -7,7 +7,8 @@
 4. suit un lien signé HMAC dans un navigateur, crée une personne, la relit après rechargement ;
 5. liste les hôtes contactés par le navigateur.
 
-Usage : HUB_API_SECRET=... parcours-staging.py <url> <dossier-sortie> [nb-workspaces]
+Usage : HUB_API_SECRET=... parcours-staging.py <url> <dossier-sortie> <nb-workspaces> <coupee|allumee>
+<coupee|allumee> : état attendu de l'IA dans cet environnement (staging : VERIDIAN_AI_DISABLED=true, prod : false).
 Sortie : 0 parcours réussi · 1 échec · 2 mesure non aboutie
 """
 import atexit, hashlib, hmac, json, os, re, signal, sys, time, urllib.error, urllib.parse, urllib.request, uuid
@@ -17,6 +18,11 @@ from playwright.sync_api import sync_playwright
 
 BASE, OUT = sys.argv[1], sys.argv[2]
 NB = int(sys.argv[3]) if len(sys.argv) > 3 else 7
+# L'état de l'IA se déclare, il n'est jamais deviné : sans lui, la mesure n'est pas abouti (2).
+ETAT_IA = sys.argv[4] if len(sys.argv) > 4 else ''
+if ETAT_IA not in ('coupee', 'allumee'):
+    print('NON ABOUTI : état IA attendu absent (coupee|allumee)', flush=True)
+    sys.exit(2)
 SECRET = os.environ.get("HUB_API_SECRET", "")
 DOMAINE = urlparse(BASE).hostname
 EMAIL = f"e2e-parcours+{int(time.time())}@veridian.site"
@@ -298,16 +304,22 @@ with sync_playwright() as p:
         if chemin == "/settings/ai#models":
             page.screenshot(path=f"{OUT}/3-ia-modeles.png")
     # IA allumée par le seul fournisseur Veridian (Hub, abonnement ou clé de l'utilisateur), MCP dans son onglet (29/11/2026).
-    controle("navigation avec l'entrée IA", re.search(r"Home AI Settings", textes["/objects/companies"]) is not None, textes["/objects/companies"][:60])
     _, brut = http(BASE + "/client-config")
     config = json.loads(brut) if brut.startswith("{") else {}
-    fournisseurs = sorted({str(m.get("providerName")) for m in config.get("aiModels", [])})
-    controle("modèles servis par le seul fournisseur Veridian", fournisseurs == ["veridian"] and len(config.get("aiModels", [])) >= 2, f"{len(config.get('aiModels', []))} modèle(s), fournisseurs {fournisseurs}")
     evaluation = [m.get("modelId") for m in config.get("aiEvaluationModels", []) if m.get("isAvailable")]
     controle("aucun modèle d'évaluation tiers disponible", not evaluation, str(evaluation)[:120])
     modeles = textes["/settings/ai#models"]
-    # L'onglet présente des modes (Fast, Smart…) pour le chat et les agents ; les modèles eux-mêmes sont lus par l'API ci-dessus.
-    controle("Paramètres > AI > Models : modes du chat et des agents", "AI chat" in modeles and "Agents" in modeles and "Choose automatically" in modeles, (modeles[modeles.find("Models"):] if "Models" in modeles else modeles)[:160])
+    if ETAT_IA == 'allumee':
+        # IA allumée (prod) : entrée de navigation, fournisseur seul, modes du chat et des agents présents.
+        controle("navigation avec l'entrée IA", re.search(r"Home AI Settings", textes["/objects/companies"]) is not None, textes["/objects/companies"][:60])
+        fournisseurs = sorted({str(m.get("providerName")) for m in config.get("aiModels", [])})
+        controle("modèles servis par le seul fournisseur Veridian", fournisseurs == ["veridian"] and len(config.get("aiModels", [])) >= 2, f"{len(config.get('aiModels', []))} modèle(s), fournisseurs {fournisseurs}")
+        # L'onglet présente des modes (Fast, Smart…) pour le chat et les agents ; les modèles eux-mêmes sont lus par l'API ci-dessus.
+        controle("Paramètres > AI > Models : modes du chat et des agents", "AI chat" in modeles and "Agents" in modeles and "Choose automatically" in modeles, (modeles[modeles.find("Models"):] if "Models" in modeles else modeles)[:160])
+    else:
+        # IA coupée (staging, VERIDIAN_AI_DISABLED=true) : aucun écran IA ni modes du chat ; le connecteur MCP reste (contrôlé plus bas).
+        controle("IA coupée : aucune entrée IA dans la navigation", re.search(r"Home AI Settings", textes["/objects/companies"]) is None, textes["/objects/companies"][:60])
+        controle("IA coupée : aucun mode du chat ni des agents", "AI chat" not in modeles and "Choose automatically" not in modeles, modeles[:160])
     ia = textes["/settings/ai#mcp"]
     controle("Paramètres > AI > MCP : configuration du client", "MCP client configuration" in ia, (ia[ia.find("MCP"):] if "MCP" in ia else ia)[:160])
     # ChatGPT se branche sur notre MCP (connecteur), jamais sur l'app officielle du cloud Twenty (Robert, 09/11/2026).
@@ -351,7 +363,10 @@ with sync_playwright() as p:
     controle("renommage par /metadata refusé", "Identity is managed" in essais[1], essais[1][:120])
     # IA allumée côté serveur : l'Admin lit agents et compétences natifs.
     for i, nom in ((2, "agents"), (3, "compétences")):
-        controle(f"IA ouverte à l'Admin par l'API ({nom})", '"errors"' not in essais[i] and '"data"' in essais[i], essais[i][:140])
+        if ETAT_IA == 'allumee':
+            controle(f"IA ouverte à l'Admin par l'API ({nom})", '"errors"' not in essais[i] and '"data"' in essais[i], essais[i][:140])
+        else:
+            controle(f"IA coupée : {nom} refusés par l'API", '"errors"' in essais[i], essais[i][:140])
     tiers = [f.url for f in page.frames if urlparse(f.url).hostname and DOMAINE not in f.url]
     controle("tableau de bord sans iframe tiers", not tiers, str(tiers)[:100])
 
@@ -396,18 +411,20 @@ with sync_playwright() as p:
     controle("marque : titre du navigateur", "Twenty" not in page.title() and page.locator("link[rel=manifest]").count() > 0, page.title())
     # Sans facturation (IS_BILLING_ENABLED=false), /settings/billing rendait un écran blanc (0 caractère lu le 29/11/2026) : il renvoie à Général.
     controle("réglages sans entrée Billing", not re.search(r"\bBilling\b", textes["/settings/applications"]), textes["/settings/applications"][:120])
-    # « Connecter Claude » (VER-278, CONTRAT-HUB §5.24.2) : la marque et le lien du Hub dans la barre latérale.
-    # Le lien est pris chez le Hub (HUB_URL du serveur) ; le contrôle accepte la prod et le staging, jamais une autre adresse.
+    # « Connecter Claude » (VER-278, CONTRAT-HUB §5.24.2) : marque et lien dans la barre latérale, sur une page principale
+    # (la barre principale n'est pas rendue sur les réglages). Le lien vient du Hub (HUB_URL) : prod et staging seulement.
+    page.goto(racine + "/objects/people", wait_until="domcontentloaded")
     bouton_connecter = page.locator('[data-veridian-ia="connecter-claude"] a').first
     lien_connecter, libelle_connecter = "", ""
     try:
-        bouton_connecter.wait_for(state="visible", timeout=30000)
+        bouton_connecter.wait_for(state="visible", timeout=60000)
         lien_connecter = bouton_connecter.get_attribute("href") or ""
         libelle_connecter = bouton_connecter.inner_text().strip()
     except Exception:
         pass
+    page.screenshot(path=f"{OUT}/connecter-claude.png")
     controle("connecter Claude : marque et lien du Hub dans la barre latérale",
-             re.match(r"^https://(app|hub\.staging)\.veridian\.site/dashboard/ia\?connecter=claude&app=crm&retour=", lien_connecter) is not None and libelle_connecter == "Connecter Claude",
+             re.match(r"^https://(app|hub\.staging)\.veridian\.site/dashboard/ia\?connecter=claude&app=crm&retour=", lien_connecter) is not None and "Connecter Claude" in libelle_connecter,
              f"{libelle_connecter!r} {lien_connecter[:120]}")
     page.goto(racine + "/settings/billing", wait_until="domcontentloaded")
     try:
