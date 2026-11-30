@@ -73,7 +73,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `check-ee-integrity.sh` | aucun fichier Enterprise touché | fichier modifié, code 1 |
 | `patch-survival.sh` (`--statique` au pre-push) | chaque patch présent, `*.veridian.spec.ts` | limite remise à 5, code 1 |
 | `scripts/ci/mutations-connexion.sh` (CI) | connexion automatique §6bis.8.0, domaine nu, garde d'identité, marque | à chaque CI |
-| `HUB_API_SECRET=… parcours-staging.py <url> <dossier> <n>` | identité, rebond, déconnexion, aucun hôte tiers ni nom amont | oui |
+| `HUB_API_SECRET=… parcours-staging.py <url> <dossier> <n> coupee|allumee` | identité, rebond, déconnexion, aucun hôte tiers ni nom amont | oui |
 | `charge-staging.py <url> [n] [s]` | latence et débit par palier | mesure |
 | `preuve-mcp-role.py` | rôle restreint tenu sur `/mcp` | `--sabotage` (23/11) |
 | `preuve-retrait-membre.py`, `membres-orphelins.sh [job]` | un membre retiré n'enferme pas les autres | ancienne version (23/11) |
