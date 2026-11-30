@@ -33,7 +33,27 @@ const estRefusInitiativeDuHub = (error: unknown): boolean => {
   );
 };
 
+// Le Hub refuse un appel quand aucune IA n'est branchée au compte (VER-278) : le code reste celui du Hub, sans réécriture.
+// Twenty peut réécrire le statut en 400 : le code se lit dans le corps quel que soit le statut.
+export const PAS_DE_BRANCHEMENT_CODE = 'pas_de_branchement';
+const MESSAGE_PAS_DE_BRANCHEMENT = "Aucune IA n'est branchée à ce compte Veridian.";
+
+const contientCodeDuHub = (error: unknown, code: string): boolean => {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const { responseBody, message } = error as Record<string, unknown>;
+
+  return [responseBody, message].some(
+    (valeur) => typeof valeur === 'string' && valeur.includes(code),
+  );
+};
+
 export const mapErrorToStreamError = (error: unknown): StreamErrorPayload => {
+  if (contientCodeDuHub(error, PAS_DE_BRANCHEMENT_CODE)) {
+    return { code: PAS_DE_BRANCHEMENT_CODE, message: MESSAGE_PAS_DE_BRANCHEMENT };
+  }
+
   if (estRefusInitiativeDuHub(error)) {
     return {
       code: INITIATIVE_UTILISATEUR_REQUISE_CODE,

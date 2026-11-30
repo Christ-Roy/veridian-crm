@@ -11,9 +11,11 @@ export class LiensInstallationController {
     private readonly liensInstallationService: LiensInstallationService,
   ) {}
 
+  // `hub`: la base du Hub (HUB_URL, sans barre finale), toujours servie, même quand les liens ne le sont pas.
+  // Le bouton « Connecter Claude » (VER-278) en a besoin à l'instant d'une erreur IA.
   @Get()
   @UseGuards(PublicEndpointGuard, NoPermissionGuard)
-  get() {
-    return this.liensInstallationService.get();
+  async get() {
+    return { ...(await this.liensInstallationService.get()), hub: this.liensInstallationService.hubBase() };
   }
 }

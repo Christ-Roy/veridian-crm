@@ -1,4 +1,5 @@
 import { AiChatApiKeyNotConfiguredMessage } from '@/ai/components/AiChatApiKeyNotConfiguredMessage';
+import { AiChatConnectClaudeMessage } from '@/ai/components/AiChatConnectClaudeMessage';
 import { AiChatErrorMessage } from '@/ai/components/AiChatErrorMessage';
 import { AiChatQuotaLimitExhaustedMessage } from '@/ai/components/AiChatQuotaLimitExhaustedMessage';
 import { AiChatUserCreditsExhaustedMessage } from '@/ai/components/AiChatUserCreditsExhaustedMessage';
@@ -33,6 +34,15 @@ export const AiChatErrorRenderer = ({ error }: AiChatErrorRendererProps) => {
     isGraphqlErrorOfType(error, AiChatErrorCode.CONNECTION_LOST)
   ) {
     return <AiChatErrorMessage error={error} />;
+  }
+
+  // Le Hub refuse : aucune IA branchée, ou un appel automatique sans clé (VER-278). Le bouton remplace le message.
+  if (isGraphqlErrorOfType(error, AiChatErrorCode.PAS_DE_BRANCHEMENT)) {
+    return <AiChatConnectClaudeMessage variant="pas_de_branchement" />;
+  }
+
+  if (isGraphqlErrorOfType(error, AiChatErrorCode.INITIATIVE_UTILISATEUR_REQUISE)) {
+    return <AiChatConnectClaudeMessage variant="initiative_utilisateur_requise" />;
   }
 
   if (isAiChatUserCreditsExhaustedError(error)) {

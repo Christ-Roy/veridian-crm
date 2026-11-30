@@ -50,6 +50,7 @@ saboter "6. appel de tour sans initiative" "$T" "headers: encoderContexteIa({ ..
 saboter "7. workflow MANUEL inversé" "$R" "triggerType === WorkflowTriggerType.MANUAL" "triggerType !== WorkflowTriggerType.MANUAL"
 saboter "8. refus 403 du Hub non reconnu" "$H" "statusCode === 403 &&" "false &&"
 saboter "9. corps de réponse du Hub ignoré" "$H" "[responseBody, message].some(" "[message].some("
+saboter "10. pas_de_branchement non reconnu" "$H" "if (contientCodeDuHub(error, PAS_DE_BRANCHEMENT_CODE)) {" "if (false) {"
 
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'initiative IA est vue échouer"; exit 0; }
 exit 1

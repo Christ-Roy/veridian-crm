@@ -6,4 +6,7 @@ export const AiChatErrorCode = {
   TOOL_CALL_NOT_PENDING: 'TOOL_CALL_NOT_PENDING',
   QUOTA_EXHAUSTED: 'QUOTA_EXHAUSTED',
   USER_CREDITS_EXHAUSTED: 'USER_CREDITS_EXHAUSTED',
+  // Le Hub : aucune IA branchée au compte (code du Hub, non réécrit) ; initiative automatique refusée (VER-278)
+  PAS_DE_BRANCHEMENT: 'pas_de_branchement',
+  INITIATIVE_UTILISATEUR_REQUISE: 'INITIATIVE_UTILISATEUR_REQUISE',
 } as const;

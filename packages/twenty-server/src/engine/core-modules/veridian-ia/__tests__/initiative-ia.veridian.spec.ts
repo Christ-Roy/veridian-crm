@@ -1,7 +1,7 @@
 import { decoderInitiativeIa, decoderContexteIa, encoderContexteIa, EN_TETE_CONTEXTE_IA, EN_TETE_IDENTITE_IA, signerIdentiteIa, verifierIdentiteIa } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.util';
 import { middlewareIdentiteIa } from 'src/engine/core-modules/veridian-ia/utils/identite-ia.middleware';
 import { buildAiTelemetry } from 'src/engine/metadata-modules/ai/ai-models/utils/build-ai-telemetry.util';
-import { mapErrorToStreamError, INITIATIVE_UTILISATEUR_REQUISE_CODE } from 'src/engine/metadata-modules/ai/ai-history/utils/map-error-to-stream-error.util';
+import { mapErrorToStreamError, INITIATIVE_UTILISATEUR_REQUISE_CODE, PAS_DE_BRANCHEMENT_CODE } from 'src/engine/metadata-modules/ai/ai-history/utils/map-error-to-stream-error.util';
 import { buildWorkflowAgentRunSpec } from 'src/modules/workflow/workflow-executor/workflow-actions/ai-agent/utils/build-workflow-agent-run-spec.util';
 import { resolveWorkflowAiAgentInitiative } from 'src/modules/workflow/workflow-executor/workflow-actions/ai-agent/utils/resolve-workflow-ai-agent-initiative.util';
 import { WorkflowTriggerType } from 'src/modules/workflow/workflow-trigger/types/workflow-trigger.type';
@@ -75,6 +75,13 @@ describe('initiative IA : contrat et défaut fermé', () => {
 
     expect(buildWorkflowAgentRunSpec({ step, applicationId: 'app', initiative: 'automatique' }).initiative).toBe('automatique');
     expect(buildWorkflowAgentRunSpec({ step, applicationId: 'app', initiative: 'utilisateur' }).initiative).toBe('utilisateur');
+  });
+
+  it('pas_de_branchement du Hub garde son code, même si Twenty réécrit le statut en 400', () => {
+    const sansIA = Object.assign(new Error('Bad Request'), { statusCode: 400, responseBody: '{"error":{"code":"pas_de_branchement"}}' });
+
+    expect(mapErrorToStreamError(sansIA).code).toBe(PAS_DE_BRANCHEMENT_CODE);
+    expect(PAS_DE_BRANCHEMENT_CODE).toBe('pas_de_branchement');
   });
 
   it('le refus 403 du Hub devient un code dédié avec son message, les autres erreurs restent génériques', () => {

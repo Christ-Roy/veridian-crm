@@ -396,6 +396,19 @@ with sync_playwright() as p:
     controle("marque : titre du navigateur", "Twenty" not in page.title() and page.locator("link[rel=manifest]").count() > 0, page.title())
     # Sans facturation (IS_BILLING_ENABLED=false), /settings/billing rendait un écran blanc (0 caractère lu le 29/11/2026) : il renvoie à Général.
     controle("réglages sans entrée Billing", not re.search(r"\bBilling\b", textes["/settings/applications"]), textes["/settings/applications"][:120])
+    # « Connecter Claude » (VER-278, CONTRAT-HUB §5.24.2) : la marque et le lien du Hub dans la barre latérale.
+    # Le lien est pris chez le Hub (HUB_URL du serveur) ; le contrôle accepte la prod et le staging, jamais une autre adresse.
+    bouton_connecter = page.locator('[data-veridian-ia="connecter-claude"] a').first
+    lien_connecter, libelle_connecter = "", ""
+    try:
+        bouton_connecter.wait_for(state="visible", timeout=30000)
+        lien_connecter = bouton_connecter.get_attribute("href") or ""
+        libelle_connecter = bouton_connecter.inner_text().strip()
+    except Exception:
+        pass
+    controle("connecter Claude : marque et lien du Hub dans la barre latérale",
+             re.match(r"^https://(app|hub\.staging)\.veridian\.site/dashboard/ia\?connecter=claude&app=crm&retour=", lien_connecter) is not None and libelle_connecter == "Connecter Claude",
+             f"{libelle_connecter!r} {lien_connecter[:120]}")
     page.goto(racine + "/settings/billing", wait_until="domcontentloaded")
     try:
         page.wait_for_url(re.compile(r"/settings/general"), timeout=60000)

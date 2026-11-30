@@ -18,6 +18,12 @@ export class LiensInstallationService {
   private readonly logger = new Logger(LiensInstallationService.name);
   private cache: { liens: LiensInstallation; fetchedAt: number } | null = null;
 
+  hubBase(): string | null {
+    const hubUrl = process.env.HUB_URL?.replace(/\/+$/, '');
+
+    return hubUrl ? hubUrl : null;
+  }
+
   async get(): Promise<LiensInstallationReponse> {
     const age = this.cache ? Date.now() - this.cache.fetchedAt : Infinity;
 

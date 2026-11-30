@@ -79,6 +79,10 @@ exige "$FRONT/modules/app/hooks/usePageChangeEffectNavigateLocation.ts" "jamais 
 exige "$SERVEUR/engine/core-modules/application/application-registration/application-registration.service.ts" "await this.applyUpdate({ id, update });"
 exige "$SERVEUR/engine/metadata-modules/ai/ai-models/utils/build-ai-telemetry.util.ts" "headers: encoderContexteIa({ ...identifiers, initiative }),"
 exige "$SERVEUR/engine/metadata-modules/ai/ai-models/services/sdk-provider-factory.service.ts" "const instance = this.withVeridianIdentity("
+# « Connecter Claude » (VER-278, CONTRAT-HUB §5.24.2) : la marque et le parcours du Hub, jamais un lien local.
+exige "$FRONT/modules/ai/components/AiChatConnectClaudeMessage.tsx" 'data-veridian-ia="connecter-claude"'
+exige "$FRONT/modules/veridian-ia/components/VeridianIaNavigationItem.tsx" 'data-veridian-ia="connecter-claude"'
+exige "$FRONT/modules/ai/components/AiChatErrorRenderer.tsx" "AiChatErrorCode.PAS_DE_BRANCHEMENT"
 exige packages/twenty-front/src/pages/auth/SignInUp.tsx "useRedirectToHubLogin();"
 exige packages/twenty-front/src/modules/domain-manager/hooks/useRedirect.ts "createSingleNavigation"
 exige packages/twenty-front/src/modules/ui/navigation/navigation-drawer/constants/DefaultWorkspaceLogo.ts "data:image/gif"

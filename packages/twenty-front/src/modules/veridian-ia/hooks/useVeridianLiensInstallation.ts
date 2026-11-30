@@ -23,6 +23,8 @@ export type VeridianLiensEtat = 'chargement' | 'indisponible' | 'pret';
 export const useVeridianLiensInstallation = () => {
   const [liens, setLiens] = useState<VeridianLiensInstallation | null>(null);
   const [etat, setEtat] = useState<VeridianLiensEtat>('chargement');
+  // Base du Hub (HUB_URL côté serveur), servie même quand les liens ne le sont pas (VER-278).
+  const [hubUrl, setHubUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -32,6 +34,10 @@ export const useVeridianLiensInstallation = () => {
       .then((body) => {
         if (isCancelled) {
           return;
+        }
+
+        if (typeof body?.hub === 'string' && body.hub !== '') {
+          setHubUrl(body.hub);
         }
 
         if (body?.disponible === true) {
@@ -52,5 +58,5 @@ export const useVeridianLiensInstallation = () => {
     };
   }, []);
 
-  return { liens, etat };
+  return { liens, etat, hubUrl };
 };
