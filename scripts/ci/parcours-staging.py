@@ -214,6 +214,20 @@ if not lien:
 hotes = {}
 
 
+def attendre_rendu(page, seuil=200, delai=60):
+    """Attend que la page affiche plus de `seuil` caractères, sans évaluer de texte dans la page : la CSP en enforce
+    interdit l'évaluation d'une chaîne, et wait_for_function échouait en 2 s (lectures « vides » du 29/11/2026)."""
+    fin = time.time() + delai
+    while time.time() < fin:
+        try:
+            if len(page.locator("body").inner_text(timeout=5000)) > seuil:
+                return True
+        except Exception:
+            pass
+        page.wait_for_timeout(500)
+    raise TimeoutError(f"moins de {seuil} caractères après {delai} s")
+
+
 def note(req):
     h = urlparse(req.url).hostname or ""
     hotes[h] = hotes.get(h, 0) + 1
@@ -274,7 +288,7 @@ with sync_playwright() as p:
     for chemin in ["/objects/companies", "/objects/opportunities", "/settings/applications", "/settings/ai#mcp", "/settings/ai#models", "/objects/dashboards"]:
         page.goto(racine + chemin, wait_until="domcontentloaded")
         try:
-            page.wait_for_function("document.body && document.body.innerText.length > 200", timeout=60000)
+            attendre_rendu(page)
             if chemin in contenu:
                 page.get_by_text(contenu[chemin]).first.wait_for(timeout=60000)
         except Exception:
@@ -394,7 +408,7 @@ with sync_playwright() as p:
             page.goto(racine + chemin, wait_until="domcontentloaded")
             debut_lecture = time.time()
             try:
-                page.wait_for_function("document.body && document.body.innerText.length > 200", timeout=60000)
+                attendre_rendu(page)
                 break
             except Exception as e:
                 page.screenshot(path=f"{OUT}/vide-{chemin.strip('/').replace('/', '-')}-{essai}.png")
