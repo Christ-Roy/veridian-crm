@@ -115,8 +115,8 @@ job "crm" {
         "traefik.http.routers.crm.tls.certresolver=letsencrypt",
         "traefik.http.routers.crm.tls.domains[0].main=crm.app.veridian.site",
         "traefik.http.routers.crm.tls.domains[0].sans=*.crm.app.veridian.site",
-        "traefik.http.routers.crm.middlewares=crm-compress,retry-idempotent@file",
-        # 30/11/2026 : front servi brut (index.js 1,16 Mo sans gzip) et en max-age=0 ; compression Traefik (SSE exclu par défaut),
+        "traefik.http.routers.crm.middlewares=retry-idempotent@file", # en dernier : rejoue GET/HEAD seulement (fiche 34)
+        # 30/11/2026 : front servi brut (index.js 1,16 Mo sans gzip) et en max-age=0 ; compression Traefik sur /assets/ (router neuf : le router crm ne change pas, garde canari),
         # et cache immuable d'un an sur /assets/ (noms à empreinte Vite).
         "traefik.http.middlewares.crm-compress.compress=true",
         "traefik.http.middlewares.crm-assets-cache.headers.customresponseheaders.Cache-Control=public, max-age=31536000, immutable",
