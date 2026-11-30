@@ -8,8 +8,8 @@ export const buildLocalChildProcessNodeFlags = ({
   shouldAllowNetwork: boolean;
 }): string[] => [
   '--permission',
-  // Published apps ship prebuilt native addons (e.g. sharp); addons are not covered by the permission model.
-  '--allow-addons',
+  // Veridian (30/11/2026) : pas de --allow-addons. Un module natif sort du modèle de permissions et lirait
+  // l'environnement du serveur (bases, secrets) ; aucune de nos apps n'en embarque.
   '--disable-warning=SecurityWarning',
   ...(shouldAllowNetwork
     ? ['--allow-net', '--disable-warning=ExperimentalWarning']

@@ -41,6 +41,7 @@ exige "$SERVEUR/database/typeorm/core/core.datasource.ts" "...getVeridianPgPoolR
 exige "$SERVEUR/engine/workspace-query-executor/services/workspace-query-executor.service.ts" "...getVeridianPgPoolResilience()"
 exige "$SERVEUR/engine/core-modules/veridian-hub-mcp/veridian-hub-mcp.module.ts" "forRoutes({ path: ApiPath.Mcp"
 exige "$SERVEUR/engine/core-modules/logic-function/logic-function-executor/logic-function-executor.service.ts" "!isLogicFunctionAllowedByVeridian({"
+exige "$SERVEUR/engine/core-modules/logic-function/logic-function-drivers/drivers/local/utils/build-local-child-process-node-flags.util.ts" "Veridian (30/11/2026) : pas de --allow-addons"
 exige "$SERVEUR/engine/core-modules/application/application-install/application-install.service.ts" "!isApplicationInstallAllowedByVeridian({"
 exige "$SERVEUR/engine/core-modules/veridian-hub-mcp/veridian-hub-mcp.module.ts" "VeridianAppsModule,"
 exige "$SERVEUR/engine/core-modules/veridian-hub-mcp/veridian-hub-mcp.module.ts" "VeridianMcpToolsModule,"
@@ -98,6 +99,11 @@ refuse() {
   fi
 }
 refuse "$SERVEUR/engine/core-modules/frontend/frontend.service.ts" "Unable to load Twenty"
+refuse "$SERVEUR/engine/core-modules/logic-function/logic-function-drivers/drivers/local/utils/build-local-child-process-node-flags.util.ts" "'--allow-addons'"
+exige packages/twenty-front/src/pages/settings/billing/SettingsBilling.tsx "billing?.isBillingEnabled !== true"
+exige "$SERVEUR/engine/core-modules/application/application-development/application-development.resolver.ts" "VeridianAppEditorGuard,"
+exige "$SERVEUR/engine/core-modules/application/application-registration/application-registration.resolver.ts" "VeridianAppEditorGuard,"
+exige "$SERVEUR/engine/core-modules/veridian-coupures/is-app-editor-request-allowed-by-veridian.util.ts" "VERIDIAN_APP_EDITOR_API_KEY_IDS"
 # search_help_center : fermé hors des fichiers amont (VeridianHelpCenterGate), qui restent ceux de l'amont.
 exige "$SERVEUR/engine/core-modules/veridian-hub-mcp/veridian-hub-mcp.module.ts" "    VeridianHelpCenterGate,"
 exige "$SERVEUR/engine/core-modules/veridian-hub-mcp/services/veridian-help-center-gate.service.ts" "closeHelpCenterToolForMcp();"

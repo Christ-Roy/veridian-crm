@@ -270,6 +270,9 @@ VERIDIAN_IA_FOURNISSEUR=veridian
 # Staging : cheerful-yellow-zebra + chantier (répétition du plugin, 22/11/2026).
 LOGIC_FUNCTION_TYPE=LOCAL
 VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,afe877fe-798d-467b-842f-a3286e2dbcc5:ed7047b8-3982-407b-bae0-9ed827fadc0c
+# Publication de code d'app (30/11/2026, chasse RCE) : seul le jeton d'éditeur (id de clé, coffre *_EDITEUR_API_KEY) dépose
+# un tarball ou synchronise ; clés Admin des agents, sessions, emprunt et OAuth refusés. Vide : personne ne publie.
+VERIDIAN_APP_EDITOR_API_KEY_IDS=e0469d0f-18dc-454b-995e-1dd9df3306bc
 # Installation des apps publiées (VER-173, 22/11/2026) : seuls les couples <workspaceId>:<appUniversalId> listés
 # installent ou mettent à jour (garde du fork, veridian-coupures). Vide = tout refusé ; un espace jetable y compris.
 VERIDIAN_APP_INSTALL_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725,4e8c64ad-e4bd-4633-89cb-746957ef2a81:e3df4b02-559e-4624-b985-3fd49cfd1725,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:79be0014-d023-4aa5-b28b-ef3362692d69
@@ -368,6 +371,9 @@ VERIDIAN_IA_FOURNISSEUR=veridian
 # Staging : cheerful-yellow-zebra + chantier (répétition du plugin, 22/11/2026).
 LOGIC_FUNCTION_TYPE=LOCAL
 VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,afe877fe-798d-467b-842f-a3286e2dbcc5:ed7047b8-3982-407b-bae0-9ed827fadc0c
+# Publication de code d'app (30/11/2026, chasse RCE) : seul le jeton d'éditeur (id de clé, coffre *_EDITEUR_API_KEY) dépose
+# un tarball ou synchronise ; clés Admin des agents, sessions, emprunt et OAuth refusés. Vide : personne ne publie.
+VERIDIAN_APP_EDITOR_API_KEY_IDS=e0469d0f-18dc-454b-995e-1dd9df3306bc
 # Installation des apps publiées (VER-173, 22/11/2026) : seuls les couples <workspaceId>:<appUniversalId> listés
 # installent ou mettent à jour (garde du fork, veridian-coupures). Vide = tout refusé ; un espace jetable y compris.
 VERIDIAN_APP_INSTALL_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725,4e8c64ad-e4bd-4633-89cb-746957ef2a81:e3df4b02-559e-4624-b985-3fd49cfd1725,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:79be0014-d023-4aa5-b28b-ef3362692d69

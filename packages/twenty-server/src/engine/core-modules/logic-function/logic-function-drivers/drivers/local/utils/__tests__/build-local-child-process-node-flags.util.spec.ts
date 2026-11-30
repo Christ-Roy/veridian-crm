@@ -10,7 +10,6 @@ describe('buildLocalChildProcessNodeFlags', () => {
       }),
     ).toEqual([
       '--permission',
-      '--allow-addons',
       '--disable-warning=SecurityWarning',
       '--allow-fs-read=/execution',
       '--allow-fs-read=/layers/deps',

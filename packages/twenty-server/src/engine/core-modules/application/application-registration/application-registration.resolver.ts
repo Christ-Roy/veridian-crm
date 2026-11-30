@@ -72,6 +72,7 @@ import {
 import { ApplicationTargetGuard } from 'src/engine/guards/application-target.guard';
 import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
 import { type AccessPolicy } from 'src/engine/guards/types/access-policy.type';
+import { VeridianAppEditorGuard } from 'src/engine/core-modules/veridian-coupures/veridian-app-editor.guard';
 
 const APPLICATION_REGISTRATION_READ_ACCESS_POLICY: AccessPolicy = {
   authPrincipals: {
@@ -397,7 +398,10 @@ export class ApplicationRegistrationResolver {
     });
   }
 
-  @UseGuards(AccessPolicyGuard(APPLICATION_TARBALL_UPLOAD_ACCESS_POLICY))
+  @UseGuards(
+    AccessPolicyGuard(APPLICATION_TARBALL_UPLOAD_ACCESS_POLICY),
+    VeridianAppEditorGuard,
+  )
   @Mutation(() => ApplicationRegistrationEntity)
   async completeAppTarballUpload(
     @Args({ name: 'fileId', type: () => UUIDScalarType }) fileId: string,
@@ -409,7 +413,10 @@ export class ApplicationRegistrationResolver {
     });
   }
 
-  @UseGuards(AccessPolicyGuard(APPLICATION_TARBALL_UPLOAD_ACCESS_POLICY))
+  @UseGuards(
+    AccessPolicyGuard(APPLICATION_TARBALL_UPLOAD_ACCESS_POLICY),
+    VeridianAppEditorGuard,
+  )
   @Mutation(() => ApplicationRegistrationEntity, {
     deprecationReason:
       'Use createFileUpload with the AppTarball folder and completeAppTarballUpload, which send the tarball straight to file storage.',

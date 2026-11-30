@@ -37,6 +37,7 @@ import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filt
 import { ApplicationTargetGuard } from 'src/engine/guards/application-target.guard';
 import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
 import { type AccessPolicy } from 'src/engine/guards/types/access-policy.type';
+import { VeridianAppEditorGuard } from 'src/engine/core-modules/veridian-coupures/veridian-app-editor.guard';
 
 const APPLICATION_DEVELOPMENT_WRITE_ACCESS_POLICY: AccessPolicy = {
   authPrincipals: {
@@ -85,6 +86,7 @@ export class ApplicationDevelopmentResolver {
   @UseGuards(
     AccessPolicyGuard(APPLICATION_DEVELOPMENT_WRITE_ACCESS_POLICY),
     ApplicationTargetGuard,
+    VeridianAppEditorGuard,
   )
   async createDevelopmentApplication(
     @ApplicationTargetArgs<CreateDevelopmentApplicationInput>({
@@ -106,6 +108,7 @@ export class ApplicationDevelopmentResolver {
   @UseGuards(
     AccessPolicyGuard(APPLICATION_DEVELOPMENT_WRITE_ACCESS_POLICY),
     ApplicationTargetGuard,
+    VeridianAppEditorGuard,
   )
   async syncApplication(
     @ApplicationTargetArgs<ApplicationInput>({
@@ -133,6 +136,7 @@ export class ApplicationDevelopmentResolver {
   @UseGuards(
     AccessPolicyGuard(APPLICATION_FILE_UPLOAD_ACCESS_POLICY),
     ApplicationTargetGuard,
+    VeridianAppEditorGuard,
   )
   async uploadApplicationFile(
     @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
@@ -166,6 +170,7 @@ export class ApplicationDevelopmentResolver {
   @UseGuards(
     AccessPolicyGuard(APPLICATION_FILE_UPLOAD_ACCESS_POLICY),
     ApplicationTargetGuard,
+    VeridianAppEditorGuard,
   )
   async createApplicationFileUploads(
     @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
@@ -190,6 +195,7 @@ export class ApplicationDevelopmentResolver {
   @UseGuards(
     AccessPolicyGuard(APPLICATION_FILE_UPLOAD_ACCESS_POLICY),
     ApplicationTargetGuard,
+    VeridianAppEditorGuard,
   )
   async completeApplicationFileUploads(
     @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
