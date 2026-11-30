@@ -192,6 +192,7 @@ ne lit jamais le code EE. Garde : `scripts/ci/interface-sans-commerce.sh`, appel
 | `modules/settings/admin-panel/hooks/useSettingsAdminTabs.ts`, `modules/settings/admin-panel/components/SettingsAdminTabContent.tsx` | onglet « Organization » (clé, achat) retiré de l'administration | page d'achat hors navigation | `interface-sans-commerce.sh` (`SETTINGS_ADMIN_TABS.ORGANIZATION`) |
 | `pages/settings/enterprise/SettingsEnterprise.tsx`, `modules/settings/enterprise/components/EnterprisePlanModal.tsx` (supprimés) | page de clé et d'achat | non atteignable | `interface-sans-commerce.sh` |
 | `modules/app/components/SettingsRoutes.tsx` | `/settings/enterprise` redirige vers l'administration (plus vers l'onglet retiré) | | |
+| `modules/settings/hooks/useSettingsNavigationItems.tsx`, `pages/settings/veridian-ia/SettingsVeridianIa.tsx`, `modules/veridian-ia/components/VeridianIaSetup.tsx` | entrée et titre des réglages : « MCP et intégrations » ; titre du branchement : « Brancher un client MCP à Veridian » ; « Connecter Claude » reste l'unique libellé du parcours | lot de la parente (30/11/2026) : un seul libellé de connexion à Claude | `mutations-libelle-mcp.sh` (3 sabotages), `patch-survival.sh` (`exige`), `parcours-staging.py` (compte de « Connecter Claude » et absence de « Connect your AI ») |
 
 Fonctions Enterprise dont l'interface est retirée, à réécrire en clean-room (lot 2) : validation rules, record-level
 (partage d'enregistrements), rôles personnalisés, SSO (fournisseurs), rétention des audit logs, fournisseurs IA

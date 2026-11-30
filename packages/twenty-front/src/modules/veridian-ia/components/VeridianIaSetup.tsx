@@ -96,7 +96,7 @@ export const VeridianIaSetup = () => {
   return (
     <Section.Root>
       <Section.Header
-        title={t`Connect your AI to Veridian`}
+        title={t`Brancher un client MCP à Veridian`}
         description={
           liens.phrase ||
           t`One connection gives your assistant your CRM and every other Veridian app, with your own access rights.`

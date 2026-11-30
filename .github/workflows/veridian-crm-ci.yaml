@@ -59,6 +59,7 @@ jobs:
           - mutations-identite-ia
           - mutations-initiative-ia
           - mutations-connecter-claude
+          - mutations-libelle-mcp
           - mutations-jeton-action
           - mutations-catalogue
           - mutations-apps-mcp

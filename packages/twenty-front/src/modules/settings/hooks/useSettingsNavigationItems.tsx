@@ -94,7 +94,7 @@ const useSettingsNavigationItems = (): SettingsNavigationSection[] => {
           Icon: IconColorSwatch,
         },
         {
-          label: t`Connect your AI`,
+          label: t`MCP et intégrations`,
           path: SettingsPath.VeridianIa,
           Icon: IconPlug,
         },

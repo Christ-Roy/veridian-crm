@@ -290,8 +290,8 @@ with sync_playwright() as p:
     textes = {}
     # Le menu latéral seul dépasse 200 caractères : sur /settings/ai on attend le contenu de la page, pas le menu
     # (lu « Home Settings … » sans le bloc MCP, 09/11/2026, nœud chargé).
-    contenu = {"/settings/ai#mcp": "MCP client configuration", "/settings/ai#models": "Choose automatically"}
-    for chemin in ["/objects/companies", "/objects/opportunities", "/settings/applications", "/settings/ai#mcp", "/settings/ai#models", "/objects/dashboards"]:
+    contenu = {"/settings/ai#mcp": "MCP client configuration", "/settings/ai#models": "Choose automatically", "/settings/connect-ai": "MCP et intégrations"}
+    for chemin in ["/objects/companies", "/objects/opportunities", "/settings/applications", "/settings/ai#mcp", "/settings/ai#models", "/objects/dashboards", "/settings/general", "/settings/connect-ai"]:
         page.goto(racine + chemin, wait_until="domcontentloaded")
         try:
             attendre_rendu(page)
@@ -303,6 +303,11 @@ with sync_playwright() as p:
         textes[chemin] = re.sub(r"\s+", " ", page.inner_text("body"))
         if chemin == "/settings/ai#models":
             page.screenshot(path=f"{OUT}/3-ia-modeles.png")
+    # Un seul libellé « Connecter Claude » (parente, lot « MCP et intégrations ») : jamais dans un réglage, jamais « Connect your AI ».
+    for chemin in ["/settings/general", "/settings/connect-ai", "/settings/applications"]:
+        controle(f"aucun « Connecter Claude » sur {chemin}", "Connecter Claude" not in textes[chemin], textes[chemin][:80])
+    for chemin in ["/settings/general", "/settings/ai#mcp", "/settings/connect-ai", "/settings/applications"]:
+        controle(f"aucun « Connect your AI » visible sur {chemin}", "Connect your AI" not in textes[chemin], textes[chemin][:80])
     # IA allumée par le seul fournisseur Veridian (Hub, abonnement ou clé de l'utilisateur), MCP dans son onglet (29/11/2026).
     _, brut = http(BASE + "/client-config")
     config = json.loads(brut) if brut.startswith("{") else {}
@@ -329,7 +334,7 @@ with sync_playwright() as p:
     _, brut = http(BASE + "/veridian/ia/liens")
     liens = json.loads(brut) if brut.startswith("{") else {}
     page.goto(racine + "/settings/connect-ai", wait_until="domcontentloaded")
-    attendu = "Connect your AI to Veridian" if liens.get("disponible") else "not reachable right now"
+    attendu = "Brancher un client MCP à Veridian" if liens.get("disponible") else "not reachable right now"
     try:
         page.get_by_text(attendu).first.wait_for(timeout=60000)
     except Exception:
@@ -339,7 +344,7 @@ with sync_playwright() as p:
         attendu_claude = next((a["installation"] for a in liens.get("assistants", []) if a.get("cle") == "claude"), None)
         controle("Brancher mon IA : bouton Claude vers l'ajout du connecteur", attendu_claude is not None and hrefs.count(attendu_claude) == 1, f"{hrefs.count(attendu_claude)} {str(attendu_claude)[:60]}")
     else:
-        controle("Brancher mon IA : Hub muet, aucun bouton, message clair", page.get_by_text("Connect your AI to Veridian").count() == 0 and page.get_by_text(attendu).count() > 0, page.inner_text("body")[-120:].replace("\n", " "))
+        controle("Brancher mon IA : Hub muet, aucun bouton, message clair", page.get_by_text("Brancher un client MCP à Veridian").count() == 0 and page.get_by_text(attendu).count() > 0, page.inner_text("body")[-120:].replace("\n", " "))
     # Menus morts retirés : e-mailing de Twenty (Notifuse fait foi), console de logs sans ClickHouse.
     controle("navigation sans Campaigns", "Campaigns" not in textes["/objects/companies"], textes["/objects/companies"][:120])
     controle("réglages sans interrupteur Logs", not re.search(r"\bLogs\b", textes["/settings/applications"]), textes["/settings/applications"][-80:])
@@ -423,6 +428,8 @@ with sync_playwright() as p:
     except Exception:
         pass
     page.screenshot(path=f"{OUT}/connecter-claude.png")
+    nb_connecter = page.get_by_text("Connecter Claude", exact=True).locator("visible=true").count()
+    controle("« Connecter Claude » : exactement 1 élément visible sur une page principale", nb_connecter == 1, str(nb_connecter))
     controle("connecter Claude : marque et lien du Hub dans la barre latérale",
              re.match(r"^https://(app|hub\.staging)\.veridian\.site/dashboard/ia\?connecter=claude&app=crm&retour=", lien_connecter) is not None and "Connecter Claude" in libelle_connecter,
              f"{libelle_connecter!r} {lien_connecter[:120]}")

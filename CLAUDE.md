@@ -72,7 +72,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 |---|---|---|
 | `check-ee-integrity.sh` | aucun fichier Enterprise touché | fichier modifié, code 1 |
 | `patch-survival.sh` (`--statique` au pre-push) | chaque patch présent, `*.veridian.spec.ts` | limite remise à 5, code 1 |
-| `scripts/ci/mutations-connexion.sh` (CI) | connexion automatique §6bis.8.0, domaine nu, garde d'identité, marque | à chaque CI |
+| `mutations-connexion.sh` (CI) | connexion §6bis.8.0, domaine nu, identité, marque | à chaque CI |
 | `HUB_API_SECRET=… parcours-staging.py <url> <dossier> <n> coupee|allumee` | identité, rebond, déconnexion, aucun hôte tiers ni nom amont | oui |
 | `charge-staging.py <url> [n] [s]` | latence et débit par palier | mesure |
 | `preuve-mcp-role.py` | rôle restreint tenu sur `/mcp` | `--sabotage` (23/11) |
@@ -81,19 +81,21 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `scripts/ci/preuve-webhook-role.py <jetable>` | un webhook ne reçoit que ce que son rôle lit | `--sabotage`, code 1 (26/11) |
 | `preuve-app-deleguee.py`, `preuve-reponse-mail.py` | app au premier jeton, réponse Mail sans membre | staging (26/11) |
 | `preuve-admin-plateforme.py` | §5.23 : jamais owner, retrait du client gardé | 7 sabotages (27/11) |
-| `preuve-organisation.py`, `-suspension.py`, `-suspension-deploiement.py`, `-identite.py` (un jetable par passage) | VER-252, VER-254, personne = `hub_user_id`, adresse seule refusée (VER-255) | sabotages, `--sabotage` |
+| `preuve-organisation.py`, `-suspension.py`, `-suspension-deploiement.py`, `-identite.py` | VER-252, VER-254, VER-255 | sabotages |
 | `admins-instance.py <env>`, `preuve-admins.py` | admins d'instance = `HUB_SERVER_ADMIN_HUB_USER_IDS` | codes 1 et 2 (25/11) |
 | `scripts/ci/preuve-emprunt.py <jetable>` | l'emprunt lit ; ni clé, jeton, code OAuth, webhook, ni app OAuth | 7d4af31, 0a0f5cf : code 1 (26/11) |
-| `mutations-signature-unique.sh`, `preuve-rejeu-signature.py`, `preuve-require-v2.py` | signature du Hub à usage unique, v2 liée à la route, v1 refusée (VER-264) | sabotages, prod (26/11), `--attendu v1` (30/11) |
+| `mutations-signature-unique.sh`, `preuve-rejeu-signature.py`, `preuve-require-v2.py` | signature du Hub à usage unique, v2 seule (VER-264) | sabotages, prod (26/11) |
 | `preuve-redemarrage-redis.py`, `preuve-cors.py`, `preuve-espace-public.py` | Redis sans perte ; CORS fermé ; nom seul sans session | prod (26/11) |
 | `adresses-personnes.sh` (pre-push, CI) | aucune adresse de personne dans ce dépôt PUBLIC | trois cas, code 1 |
 | `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation (VER-173), 3 apps de base et drapeaux natifs à la naissance | jetable, prod (26/11) |
-| `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur (`*_EDITEUR_API_KEY`) publie ; fonctions sans module natif | prod avant, sabotages (30/11) |
+| `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur publie | sabotages (30/11) |
 | `preuve-stockage-s3.py` | fichier relu à l'identique sur Garage | ECONNREFUSED (30/11) |
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, panneau Liaisons, `onerror` | spec avec `'unsafe-inline'` |
 | `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub | sabotage |
-| `initiative-ia.veridian.spec.ts`, `mutations-initiative-ia.sh` | initiative IA (VER-278) : geste ou déclencheur signé | 10 sabotages (29/11) |
-| `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh` | « Connecter Claude » : marque, lien Hub | 5 sabotages (30/11) |
+| `initiative-ia.veridian.spec.ts`, `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages (29/11) |
+| `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh` | « Connecter Claude » | 5 sabotages (30/11) |
+| `mutations-libelle-mcp.sh` | « MCP et intégrations », libellé unique | 3 sabotages (30/11) |
+| `parcours-staging.py` « domaine nu » | intermittent, préexistant (rouge 30/11 04:32 et 16:20) : rejouer | rejeu |
 | `naissance-natif.veridian.spec.ts`, `mutations-naissance.sh` | drapeaux natifs à la naissance | 4 sabotages (27/11) |
 | `scripts/ci/capture-sortante.sh <c> <s>` (nœud) | silence réseau, témoin | IP directe, code 1 |
 

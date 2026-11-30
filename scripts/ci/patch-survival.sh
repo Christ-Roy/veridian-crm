@@ -83,6 +83,11 @@ exige "$SERVEUR/engine/metadata-modules/ai/ai-models/services/sdk-provider-facto
 exige "$FRONT/modules/ai/components/AiChatConnectClaudeMessage.tsx" 'data-veridian-ia="connecter-claude"'
 exige "$FRONT/modules/veridian-ia/components/VeridianIaNavigationItem.tsx" 'data-veridian-ia="connecter-claude"'
 exige "$FRONT/modules/ai/components/AiChatErrorRenderer.tsx" "AiChatErrorCode.PAS_DE_BRANCHEMENT"
+# Réglages « MCP et intégrations » (lot de la parente) : libellé unique, « Connecter Claude » compté par le parcours.
+exige "$FRONT/modules/settings/hooks/useSettingsNavigationItems.tsx" 'label: t`MCP et intégrations`'
+exige "$FRONT/pages/settings/veridian-ia/SettingsVeridianIa.tsx" 'title={t`MCP et intégrations`}'
+exige "$FRONT/modules/veridian-ia/components/VeridianIaSetup.tsx" 'title={t`Brancher un client MCP à Veridian`}'
+exige scripts/ci/parcours-staging.py 'nb_connecter = page.get_by_text("Connecter Claude", exact=True)'
 exige packages/twenty-front/src/pages/auth/SignInUp.tsx "useRedirectToHubLogin();"
 exige packages/twenty-front/src/modules/domain-manager/hooks/useRedirect.ts "createSingleNavigation"
 exige packages/twenty-front/src/modules/ui/navigation/navigation-drawer/constants/DefaultWorkspaceLogo.ts "data:image/gif"

@@ -21,13 +21,13 @@ export const SettingsVeridianIa = () => {
 
   return (
     <SettingsPageLayout
-      title={t`Connect your AI`}
+      title={t`MCP et intégrations`}
       links={[
         {
           children: <Trans>User</Trans>,
           href: getSettingsPath(SettingsPath.ProfilePage),
         },
-        { children: <Trans>Connect your AI</Trans> },
+        { children: <Trans>MCP et intégrations</Trans> },
       ]}
     >
       <SettingsPageContainer>
