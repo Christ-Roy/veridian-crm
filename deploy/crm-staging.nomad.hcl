@@ -87,7 +87,18 @@ job "crm-staging" {
         "traefik.http.routers.crm-staging.tls.certresolver=letsencrypt",
         "traefik.http.routers.crm-staging.tls.domains[0].main=crm.staging.veridian.site",
         "traefik.http.routers.crm-staging.tls.domains[0].sans=*.crm.staging.veridian.site",
-        "traefik.http.routers.crm-staging.middlewares=internal-only@file",
+        "traefik.http.routers.crm-staging.middlewares=crm-staging-compress,internal-only@file",
+        # 30/11/2026 : front servi brut (index.js 1,16 Mo sans gzip) et en max-age=0 ; compression Traefik (SSE exclu par défaut),
+        # et cache immuable d'un an sur /assets/ (noms à empreinte Vite).
+        "traefik.http.middlewares.crm-staging-compress.compress=true",
+        "traefik.http.middlewares.crm-staging-assets-cache.headers.customresponseheaders.Cache-Control=public, max-age=31536000, immutable",
+        "traefik.http.routers.crm-staging-assets.rule=(Host(`crm.staging.veridian.site`) || HostRegexp(`^[a-z0-9-]+\\.crm\\.staging\\.veridian\\.site$`)) && PathPrefix(`/assets/`)",
+        "traefik.http.routers.crm-staging-assets.service=crm-staging",
+        "traefik.http.routers.crm-staging-assets.middlewares=crm-staging-compress,crm-staging-assets-cache,internal-only@file",
+        "traefik.http.routers.crm-staging-assets.entrypoints=websecure",
+        "traefik.http.routers.crm-staging-assets.tls.certresolver=letsencrypt",
+        "traefik.http.routers.crm-staging-assets.tls.domains[0].main=crm.staging.veridian.site",
+        "traefik.http.routers.crm-staging-assets.tls.domains[0].sans=*.crm.staging.veridian.site",
       ]
       check {
         name     = "vivacite"
@@ -258,7 +269,7 @@ VERIDIAN_IA_FOURNISSEUR=veridian
 # <workspaceId>:<appUniversalId> listés (garde du fork, veridian-coupures). Vide = rien ne s'exécute.
 # Staging : cheerful-yellow-zebra + chantier (répétition du plugin, 22/11/2026).
 LOGIC_FUNCTION_TYPE=LOCAL
-VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79
+VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,afe877fe-798d-467b-842f-a3286e2dbcc5:ed7047b8-3982-407b-bae0-9ed827fadc0c
 # Installation des apps publiées (VER-173, 22/11/2026) : seuls les couples <workspaceId>:<appUniversalId> listés
 # installent ou mettent à jour (garde du fork, veridian-coupures). Vide = tout refusé ; un espace jetable y compris.
 VERIDIAN_APP_INSTALL_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725,4e8c64ad-e4bd-4633-89cb-746957ef2a81:e3df4b02-559e-4624-b985-3fd49cfd1725,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:79be0014-d023-4aa5-b28b-ef3362692d69
@@ -356,7 +367,7 @@ VERIDIAN_IA_FOURNISSEUR=veridian
 # <workspaceId>:<appUniversalId> listés (garde du fork, veridian-coupures). Vide = rien ne s'exécute.
 # Staging : cheerful-yellow-zebra + chantier (répétition du plugin, 22/11/2026).
 LOGIC_FUNCTION_TYPE=LOCAL
-VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79
+VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,afe877fe-798d-467b-842f-a3286e2dbcc5:ed7047b8-3982-407b-bae0-9ed827fadc0c
 # Installation des apps publiées (VER-173, 22/11/2026) : seuls les couples <workspaceId>:<appUniversalId> listés
 # installent ou mettent à jour (garde du fork, veridian-coupures). Vide = tout refusé ; un espace jetable y compris.
 VERIDIAN_APP_INSTALL_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725,4e8c64ad-e4bd-4633-89cb-746957ef2a81:e3df4b02-559e-4624-b985-3fd49cfd1725,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:79be0014-d023-4aa5-b28b-ef3362692d69

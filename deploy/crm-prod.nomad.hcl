@@ -115,7 +115,18 @@ job "crm" {
         "traefik.http.routers.crm.tls.certresolver=letsencrypt",
         "traefik.http.routers.crm.tls.domains[0].main=crm.app.veridian.site",
         "traefik.http.routers.crm.tls.domains[0].sans=*.crm.app.veridian.site",
-        "traefik.http.routers.crm.middlewares=retry-idempotent@file", # en dernier : rejoue GET/HEAD seulement (fiche 34)
+        "traefik.http.routers.crm.middlewares=crm-compress,retry-idempotent@file",
+        # 30/11/2026 : front servi brut (index.js 1,16 Mo sans gzip) et en max-age=0 ; compression Traefik (SSE exclu par défaut),
+        # et cache immuable d'un an sur /assets/ (noms à empreinte Vite).
+        "traefik.http.middlewares.crm-compress.compress=true",
+        "traefik.http.middlewares.crm-assets-cache.headers.customresponseheaders.Cache-Control=public, max-age=31536000, immutable",
+        "traefik.http.routers.crm-assets.rule=(Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\\.crm\\.app\\.veridian\\.site$`)) && PathPrefix(`/assets/`)",
+        "traefik.http.routers.crm-assets.service=crm",
+        "traefik.http.routers.crm-assets.middlewares=crm-compress,crm-assets-cache,retry-idempotent@file",
+        "traefik.http.routers.crm-assets.entrypoints=websecure",
+        "traefik.http.routers.crm-assets.tls.certresolver=letsencrypt",
+        "traefik.http.routers.crm-assets.tls.domains[0].main=crm.app.veridian.site",
+        "traefik.http.routers.crm-assets.tls.domains[0].sans=*.crm.app.veridian.site", # en dernier : rejoue GET/HEAD seulement (fiche 34)
         # Ne pas changer ces tags dans un déploiement ordinaire (voir hub.nomad.hcl). Délai 1 s → 3 s le 09/11/2026
         # (déploiement annoncé, parente) : sous 50 utilisateurs /healthz dépassait 1 s, Traefik retirait la seule instance.
         "traefik.http.services.crm.loadbalancer.healthcheck.path=/healthz",
