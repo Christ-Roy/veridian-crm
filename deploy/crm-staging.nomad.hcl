@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-59b80ba" # 30/11/2026 : « Connecter Claude » remplace « Connect your AI » et l'erreur « aucune IA branchée » (VER-278), CI verte 38/38
+  default = "staging-47184b0" # 30/11/2026 : « MCP et intégrations » (lot parente), CI verte 39/39
 }
 
 variable "redis_port" {
