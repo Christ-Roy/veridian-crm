@@ -68,11 +68,10 @@ job "crm" {
     # Bleu-vert, comme hub : le canari démarre à côté (environ 2 min de démarrage Nest), Traefik ne le sert qu'une fois
     # /healthz vert, puis la promotion arrête l'ancienne après shutdown_delay. Pas de canary_tags : deux définitions du
     # même routeur, Traefik l'écarte (404 mesurés sur hub le 07/11/2026). Le canari ne double que le serveur (800 Mio).
-    # 30/11/2026 02:20Z : canari à 0 pour UN déploiement (correctif de sécurité) : ovh-prod sans place pour la copie
-    # (9,3 Gio réservés sur 9,4, analytics-rybbit placé à côté). Coupure d'environ 2 min la nuit, assumée. Remis à 1 ensuite.
     update {
       max_parallel      = 1
-      canary            = 0
+      canary            = 1
+      auto_promote      = true
       min_healthy_time  = "30s"
       healthy_deadline  = "20m"
       progress_deadline = "30m"
@@ -280,7 +279,7 @@ VERIDIAN_CSP=enforce
 VERIDIAN_CATALOGUE=1a1ab23e-60e5-4eca-be1f-718c96055c79:liste,58a58b5a-8a63-441b-b314-996221f309dd:liste,65f44458-3dde-49de-9b19-c52b60b5d1e8:liste,dccc9944-ddb7-4019-a95d-ec27679f70ba:liste,e3df4b02-559e-4624-b985-3fd49cfd1725:liste
 EMAIL_DRIVER=logger
 # Lot D (30/11/2026) : fichiers sur Garage (S3, 3 zones), bucket crm, copiés du volume local puis passe différentielle ; passerelle saine lue par le service Nomad garage-s3 ; retour : STORAGE_TYPE=local (volume gardé).
-STORAGE_TYPE=local
+STORAGE_TYPE=S_3
 PGUSER=twenty
 PGDATABASE=${var.pg_base}
 PGHOST=${var.pg_hote}
@@ -438,7 +437,7 @@ MARKETPLACE_CATALOG_SYNC_CRON_ENABLED=false
 WORKSPACE_INACTIVE_DAYS_BEFORE_DELETION=104
 EMAIL_DRIVER=logger
 # Lot D (30/11/2026) : fichiers sur Garage (S3, 3 zones), bucket crm, copiés du volume local puis passe différentielle ; passerelle saine lue par le service Nomad garage-s3 ; retour : STORAGE_TYPE=local (volume gardé).
-STORAGE_TYPE=local
+STORAGE_TYPE=S_3
 CALENDAR_PROVIDER_GOOGLE_ENABLED=true
 # Fonctions des apps (ROB-235, 18/11/2026) : LOCAL, mais seules s'exécutent les apps des couples
 # <workspaceId>:<appUniversalId> listés (garde du fork, veridian-coupures). Vide = rien ne s'exécute.
