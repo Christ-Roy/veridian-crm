@@ -303,6 +303,8 @@ with sync_playwright() as p:
         textes[chemin] = re.sub(r"\s+", " ", page.inner_text("body"))
         if chemin == "/settings/ai#models":
             page.screenshot(path=f"{OUT}/3-ia-modeles.png")
+        if chemin == "/settings/connect-ai":
+            page.screenshot(path=f"{OUT}/reglages-mcp-integrations.png")
     # Un seul libellé « Connecter Claude » (parente, lot « MCP et intégrations ») : jamais dans un réglage, jamais « Connect your AI ».
     for chemin in ["/settings/general", "/settings/connect-ai", "/settings/applications"]:
         controle(f"aucun « Connecter Claude » sur {chemin}", "Connecter Claude" not in textes[chemin], textes[chemin][:80])
