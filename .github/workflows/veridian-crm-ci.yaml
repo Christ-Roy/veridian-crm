@@ -95,6 +95,14 @@ jobs:
           npx nx run twenty-shared:build
         env:
           YARN_ENABLE_SCRIPTS: 'false'
+      # La spec « Connecter Claude » est une suite du front (jest, jsdom, setupTests) : ce seul job installe le front et twenty-ui.
+      - name: Dépendances du front (seulement pour mutations-connecter-claude)
+        if: matrix.script == 'mutations-connecter-claude'
+        run: |
+          node "$(sed -n 's/^yarnPath: //p' .yarnrc.yml)" workspaces focus twenty-monorepo twenty-server twenty-emails twenty-shared twenty-client-sdk twenty-front twenty-ui
+          npx nx run twenty-ui:build
+        env:
+          YARN_ENABLE_SCRIPTS: 'false'
       - run: bash "scripts/ci/${{ matrix.script }}.sh"
       # Un script de sabotage ajouté au dépôt et oublié ici ne serait jamais joué.
       - name: Aucun script de sabotage oublié
