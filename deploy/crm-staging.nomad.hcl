@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-be3e5aa" # 30/11/2026 : fonctions sans module natif, publication par le seul jeton d editeur, initiative IA (VER-278), Billing renvoye
+  default = "staging-59b80ba" # 30/11/2026 : « Connecter Claude » remplace « Connect your AI » et l'erreur « aucune IA branchée » (VER-278), CI verte 38/38
 }
 
 variable "redis_port" {
