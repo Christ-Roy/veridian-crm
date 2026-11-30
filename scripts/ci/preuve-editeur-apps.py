@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path.home() / ".claude/skills/twenty-cli/bin"))
 import twenty_admin as ta  # noqa: E402
 
-REFUS = ("You do not have permission", "FORBIDDEN", "not allowed")
+REFUS = ("This endpoint is not available to this caller", "You do not have permission", "FORBIDDEN")
 ROUTES = {
     "completeAppTarballUpload": lambda: ('mutation($f:UUID!){completeAppTarballUpload(fileId:$f){id}}', {"f": str(uuid.uuid4())}),
 }

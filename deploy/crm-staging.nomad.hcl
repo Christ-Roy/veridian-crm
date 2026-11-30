@@ -269,7 +269,7 @@ VERIDIAN_IA_FOURNISSEUR=veridian
 # <workspaceId>:<appUniversalId> listés (garde du fork, veridian-coupures). Vide = rien ne s'exécute.
 # Staging : cheerful-yellow-zebra + chantier (répétition du plugin, 22/11/2026).
 LOGIC_FUNCTION_TYPE=LOCAL
-VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,afe877fe-798d-467b-842f-a3286e2dbcc5:ed7047b8-3982-407b-bae0-9ed827fadc0c
+VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79
 # Publication de code d'app (30/11/2026, chasse RCE) : seul le jeton d'éditeur (id de clé, coffre *_EDITEUR_API_KEY) dépose
 # un tarball ou synchronise ; clés Admin des agents, sessions, emprunt et OAuth refusés. Vide : personne ne publie.
 VERIDIAN_APP_EDITOR_API_KEY_IDS=e0469d0f-18dc-454b-995e-1dd9df3306bc
@@ -370,7 +370,7 @@ VERIDIAN_IA_FOURNISSEUR=veridian
 # <workspaceId>:<appUniversalId> listés (garde du fork, veridian-coupures). Vide = rien ne s'exécute.
 # Staging : cheerful-yellow-zebra + chantier (répétition du plugin, 22/11/2026).
 LOGIC_FUNCTION_TYPE=LOCAL
-VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,afe877fe-798d-467b-842f-a3286e2dbcc5:ed7047b8-3982-407b-bae0-9ed827fadc0c
+VERIDIAN_LOGIC_FUNCTION_ALLOW=0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79
 # Publication de code d'app (30/11/2026, chasse RCE) : seul le jeton d'éditeur (id de clé, coffre *_EDITEUR_API_KEY) dépose
 # un tarball ou synchronise ; clés Admin des agents, sessions, emprunt et OAuth refusés. Vide : personne ne publie.
 VERIDIAN_APP_EDITOR_API_KEY_IDS=e0469d0f-18dc-454b-995e-1dd9df3306bc
