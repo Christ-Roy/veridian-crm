@@ -33,6 +33,7 @@
     "graphql-redis-subscriptions/ioredis": "5.10.1",
     "chokidar": "^3.6.0",
     "tmp": "^0.2.7",
+    "cross-spawn": "^7.1.2",
     "yeoman-environment": "6.0.1",
     "@cyntler/react-doc-viewer/ajv": "8.20.0",
     "@lingui/cli/esbuild": "0.28.1",
