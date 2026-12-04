@@ -18,7 +18,7 @@ variable "noeud_provider" {
 
 variable "image_tag" {
   type    = string
-  default = "staging-47184b0" # 30/11/2026 : fonctions sans module natif, publication par le seul jeton d editeur, initiative IA (VER-278), Billing renvoye
+  default = "staging-9fdf3b7" # 04/12/2026 : sécu VER-266 (cross-spawn CRITICAL, engine.io, react-router, tar 7.5.24, ws), CI verte 39/39, staging 200
 }
 
 # Adresses fixes. Aucune ne vient d'un nomadService : le gabarit se rend sans attendre l'enregistrement.
