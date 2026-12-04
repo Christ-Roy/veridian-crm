@@ -18,7 +18,7 @@ variable "noeud_provider" {
 
 variable "image_tag" {
   type    = string
-  default = "staging-9fdf3b7" # 04/12/2026 : sécu VER-266 (cross-spawn CRITICAL, engine.io, react-router, tar 7.5.24, ws), CI verte 39/39, staging 200
+  default = "staging-ce6b4f0" # 04/12/2026 : sécu VER-266 (cross-spawn CRITICAL, engine.io, react-router, tar 7.5.24, ws, openssl, busybox), CI verte, scan trivy : tar 8.x seul restant
 }
 
 # Adresses fixes. Aucune ne vient d'un nomadService : le gabarit se rend sans attendre l'enregistrement.
