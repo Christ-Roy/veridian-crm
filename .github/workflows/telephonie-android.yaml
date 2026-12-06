@@ -111,7 +111,7 @@ jobs:
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: App Twenty depuis veridian-crm-apps (contrat Python de référence, sources)
         env:
           VERIDIAN_CRM_APPS_DEPLOY_KEY: ${{ secrets.VERIDIAN_CRM_APPS_DEPLOY_KEY }}
@@ -127,6 +127,10 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;35.0.0" \
             "ndk;28.2.13676358" "cmake;3.22.1" >/dev/null
+      - name: Démon de capture (shellserver, JDK 21, les octets du dex dépendent du JDK), dans les assets de l'app
+        env:
+          BUILD_TOOLS: '35.0.0'
+        run: bash capture/construire.sh
       - name: Signature (secret du dépôt, jamais écrite dans l'arbre)
         env:
           SIGNATURE_JKS_B64: ${{ secrets.TELEPHONIE_SIGNATURE_JKS_B64 }}

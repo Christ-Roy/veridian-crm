@@ -104,6 +104,7 @@ facturé, le fichier attend le Wi-Fi ; 0 = n'importe quel réseau (Robert a un f
 ## Construire (bastion), installer, piloter
 
 ```bash
+capture/construire.sh                    # rise, pas le bastion : démon de capture (JDK 21), rangé dans app/src/main/assets
 outils/construire.sh                     # bastion : whisper.cpp épinglé, tests du contrat, APK signé
 outils/installer.sh APK --mode miroir --acces --modele   # mail : adb 5038, permissions, accès CRM, modèle
 ```
