@@ -111,40 +111,43 @@ class ServiceSynchro : Service() {
 
     private fun premierPlan() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CANAL, "Synchronisation CRM", NotificationManager.IMPORTANCE_MIN))
-        val ouvrir = PendingIntent.getActivity(this, 0, Intent(this, AccueilActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        startForeground(1, notification(ouvrir), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        nm.createNotificationChannel(NotificationChannel(CANAL, "État de Téléphonie CRM", NotificationManager.IMPORTANCE_MIN))
+        nm.createNotificationChannel(NotificationChannel(CANAL_ALERTE, "Problèmes à régler", NotificationManager.IMPORTANCE_HIGH))
+        startForeground(1, Notification.Builder(this, CANAL).setSmallIcon(android.R.drawable.sym_action_call)
+            .setContentTitle("Téléphonie CRM : démarrage").setOngoing(true).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
-    /** État dans la notification : mode, file, adb, dernières lignes du journal. Lisible en 4G sans adb
-     *  (`termux-notification-list` par ssh pixel), pour diagnostiquer quand le port 5555 est fermé. */
-    private fun notification(ouvrir: PendingIntent): Notification {
-        val mode = Reglages(this).mode
-        val s = Synchro.de(this)
-        val texte = "mode $mode · file ${s.base.taille()} · fichiers ${s.base.taille("televersements")} · adb ${s.adb.etat}\n" +
-            "enregistrement : ${Enregistreur.instance?.resume() ?: "non vérifié"}\ntranscription : ${s.transcriptions.resume()}\n" +
-            synchronized(Journal) { Journal.dernieres.joinToString("\n") }
-        return Notification.Builder(this, CANAL).setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle(when {
-                Reglages(this).reconnexion != null -> "CRM : reconnexion à Twenty requise (rien n'est perdu)"
-                s.preparation.retient -> "CRM : en préparation (rien n'est perdu)"
-                mode == "miroir" -> "CRM : mode essai (rien n'est écrit)"
-                else -> "CRM : appels et SMS synchronisés" })
-            .setContentText(texte.lineSequence().first()).setStyle(Notification.BigTextStyle().bigText(texte))
-            .setContentIntent(ouvrir).setOngoing(true).setOnlyAlertOnce(true).build()
-    }
 
     private var notifiee = 0L
+    private var signatureAlerte: String? = null
+
+    /** La notification permanente (discrète) dit l'état ; une alerte sonne une fois quand un problème apparaît. */
+    private fun publierEtat() {
+        if (Journal.change != notifiee) {
+            notifiee = Journal.change
+            Commandes.exporterEtat(this, synchro)
+        }
+        val etat = lireEtatGlobal(this)
+        val nm = getSystemService(NotificationManager::class.java)
+        val ouvrir = PendingIntent.getActivity(this, 0, Intent(this, AccueilActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        nm.notify(1, Notification.Builder(this, CANAL).setSmallIcon(android.R.drawable.sym_action_call)
+            .setContentTitle(etat.titre()).setContentText(etat.resume())
+            .setContentIntent(ouvrir).setOngoing(true).setOnlyAlertOnce(true).build())
+        val signature = etat.problemes.joinToString("|") { it.titre }
+        if (signature.isEmpty()) {
+            signatureAlerte = null
+            nm.cancel(ALERTE_ID)
+        } else if (signature != signatureAlerte) {
+            signatureAlerte = signature
+            nm.notify(ALERTE_ID, Notification.Builder(this, CANAL_ALERTE).setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle(etat.titre()).setContentText(etat.problemes.first().titre)
+                .setContentIntent(ouvrir).setAutoCancel(true).build())
+        }
+    }
+
     private val etatNotification = object : Runnable {
         override fun run() {
-            if (Journal.change != notifiee) {
-                notifiee = Journal.change
-                Commandes.exporterEtat(this@ServiceSynchro, synchro)
-                try {
-                    val ouvrir = PendingIntent.getActivity(this@ServiceSynchro, 0, Intent(this@ServiceSynchro, AccueilActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-                    getSystemService(NotificationManager::class.java).notify(1, notification(ouvrir))
-                } catch (e: Exception) { Journal.erreur("notification", e) }
-            }
+            try { publierEtat() } catch (e: Exception) { Journal.erreur("notification", e) }
             handler.postDelayed(this, 15_000)
         }
     }
@@ -217,7 +220,6 @@ class ServiceSynchro : Service() {
                 override fun onCallStateChanged(etat: Int) {
                     Journal.log("appel : état ${etat} (avant ${dernierEtatAppel})")
                     // Le mode est figé dès la sonnerie ou le décroché : la retenue le lit après le retour en automatique.
-                    if (etat != TelephonyManager.CALL_STATE_IDLE) site.veridian.telephonie.capture.BasculeEtat.marquer(applicationContext)
                     // Début = décroché (sortant comme entrant) ; fin = repos. Machine d'état testée (EtatAppel).
                     val evenement = site.veridian.telephonie.capture.EtatAppel.evenement(dernierEtatAppel, etat)
                     if (evenement == site.veridian.telephonie.capture.EtatAppel.Evenement.DEBUT) {
@@ -249,6 +251,8 @@ class ServiceSynchro : Service() {
     private val boucleSonde = object : Runnable {
         override fun run() {
             sonder()
+            // Surveillance : un démon mort est relancé seul (Enregistreur, à la minute).
+            enregistreur.verifier("surveillance")
             handler.postDelayed(this, if (System.currentTimeMillis() < rafaleJusqua) 5_000 else 60_000)
         }
     }
@@ -334,6 +338,8 @@ class ServiceSynchro : Service() {
 
     companion object {
         const val CANAL = "synchro"
+        const val CANAL_ALERTE = "alerte"
+        const val ALERTE_ID = 2
         const val RAFALE = "site.veridian.telephonie.RAFALE"
         const val CHARGE = "site.veridian.telephonie.CHARGE"
         const val SMS = "site.veridian.telephonie.SMS"

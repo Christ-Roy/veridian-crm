@@ -115,26 +115,12 @@ class Sources(private val ctx: Context, private val reglages: Reglages, private 
         return message
     }
 
-    /** Enregistrements des appels, de JemRec et de notre démon : (début, direction, chemin, transcription faite ici). */
-    fun enregistrements(transcriptions: Transcriptions): List<Contrat.EnregistrementAudio> {
-        val candidats = (reglages.jemrec.listFiles { f -> f.name.endsWith(".ogg") }?.map { it to site.veridian.telephonie.capture.Retenue.JEMREC } ?: emptyList()) +
-            (reglages.dossierEnregistrements.listFiles { f -> f.name.endsWith(".ogg") }?.map { it to site.veridian.telephonie.capture.Retenue.INTEGRE } ?: emptyList())
-        val par = candidats.mapNotNull { (f, source) -> Contrat.lireNomJemrec(f.nameWithoutExtension)?.let { (debut, _) -> Triple(f, source, debut) } }
-        val fichiers = par.map { (f, source, debut) -> site.veridian.telephonie.capture.Retenue.Fichier(debut, source, f.name) }
-        val decisions = site.veridian.telephonie.capture.Retenue.retenir(fichiers, site.veridian.telephonie.capture.BasculeEtat.appelsIntegre(ctx))
-        val gardes = decisions.filter { it.garde }.map { it.fichier.nom }.toSet()
-        // Une ligne de synthèse, écrite seulement quand elle change (pas une ligne par ancien fichier à chaque démarrage).
-        val bilan = "enregistrements : ${decisions.count { it.garde }} retenu(s), ${decisions.count { !it.garde }} ignoré(s)" +
-            decisions.filter { it.raison.startsWith("repli") }.let { if (it.isEmpty()) "" else ", ${it.size} repli(s) JemRec : notre démon absent" }
-        if (bilanPrecedent != bilan) { bilanPrecedent = bilan; Journal.log(bilan) }
-        return par.filter { (f, _, _) -> f.name in gardes }.sortedBy { it.first.name }.map { (f, _, _) ->
-            val (debut, direction) = Contrat.lireNomJemrec(f.nameWithoutExtension)!!
-            Contrat.EnregistrementAudio(debut, direction, f.path, transcriptions.texte(f))
-        }
-    }
-
-    /** Dernière synthèse écrite (pour ne pas la répéter à chaque passage). */
-    private var bilanPrecedent: String? = null
+    /** Enregistrements des appels de notre démon : (début, direction, chemin, transcription faite ici). */
+    fun enregistrements(transcriptions: Transcriptions): List<Contrat.EnregistrementAudio> =
+        (reglages.dossierEnregistrements.listFiles { f -> f.name.endsWith(".ogg") }?.toList() ?: emptyList())
+            .mapNotNull { f -> Contrat.lireNomJemrec(f.nameWithoutExtension)?.let { (debut, direction) -> Triple(f, debut, direction) } }
+            .sortedBy { it.first.name }
+            .map { (f, debut, direction) -> Contrat.EnregistrementAudio(debut, direction, f.path, transcriptions.texte(f)) }
 
     // ------------------------------------------------------------ messagerie vocale, par le shell (adb)
 

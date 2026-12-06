@@ -14,8 +14,6 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import site.veridian.telephonie.capture.Bascule
-import site.veridian.telephonie.capture.BasculeEtat
 import site.veridian.telephonie.contrat.MiseAJour
 import site.veridian.telephonie.contrat.Retenue
 import java.io.File
@@ -142,7 +140,6 @@ class ReglagesActivity : Activity() {
             // Interrupteur caché : sept touches sur ce texte affichent la bascule de l'enregistreur (test, un appel).
             t.setOnClickListener {
                 toucheSecrete++
-                if (toucheSecrete == 7) contenu.addView(bascule())
             }
             texteDetails = t
             contenu.addView(t)
@@ -164,17 +161,6 @@ class ReglagesActivity : Activity() {
             "Délais (s) :\n$delais\n\nJournal :\n$journal"
     }
 
-    private fun bascule(): android.widget.Button {
-        fun libelle() = "Enregistreur : ${if (BasculeEtat.modeMaintenant(this) == Bascule.INTEGRE) "intégré (test, un appel)" else "automatique"}"
-        return android.widget.Button(this).apply {
-            text = libelle()
-            setOnClickListener {
-                val integre = BasculeEtat.modeMaintenant(this@ReglagesActivity) == Bascule.INTEGRE
-                BasculeEtat.poser(this@ReglagesActivity, if (integre) Bascule.AUTO else Bascule.INTEGRE)
-                text = libelle()
-            }
-        }
-    }
 
     private fun versionCourte() = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
 

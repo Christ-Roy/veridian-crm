@@ -32,12 +32,7 @@ class EtatAppelTest {
     }
 
     @Test
-    fun sortantEnModeIntegreLanceLeDemonMemeSiJemrecEnregistre() {
-        // Machine d'état + décision : OFFHOOK sans RINGING, bascule « intégré », JemRec actif → notre démon se lance.
+    fun sortantEstUnDebutDAppel() {
         assertEquals(Evenement.DEBUT, EtatAppel.evenement(REPOS, DECROCHE))
-        val choix = Bascule.decider(integre = true, installe = true, jemrecRepond = false, notreRepond = false,
-            jemrecEnregistre = true, appelNotre = false)
-        assertEquals(Qui.NOTRE, choix.qui)
-        assertEquals(true, choix.lancerNotre)
     }
 }

@@ -255,10 +255,26 @@ class Synchro private constructor(val ctx: Context) {
         WorkManager.getInstance(ctx).enqueueUniqueWork("vidange", ExistingWorkPolicy.REPLACE, travail)
     }
 
+    /** Un appel attend l'enregistrement de notre démon : il reste dans la file, sans être envoyé ni terminé. */
+    private fun enAttenteDuFichier(e: Base.Element, fichiers: List<site.veridian.telephonie.capture.Retenue.Fichier>, maintenant: Long): Boolean {
+        val v = Json.objet(e.voulu)
+        val debut = (v["debutLe"] as? String)?.let { Instant.parse(it).toEpochMilli() } ?: return false
+        val duree = ((v["dureeSecondes"] as? Number)?.toLong() ?: 0L) * 1000
+        return site.veridian.telephonie.capture.Retenue.attendre(debut, duree, fichiers, maintenant) ==
+            site.veridian.telephonie.capture.Retenue.Attente.ATTEND
+    }
+
+    private fun fichiersNotres(): List<site.veridian.telephonie.capture.Retenue.Fichier> =
+        reglages.dossierEnregistrements.listFiles { f -> f.name.endsWith(".ogg") }?.mapNotNull { f ->
+            Contrat.lireNomJemrec(f.nameWithoutExtension)?.let { (debut, _) ->
+                site.veridian.telephonie.capture.Retenue.Fichier(debut, f.name) } } ?: emptyList()
+
     @Suppress("UNCHECKED_CAST")
-    private fun traiter(tw: Twenty, pluriel: String, tous: List<Base.Element>) {
+    private fun traiter(tw: Twenty, pluriel: String, tousSansAttente: List<Base.Element>) {
         val debut = System.currentTimeMillis()
         val index = personnes(tw)
+        val fichiers = if (pluriel == "appels") fichiersNotres() else emptyList()
+        val tous = if (pluriel == "appels") tousSansAttente.filterNot { enAttenteDuFichier(it, fichiers, debut) } else tousSansAttente
         // Un retenu garde son numéro : dès qu'il apparaît au CRM, oublierNumeros le remet en jeu et le téléphone est relu.
         val tri = Retenue.trier(pluriel, tous.map { Json.objet(it.voulu) }, index, reglages.inconnus)
         val voulus = tri.envoyes
@@ -268,6 +284,7 @@ class Synchro private constructor(val ctx: Context) {
         if (tri.retenus.isNotEmpty()) Journal.log("$pluriel : ${tri.retenus.size} d'un numéro inconnu du CRM, gardés sur le téléphone")
         if (tri.reduits > 0) Journal.log("$pluriel : ${tri.reduits} d'un numéro inconnu du CRM, ligne seule")
         if (elements.isEmpty()) return
+        if (pluriel == "appels" && !reglages.miroir) MoteurEtat.noterEnvoi(ctx)
         val existants = existants(tw, pluriel, voulus)
         if (pluriel == "appels") reprendreEtDemander(voulus, existants)
         val plan = Contrat.planifier(pluriel, voulus, existants, index)

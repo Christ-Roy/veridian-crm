@@ -5,21 +5,26 @@ import org.junit.Test
 
 class AttenteTest {
     private val debut = 1_000_000L
-    private val notre = Retenue.Fichier(debut + 500, Retenue.INTEGRE, "notre.ogg")
-    private val jemrec = Retenue.Fichier(debut, Retenue.JEMREC, "jemrec.ogg")
+    private val duree = 30_000L
+    private val notre = Retenue.Fichier(debut + 500, "notre.ogg")
 
     @Test
-    fun unAppelIntegreAttendNotreFichierMemeSiJemRecEstLa() {
-        assertEquals(Retenue.Attente.ATTEND, Retenue.attendre(debut, listOf(jemrec), debut + 5_000))
+    fun unAppelAttendNotreFichierPendantLeDelaiApresSaFin() {
+        assertEquals(Retenue.Attente.ATTEND, Retenue.attendre(debut, duree, emptyList(), debut + duree + 5_000))
     }
 
     @Test
     fun notreFichierLibereLAppel() {
-        assertEquals(Retenue.Attente.PRET, Retenue.attendre(debut, listOf(jemrec, notre), debut + 5_000))
+        assertEquals(Retenue.Attente.PRET, Retenue.attendre(debut, duree, listOf(notre), debut + duree + 5_000))
     }
 
     @Test
-    fun auDelaiSansFichierOnAlerte() {
-        assertEquals(Retenue.Attente.ALERTE, Retenue.attendre(debut, emptyList(), debut + Retenue.DELAI_ATTENTE_MS))
+    fun unLongAppelNAttendPasSonFichierDepuisSonDebut() {
+        assertEquals(Retenue.Attente.ATTEND, Retenue.attendre(debut, 3 * 60_000L, emptyList(), debut + 3 * 60_000L + 5_000))
+    }
+
+    @Test
+    fun auDelaiApresLaFinSansFichierOnAlerte() {
+        assertEquals(Retenue.Attente.ALERTE, Retenue.attendre(debut, duree, emptyList(), debut + duree + Retenue.DELAI_ATTENTE_MS))
     }
 }

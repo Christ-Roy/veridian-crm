@@ -111,3 +111,17 @@ fun lireEtatGlobal(ctx: Context): EtatGlobal {
         dernierEnvoiMs = MoteurEtat.dernierEnvoi(ctx),
     ))
 }
+
+private val HEURE_ENVOI: java.time.format.DateTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("HH 'h' mm")
+
+/** Le titre de la notification permanente. */
+fun EtatGlobal.titre(): String =
+    if (toutFonctionne) "Téléphonie CRM : tout fonctionne" else "Téléphonie CRM : ${problemes.size} chose(s) à régler"
+
+/** Le détail de la notification : ce qui casse, puis le dernier appel envoyé. */
+fun EtatGlobal.resume(): String {
+    val envoi = dernierEnvoiMs?.let {
+        "dernier appel envoyé à " + HEURE_ENVOI.format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))
+    } ?: "aucun appel envoyé encore"
+    return (problemes.firstOrNull()?.let { "${it.titre} · " } ?: "") + envoi
+}
