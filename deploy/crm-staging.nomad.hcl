@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-4c68fea" # 06/12/2026 : révocation propagée à toutes les copies (cache de workspace et d'entités), CI verte
+  default = "staging-263fbfe" # 06/12/2026 : révocation propagée à toutes les copies (cache de workspace et d'entités, règlement de suspension), CI verte
 }
 
 variable "redis_port" {
