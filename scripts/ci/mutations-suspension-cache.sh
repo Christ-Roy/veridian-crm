@@ -38,7 +38,8 @@ saboter() {
 
 saboter "lecture en vol : cache vidé une seule fois" "$SERVICE" "    await coreEntityCacheService.invalidate(cacheKeyName, entityId);" ""
 saboter "lecture en vol : second vidage trop tôt" "$SERVICE" "  await setTimeout(IN_FLIGHT_READ_MS);" ""
-saboter "réponse avant l'oubli des mémoires" "$SERVICE" "  await setTimeout(MEMOIZER_TTL_MS);" ""
+# Retiré le 06/12/2026 : MEMOIZER_TTL_MS vaut 0 (mémoire résolue supprimée, version relue à chaque lecture) ;
+# retirer ce délai ne change plus rien. La vérification de version est éprouvée par core-entity-cache-revocation.veridian.spec.ts.
 
 [ "$rate" -eq 0 ] && echo "CONFORME"
 exit "$rate"
