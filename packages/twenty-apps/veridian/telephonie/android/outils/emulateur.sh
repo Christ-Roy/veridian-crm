@@ -98,7 +98,8 @@ PLATFORM="platforms;$(echo "$IMAGE_PKG" | cut -d';' -f2)"
 IMG_DIR=$SDK/system-images/$(echo "$IMAGE_PKG" | cut -d';' -f2- | tr ';' '/')
 mkdir -p "$LOG"
 say() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$LOG/entrypoint.log"; }
-trap 'rc=$?; say "sortie, code $rc"; [ -f "$LOG/RESULT" ] || echo "$rc" > "$LOG/RESULT"; exit $rc' EXIT
+nettoyer() { rm -rf /root/.android/avd /root/.android/telephonie-*.ini 2>/dev/null || true; }
+trap 'rc=$?; say "sortie, code $rc"; [ -f "$LOG/RESULT" ] || echo "$rc" > "$LOG/RESULT"; nettoyer; exit $rc' EXIT
 
 if [ ! -x "$SM" ]; then
   say "téléchargement cmdline-tools (dl.google.com, SHA-256 vérifié)"
@@ -134,7 +135,7 @@ export ANDROID_USER_HOME=/root/.android ANDROID_AVD_HOME=/root/.android/avd
 T0=$(date +%s)
 say "démarrage émulateur (cold boot, -no-window, -no-audio, swiftshader_indirect)"
 "$SDK/emulator/emulator" -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-  -no-snapshot -no-metrics -port 5554 >>"$LOG/emulator.log" 2>&1 &
+  -no-snapshot -wipe-data -no-metrics -port 5554 >>"$LOG/emulator.log" 2>&1 &
 EMU=$!
 stop() {
   say "arrêt demandé : adb emu kill"
@@ -180,15 +181,19 @@ cmd_up() {
   KVM_GID=$(getent group kvm | cut -d: -f3)
   [ -n "$KVM_GID" ] || die "FAUX : groupe kvm introuvable"
   if ! docker image inspect "$IMG" >/dev/null 2>&1; then construire_image; fi
-  mkdir -p "$BASE/logs/$S" "$BASE/avd/$S"
+  mkdir -p "$BASE/logs/$S" "$BASE/avd"
   rm -f "$BASE/logs/$S/RESULT" "$BASE/logs/$S/boot_secondes"
+  rm -rf "$BASE/avd/$S"
+  local AVDT
+  AVDT=$(mktemp -d "$BASE/avd/jetable-$S.XXXXXX")
+  echo "$AVDT" > "$BASE/logs/$S/avd-jetable"
   AVD="telephonie-$S"
   reseau
   T0=$(date +%s)
   docker run -d --name "$C" --rm --device /dev/kvm --group-add "$KVM_GID" --network "$RESEAU" \
     --cpus 4 --memory 6g --memory-swap 6g --shm-size 1g \
     -v "$VOL:/opt/android-sdk" \
-    -v "$BASE/avd/$S:/root/.android" \
+    -v "$AVDT:/root/.android" \
     -v "$BASE/logs/$S:/logs" \
     -e IMAGE_PKG="$P" -e AVD_NAME="$AVD" -e BOOT_TIMEOUT="$BOOT_TIMEOUT" \
     "$IMG" >/dev/null
@@ -216,6 +221,17 @@ cmd_up() {
   echo "émulateur : emulator-5554 ; adb (port 5555) interne au conteneur : docker exec $C adb -s emulator-5554 shell"
 }
 
+effacer_avd_jetable() {
+  local F="$BASE/logs/$1/avd-jetable" D
+  [ -f "$F" ] || return 0
+  D=$(cat "$F")
+  if [ -d "$D" ]; then
+    docker run --rm --user 0 -v "$D:/d" "$IMG" sh -c 'rm -rf /d/* /d/.[!.]* 2>/dev/null; true' >/dev/null 2>&1 || true
+    rmdir "$D" 2>/dev/null || die "FAUX : $D n'a pas pu être effacé"
+  fi
+  rm -f "$F"
+}
+
 cmd_down() {
   local S C
   S="${1:-}"; C=$(nom "$S")
@@ -228,7 +244,8 @@ cmd_down() {
   fi
   docker rm -f "$C" >/dev/null 2>&1 || true
   if [ -n "$(docker ps -aq --filter "name=^$C$")" ]; then die "FAUX : $C subsiste"; fi
-  echo "down OK : $C retiré"
+  effacer_avd_jetable "$S"
+  echo "down OK : $C retiré, AVD jetable effacée"
 }
 
 cmd_etat() {
