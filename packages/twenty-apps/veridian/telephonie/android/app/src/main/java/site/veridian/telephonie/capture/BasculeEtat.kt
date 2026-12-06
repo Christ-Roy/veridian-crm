@@ -21,9 +21,11 @@ object BasculeEtat {
     }
 
     /** Les débuts des appels passés en intégré (les 20 derniers), pour que la retenue ignore le fichier de JemRec. */
-    fun marquerAppelIntegre(ctx: Context, debut: Long) {
-        val actuels = appelsIntegre(ctx).takeLast(19) + debut
-        prefs(ctx).edit().putString("appels_integre", actuels.joinToString(",")).commit()
+    /** À chaque état d'appel non repos (sonnerie, décroché) : le mode en vigueur à cet instant est figé sur l'appel. */
+    fun marquer(ctx: Context, instant: Long = System.currentTimeMillis()) {
+        val avant = appelsIntegre(ctx)
+        val apres = Bascule.marquerSiIntegre(avant, modeMaintenant(ctx, instant), instant)
+        if (apres != avant) prefs(ctx).edit().putString("appels_integre", apres.joinToString(",")).commit()
     }
 
     fun appelsIntegre(ctx: Context): List<Long> =

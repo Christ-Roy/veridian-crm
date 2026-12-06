@@ -21,6 +21,13 @@ object Bascule {
     fun modeEnVigueur(mode: String, depuis: Long, maintenant: Long): String =
         if (mode == INTEGRE && maintenant >= depuis && maintenant - depuis < DUREE_MS) INTEGRE else AUTO
 
+    /**
+     * Le mode figé à l'instant d'un appel (sonnerie ou décroché) : si la bascule est « intégré » à cet instant, l'appel
+     * est marqué. Le marquage survit au retour en automatique : la retenue le lit après coup, pas le mode courant.
+     */
+    fun marquerSiIntegre(liste: List<Long>, mode: String, instant: Long): List<Long> =
+        if (mode == INTEGRE && liste.none { kotlin.math.abs(it - instant) < 1_000L }) (liste + instant).takeLast(20) else liste
+
     /** Après un appel, le mode repasse en automatique. */
     fun apresAppel(): String = AUTO
 

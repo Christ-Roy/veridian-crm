@@ -65,4 +65,26 @@ class BasculeTest {
         )
         assertEquals(Qui.JEMREC, choix.qui)
     }
+
+    @Test
+    fun marquageFigeLeModeAuSonneOuDecrocheEtSurvitAuRetourAuto() {
+        // Ordre réel du Pixel : bascule « intégré », appel (sonnerie ou décroché), retour en automatique à la fin,
+        // puis arrivée du fichier. Le marquage doit tenir : la retenue garde alors notre fichier.
+        val marque = Bascule.marquerSiIntegre(emptyList(), Bascule.INTEGRE, pose + 5_000)
+        assertEquals(listOf(pose + 5_000), marque)
+        val auRetour = Bascule.apresAppel()
+        assertEquals(Bascule.AUTO, auRetour)
+        assertEquals(listOf(pose + 5_000), marque)
+        val fichiers = listOf(
+            Retenue.Fichier(pose, Retenue.JEMREC, "jemrec.ogg"),
+            Retenue.Fichier(pose + 3_000, Retenue.INTEGRE, "integre.ogg"),
+        )
+        val gardes = Retenue.retenir(fichiers, marque).filter { it.garde }.map { it.fichier.source }
+        assertEquals(listOf(Retenue.INTEGRE), gardes)
+    }
+
+    @Test
+    fun enModeAutoRienNEstMarque() {
+        assertEquals(emptyList<Long>(), Bascule.marquerSiIntegre(emptyList(), Bascule.AUTO, pose))
+    }
 }

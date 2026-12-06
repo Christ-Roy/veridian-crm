@@ -195,7 +195,6 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
 
     fun appelCommence() {
         debutAppel = System.currentTimeMillis()
-        if (BasculeEtat.modeMaintenant(ctx) == Bascule.INTEGRE) BasculeEtat.marquerAppelIntegre(ctx, debutAppel)
         appelEnCours = true
         appelNotre = false
         verifier("appel commencé")

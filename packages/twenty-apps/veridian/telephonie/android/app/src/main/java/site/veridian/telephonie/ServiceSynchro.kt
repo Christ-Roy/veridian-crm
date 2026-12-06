@@ -215,6 +215,9 @@ class ServiceSynchro : Service() {
         try {
             etatAppel = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
                 override fun onCallStateChanged(etat: Int) {
+                    Journal.log("appel : état ${etat} (avant ${dernierEtatAppel})")
+                    // Le mode est figé dès la sonnerie ou le décroché : la retenue le lit après le retour en automatique.
+                    if (etat != TelephonyManager.CALL_STATE_IDLE) site.veridian.telephonie.capture.BasculeEtat.marquer(applicationContext)
                     // Début = décroché (sortant comme entrant) ; fin = repos. Machine d'état testée (EtatAppel).
                     val evenement = site.veridian.telephonie.capture.EtatAppel.evenement(dernierEtatAppel, etat)
                     if (evenement == site.veridian.telephonie.capture.EtatAppel.Evenement.DEBUT) {
