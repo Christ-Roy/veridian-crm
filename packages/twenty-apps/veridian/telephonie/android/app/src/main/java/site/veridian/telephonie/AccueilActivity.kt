@@ -174,6 +174,12 @@ class AccueilActivity : Activity() {
         texte("Numéros inconnus du CRM : ${reglages.inconnus.libelle}. Ce qui ne part pas reste sur ce téléphone et part tout seul quand la personne est ajoutée au CRM.", petit = true)
         bouton("Choisir pour les numéros inconnus") { choisirInconnus() }
 
+        // 3 bis. enregistrement des appels sans JemRec : le démon de capture, lancé par le téléphone lui-même
+        section("Enregistrement des appels (sans JemRec)")
+        texte(site.veridian.telephonie.capture.Lancement.resume(this), petit = true)
+        bouton("Mise en route : enregistrer les appels sans JemRec") {
+            startActivity(Intent(this, site.veridian.telephonie.capture.MiseEnRouteActivity::class.java)) }
+
         // 4. options
         section("4. Options (facultatives)")
         interrupteur("Transcrire les appels enregistrés, sur le téléphone", reglages.transcriptionVoulue) { v -> basculerTranscription(v) }

@@ -1,4 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Téléphonie CRM</string>
+
+    <!-- Mise en route de l'enregistrement des appels, sans JemRec (capture/MiseEnRouteActivity). -->
+    <string name="mise_titre">Mise en route</string>
+    <string name="mise_etape">Étape %1$d sur 4</string>
+
+    <string name="mise_accueil_titre">Enregistrer les appels sans JemRec</string>
+    <string name="mise_accueil_corps">Cette app enregistre elle-même les appels de ce téléphone. Il suffit de la configurer une fois : quatre étapes, environ cinq minutes. À chaque étape, l\'app vous dit quoi toucher et ce qui se passe si ça échoue.</string>
+    <string name="mise_commencer">Commencer</string>
+
+    <string name="mise_options_titre">Options pour les développeurs</string>
+    <string name="mise_options_corps">Ouvrez Paramètres, puis À propos du téléphone. Touchez 7 fois « Numéro de build ». Ce téléphone tourne sous Android %1$s.</string>
+    <string name="mise_options_masquees">Si les options pour les développeurs sont déjà visibles, passez à l\'étape suivante. Sur certains téléphones, « Numéro de build » se trouve dans Informations sur le logiciel.</string>
+    <string name="mise_options_pas_encore">Les options pour les développeurs ne sont pas encore activées. Touchez 7 fois « Numéro de build », puis essayez à nouveau.</string>
+    <string name="mise_ouvrir_apropos">Ouvrir À propos du téléphone</string>
+    <string name="mise_ouvrir_options">Ouvrir les options pour les développeurs</string>
+    <string name="mise_suivant">Continuer</string>
+
+    <string name="mise_debogage_titre">Débogage sans fil</string>
+    <string name="mise_debogage_corps">Dans Options pour les développeurs, activez « Débogage sans fil ». Le téléphone doit être connecté au Wi-Fi : sans Wi-Fi, ce débogage ne fonctionne pas.</string>
+    <string name="mise_debogage_wifi">Le Wi-Fi n\'est pas allumé. Allumez-le, puis continuez.</string>
+    <string name="mise_debogage_pas_encore">Le débogage sans fil n\'est pas encore activé.</string>
+
+    <string name="mise_appairage_titre">Associer le téléphone à lui-même</string>
+    <string name="mise_appairage_corps">Dans Débogage sans fil, touchez « Associer l\'appareil avec un code ». Android affiche alors un code à 6 chiffres. Tapez-le ci-dessous : c\'est la seule saisie de l\'installation.</string>
+    <string name="mise_appairage_port_trouve">Le dialogue est ouvert, le port est trouvé. Vous pouvez taper le code.</string>
+    <string name="mise_appairage_port_absent">Le dialogue « Associer l\'appareil avec un code » n\'est pas ouvert. L\'app le cherche toutes les secondes.</string>
+    <string name="mise_appairage_code">Code à 6 chiffres</string>
+    <string name="mise_appairage_format">Le code tient en 6 chiffres.</string>
+    <string name="mise_appairage_pas_de_port">Ouvrez d\'abord le dialogue « Associer l\'appareil avec un code », puis tapez le code.</string>
+    <string name="mise_appairage_astuce">Astuce : si votre téléphone permet l\'écran partagé, mettez les réglages d\'un côté et cette app de l\'autre. Le dialogue reste ouvert.</string>
+    <string name="mise_associer">Associer</string>
+
+    <string name="mise_connexion_titre">Connexion et démarrage</string>
+    <string name="mise_connexion_cours">En cours : connexion au téléphone, puis démarrage de l\'enregistreur. Cela prend quelques secondes.</string>
+    <string name="mise_reessayer">Réessayer</string>
+    <string name="mise_revenir_association">Revenir à l\'association</string>
+
+    <string name="mise_prete_titre">Enregistrement prêt</string>
+    <string name="mise_prete_corps">Les appels de ce téléphone sont enregistrés automatiquement. Il n\'y a plus rien à faire. Si Android coupe le débogage sans fil ou si vous réinstallez l\'app, cette mise en route est à refaire.</string>
+    <string name="mise_terminer">Terminer</string>
 </resources>

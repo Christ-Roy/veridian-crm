@@ -59,4 +59,7 @@ dependencies {
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // Client ADB (capture/libadb) : le shell du téléphone pour l'enregistrement et la messagerie vocale.
     implementation(project(":libadb"))
+    // Conscrypt embarqué (comme JemRec) : l'appairage SPAKE2 appelle Conscrypt.exportKeyingMaterial().
+    // Sans lui, libadb prend l'API cachée de la plateforme et l'appairage échoue (NoSuchMethodException, mesuré par JemRec).
+    implementation("org.conscrypt:conscrypt-android:2.10.0")
 }

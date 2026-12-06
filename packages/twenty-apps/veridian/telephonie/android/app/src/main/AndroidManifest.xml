@@ -73,6 +73,12 @@
             android:exported="false"
             android:label="@string/app_name" />
 
+        <!-- Mise en route de l'enregistrement des appels, sans JemRec : appairage par code, démarrage du démon. -->
+        <activity
+            android:name=".capture.MiseEnRouteActivity"
+            android:exported="false"
+            android:label="@string/mise_titre" />
+
         <!-- Fin du téléchargement du modèle de transcription : somme vérifiée, puis mise en place. -->
         <receiver
             android:name=".FinTelechargement"
