@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-4aa7eb7" # 05/12/2026 : sécu VER-266 dompurify 3.5.0 (CVE-2026-144292), CI verte
+  default = "staging-4c68fea" # 06/12/2026 : révocation propagée à toutes les copies (cache de workspace et d'entités), CI verte
 }
 
 variable "redis_port" {
