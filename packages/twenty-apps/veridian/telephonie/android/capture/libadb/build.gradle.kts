@@ -22,10 +22,10 @@ android {
     namespace = "io.github.muntashirakon.adb"
 
     // As the app: one compileSdk, one floor (app/build.gradle.kts says why).
-    compileSdk {
-        version = release(37) { minorApiLevel = 1 }
-    }
-    buildToolsVersion = "36.0.0"
+    // JemRec compiles at 36, as the app (app/build.gradle.kts): one SDK in the build, the one CI installs.
+    // Upstream asked 37.1; the code is API-compatible, see PATCHES.md (Build).
+    compileSdk = 36
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         minSdk = 31

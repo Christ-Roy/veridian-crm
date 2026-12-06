@@ -126,6 +126,26 @@ from JemRec's own reading of the code it uses:
   (`RSA_SHA_PKCS1_SIGNATURE_PADDING`) before the raw RSA, as adbd checks it
   on a classic port's AUTH (on Wireless debugging's port, TLS takes its place).
 
+## Build (JemRec, 2026-12-06)
+
+The sources are the tag's; these are the Gradle settings this module takes
+from the app, and the reason for each. `build.gradle.kts` is JemRec's own file.
+
+- **`compileSdk` 37.1 becomes 36.** The app compiles at 36 and CI installs
+  `platforms;android-36` only. The sources compile against 36 unchanged
+  (`:libadb:assembleDebug` on rise, JDK 21, AGP 8.10.1).
+- **`buildToolsVersion` 36.0.0 becomes 35.0.0.** CI installs `build-tools;35.0.0`.
+- **Toolchain JDK 21 kept.** The bytes of javac's output follow its major
+  (shellserver/build.sh says so); CI's `apk` job therefore runs `setup-java` 21.
+- **Conscrypt not added.** `SslUtils` loads `org.conscrypt.OpenSSLProvider` only
+  if it is on the classpath, and `PairingConnectionCtx` reaches
+  `com.android.org.conscrypt.Conscrypt` by reflection, which the platform
+  ships. The app declares no Conscrypt, so none is added here; a device on the
+  reflection path is the one JemRec runs (to check on a phone, not on rise).
+- **spake2-android** comes from JitPack, through an `exclusiveContent` filter in
+  `settings.gradle.kts` for its group only.
+- **lint.xml and `warningsAsErrors` kept** as upstream's gate, unchanged.
+
 ## Noticing a new tag
 
 Dependabot never sees a library copied in as source: it reads Gradle's

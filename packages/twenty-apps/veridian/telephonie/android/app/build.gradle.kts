@@ -57,4 +57,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     // Lecture du QR de connexion (Apache 2.0, sans Google Play Services) ; caméra demandée seulement au scan.
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // Client ADB (capture/libadb) : le shell du téléphone pour l'enregistrement et la messagerie vocale.
+    implementation(project(":libadb"))
 }
