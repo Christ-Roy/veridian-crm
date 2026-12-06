@@ -6,3 +6,7 @@ build-deps/
 *.apk
 *.jks
 *.keystore
+# Démon de capture : produit par capture/construire.sh (et la CI), jamais versionné
+capture/shellserver/build/
+capture/shellserver/jemrec-capture.jar
+app/src/main/assets/jemrec-capture.jar
