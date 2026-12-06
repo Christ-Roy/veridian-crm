@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import org.json.JSONObject
+import site.veridian.telephonie.capture.AccesRegle
 import site.veridian.telephonie.contrat.Adresse
 import site.veridian.telephonie.contrat.RetourOAuth
 import java.io.IOException
@@ -39,7 +40,7 @@ class Acces(private val ctx: Context, private val reglages: Reglages) {
     @Synchronized
     fun jeton(forcer: Boolean = false): String {
         reglages.reconnexion?.let { throw ReconnexionRequise(it) }
-        if (reglages.acces == Reglages.ACCES_CLE) return reglages.cle ?: throw ReconnexionRequise("clé illisible")
+        if (AccesRegle.doitReconnecter(reglages.acces)) throw signaler(AccesRegle.RECONNEXION_CLE)
         val jeton = reglages.oauthJeton
         if (!forcer && jeton != null && reglages.oauthExpire - System.currentTimeMillis() > 60_000) return jeton
         return renouveler()
@@ -67,7 +68,7 @@ class Acces(private val ctx: Context, private val reglages: Reglages) {
 
     /** Le CRM a répondu 401 avec un jeton qu'on croyait bon : un renouvellement, puis la reconnexion. */
     fun refuse(): String = synchronized(this) {
-        if (reglages.acces == Reglages.ACCES_CLE) throw signaler("clé refusée par le CRM (révoquée ?)")
+        if (AccesRegle.doitReconnecter(reglages.acces)) throw signaler(AccesRegle.RECONNEXION_CLE)
         jeton(forcer = true)
     }
 
@@ -160,7 +161,7 @@ object OAuth {
             .appendQueryParameter("response_type", "code").appendQueryParameter("client_id", client)
             .appendQueryParameter("redirect_uri", retour).appendQueryParameter("code_challenge", defi)
             .appendQueryParameter("code_challenge_method", "S256").appendQueryParameter("state", etat)
-            .appendQueryParameter("scope", "api profile").build().toString()
+            .appendQueryParameter("scope", AccesRegle.SCOPE).build().toString()
         return Session(url, client, verificateur, etat, retour, serveur) to autorisation
     }
 

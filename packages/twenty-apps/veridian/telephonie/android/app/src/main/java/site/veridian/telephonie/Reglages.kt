@@ -2,6 +2,7 @@ package site.veridian.telephonie
 
 import android.app.Application
 import android.content.Context
+import site.veridian.telephonie.capture.AccesRegle
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -38,7 +39,7 @@ class Reglages(private val ctx: Context) {
             if (!prefs.contains("r.jemrec")) e.putString("r.jemrec", "/sdcard/Recordings/JemRec")
             if (!prefs.contains("r.transcription")) e.putString("r.transcription", "1")
             if (!prefs.contains("r.messagerie")) e.putString("r.messagerie", "1")
-            if (!prefs.contains("acces")) e.putString("acces", ACCES_CLE)
+            if (!prefs.contains("acces")) e.putString("acces", ACCES_OAUTH)
         }
         if (schema < 3) {
             // Schéma 3 (14/11/2026) : les transcriptions refaites « en charge » (ancien Parakeet) sont coupées, le
@@ -57,16 +58,10 @@ class Reglages(private val ctx: Context) {
 
     val url: String? get() = prefs.getString("url", null)
     /** « cle » : clé API (rôle Téléphone) ; « oauth » : connexion par le navigateur (jetons renouvelés). */
-    val acces: String get() = prefs.getString("acces", ACCES_CLE)!!
+    val acces: String get() = prefs.getString("acces", ACCES_OAUTH)!!
     /** Clé du rôle « Téléphone », chiffrée par une clé AES du Keystore Android (non exportable) ; jamais journalisée. */
     val cle: String? get() = if (acces == ACCES_CLE) prefs.getString("cle_chiffree", null)?.let { Coffre.dechiffrer(it) } else null
     val configure: Boolean get() = url != null && (if (acces == ACCES_OAUTH) prefs.contains("oauth_refresh") else prefs.contains("cle_chiffree"))
-
-    /** Enregistre un accès par clé API ; efface un éventuel accès OAuth. */
-    fun enregistrerCle(url: String, cle: String) {
-        prefs.edit().putString("url", url.trimEnd('/')).putString("acces", ACCES_CLE).putString("cle_chiffree", Coffre.chiffrer(cle))
-            .remove("oauth_client").remove("oauth_refresh").remove("oauth_jeton").remove("oauth_expire").remove("reconnexion").commit()
-    }
 
     /** Enregistre un accès OAuth (client public enregistré dynamiquement, jetons chiffrés). */
     fun enregistrerOAuth(url: String, client: String, jeton: String, expireMs: Long, refresh: String) {
@@ -144,10 +139,10 @@ class Reglages(private val ctx: Context) {
         val faits = mutableListOf<String>()
         val acces = File(dossierExterne, "acces.json")
         if (acces.exists()) {
-            val j = JSONObject(acces.readText())
-            enregistrerCle(j.getString("url"), j.getString("cle"))
+            // Accès par clé API retiré : rien n'est retenu, l'appareil demande une reconnexion avec Twenty.
             acces.delete()
-            faits += "accès"
+            reconnexion = AccesRegle.RECONNEXION_CLE
+            faits += "accès par clé retiré"
         }
         val regl = File(dossierExterne, "reglages.json")
         if (regl.exists()) {

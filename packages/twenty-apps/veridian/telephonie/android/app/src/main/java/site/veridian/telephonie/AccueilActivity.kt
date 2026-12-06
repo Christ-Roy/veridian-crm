@@ -40,7 +40,6 @@ class AccueilActivity : Activity() {
     private lateinit var racine: LinearLayout
     private val ui = Handler(Looper.getMainLooper())
     private var champUrl: EditText? = null
-    private var champCle: EditText? = null
     private var resultatTest: String? = null
     private var occupe: String? = null
 
@@ -49,11 +48,10 @@ class AccueilActivity : Activity() {
         reglages = Reglages(this)
         racine = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(24), dp(18), dp(32)) }
         setContentView(ScrollView(this).apply { addView(racine) })
-        lireLien(intent)
         ServiceSynchro.demarrer(this, origine = "écran")
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); lireLien(intent); afficher() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); afficher() }
     override fun onResume() { super.onResume(); afficher(); ui.postDelayed(rafraichir, 3000) }
     override fun onPause() { super.onPause(); ui.removeCallbacks(rafraichir) }
 
@@ -108,20 +106,12 @@ class AccueilActivity : Activity() {
         vueJournal?.text = texteJournal()
     }
 
-    private fun saisieEnCours() = champUrl?.hasFocus() == true || champCle?.hasFocus() == true
-
-    /** telephonie-crm://connecter?url=…&cle=… (QR scanné par l'appareil photo) : champs pré-remplis, jamais enregistrés seuls. */
-    private fun lireLien(i: Intent?) {
-        val texte = i?.dataString ?: return
-        if (texte.startsWith("telephonie-crm://connecter")) lireConfig(texte)?.let { (u, c) -> pre = u to c }
-    }
-
-    private var pre: Pair<String?, String?>? = null
+    private fun saisieEnCours() = champUrl?.hasFocus() == true
 
     // ------------------------------------------------------------------ affichage
 
     private fun afficher() {
-        val urlSaisie = champUrl?.text?.toString(); val cleSaisie = champCle?.text?.toString()
+        val urlSaisie = champUrl?.text?.toString()
         formeAffichee = forme()
         vuePreparation = null; vueMaj = null; vueModele = null; vueMessagerie = null; vueEtat = null; vueJournal = null
         racine.removeAllViews()
@@ -135,20 +125,15 @@ class AccueilActivity : Activity() {
         // 1. connexion
         section("1. Connexion à votre Twenty")
         if (reglages.configure) {
-            texte("Connecté à ${reglages.url} (" + (if (reglages.acces == Reglages.ACCES_OAUTH) "connexion par le navigateur" else "clé API") + ")")
+            texte("Connecté à ${reglages.url} (connexion par le navigateur)")
             val preparation = Synchro.de(this).preparation
             if (reglages.reconnexion == null && preparation.message().isNotEmpty()) {
                 vuePreparation = bandeau(preparation.message())
                 if (occupe == null) bouton("Réessayer maintenant") { preparation.verifier("bouton Réessayer", forcer = true); toast("Nouvel essai lancé") }
             } else if (preparation.etat == Installation.Etat.PRET) texte("Appels et SMS prêts dans votre CRM ✓", petit = true)
         }
-        champUrl = champ("Nom ou adresse de votre CRM (ex. monentreprise)", urlSaisie ?: pre?.first ?: reglages.url ?: "", motDePasse = false)
+        champUrl = champ("Nom ou adresse de votre CRM (ex. monentreprise)", urlSaisie ?: reglages.url ?: "", motDePasse = false)
         bouton(if (reglages.configure) "Se reconnecter avec Twenty (navigateur)" else "Se connecter avec Twenty (navigateur)") { connecterNavigateur() }
-        texte("Ou, pour un accès limité aux appels et SMS : une clé API au rôle « Téléphone », créée dans Twenty " +
-            "(Paramètres, API et webhooks, Créer une clé, rôle Téléphone).", petit = true)
-        champCle = champ("Clé API (collée ou scannée)", cleSaisie ?: pre?.second ?: "", motDePasse = true)
-        rangee(Button(this).apply { text = "Scanner un QR"; setOnClickListener { scanner() } },
-            Button(this).apply { text = "Coller"; setOnClickListener { coller() } })
         bouton("Tester la connexion") { tester() }
         occupe?.let { texte(it, gras = true) }
         resultatTest?.let { texte(it) }
@@ -264,23 +249,14 @@ class AccueilActivity : Activity() {
     }
 
     private fun tester() {
-        val cle = champCle?.text?.toString()?.trim().orEmpty()
         val url = urlSaisie()
         occupe = "Test en cours…"; afficher()
         Thread {
             val texte = try {
-                if (cle.isNotEmpty()) {
-                    url ?: throw IllegalStateException("indiquez le nom ou l'adresse de votre CRM")
-                    val bilan = verifier(Twenty(url, cle))
-                    if (bilan.startsWith("✓")) {
-                        reglages.enregistrerCle(url, cle)
-                        Synchro.de(this).reconnecte()
-                        "Clé enregistrée (chiffrée sur le téléphone).\n$bilan"
-                    } else bilan
-                } else if (reglages.configure) verifier(Twenty(reglages.url!!, Synchro.de(this).acces))
-                else "Connectez-vous d'abord (navigateur ou clé API)."
+                if (reglages.configure) verifier(Twenty(reglages.url!!, Synchro.de(this).acces))
+                else "Connectez-vous d'abord avec Twenty (navigateur)."
             } catch (e: Exception) { "Test non abouti : ${e.message}" }
-            ui.post { occupe = null; resultatTest = texte; ui.post { champCle?.setText("") }; afficher() }
+            ui.post { occupe = null; resultatTest = texte; afficher() }
         }.start()
     }
 
@@ -311,33 +287,6 @@ class AccueilActivity : Activity() {
         ecriture("Droit d'écrire les appels", "appels")
         ecriture("Droit d'écrire les SMS", "textMessages")
         return (if (ok) "✓ Connexion prête" else "✗ Connexion incomplète") + "\n" + lignes.joinToString("\n")
-    }
-
-    private fun scanner() {
-        com.google.zxing.integration.android.IntentIntegrator(this)
-            .setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE)
-            .setPrompt("Scannez le QR de connexion").setBeepEnabled(false).setOrientationLocked(false).initiateScan()
-    }
-
-    @Deprecated("Activity sans AndroidX")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val r = com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
-        if (r?.contents != null) {
-            val (u, c) = lireConfig(r.contents) ?: return toast("QR non reconnu")
-            pre = (u ?: champUrl?.text?.toString()) to c
-            champUrl?.setText(pre?.first ?: ""); champCle?.setText(c ?: "")
-            toast("QR lu : touchez « Tester la connexion »")
-            return
-        }
-        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
-    }
-
-    private fun coller() {
-        val texte = getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-            ?: return toast("Presse-papiers vide")
-        val (u, c) = lireConfig(texte) ?: return toast("Rien de reconnu")
-        if (u != null) champUrl?.setText(u)
-        if (c != null) champCle?.setText(c)
     }
 
     // ------------------------------------------------------------------ autorisations
@@ -459,21 +408,5 @@ class AccueilActivity : Activity() {
             Manifest.permission.READ_CONTACTS to "contacts", Manifest.permission.READ_PHONE_STATE to "état d'appel",
             "android.permission.POST_NOTIFICATIONS" to "notifications")
 
-        /** Une configuration collée ou scannée : JSON {url, cle}, lien telephonie-crm://connecter?url=&cle=, ou une clé seule. */
-        fun lireConfig(brut: String): Pair<String?, String?>? {
-            val t = brut.trim()
-            if (t.isEmpty()) return null
-            if (t.startsWith("{")) return try {
-                val j = JSONObject(t)
-                (j.optString("url").ifEmpty { null }) to (listOf("cle", "key", "apiKey").map { j.optString(it) }.firstOrNull { it.isNotEmpty() })
-            } catch (_: Exception) { null }
-            if (t.startsWith("telephonie-crm:")) {
-                val u = Uri.parse(if (t.contains("://")) t else t.replaceFirst(":", "://"))
-                return u.getQueryParameter("url") to (u.getQueryParameter("cle") ?: u.getQueryParameter("key"))
-            }
-            if (t.startsWith("http://") || t.startsWith("https://")) return t to null
-            if (t.matches(Regex("^[A-Za-z0-9._\\-]{20,}$"))) return null to t
-            return null
-        }
     }
 }
