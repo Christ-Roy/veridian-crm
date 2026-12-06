@@ -60,8 +60,9 @@ import {
 } from 'src/engine/workspace-cache/utils/serialize-cache-blob.util';
 import { sweepLocalCache } from 'src/engine/workspace-cache/utils/sweep-local-cache.util';
 
-// Veridian: chaque lecture compare la version Redis de la clé à la mémoire locale, sans fenêtre de réutilisation.
-const LOCAL_TTL_MS = 0;
+// Veridian: la version Redis d'une clé est relue au plus une fois par seconde ; une écriture est visible sous 1 s partout.
+export const WORKSPACE_CACHE_VERSION_WINDOW_MS = 1_000;
+const LOCAL_TTL_MS = WORKSPACE_CACHE_VERSION_WINDOW_MS;
 // Veridian: aucun résultat résolu n'est réutilisé d'un appel à l'autre, seuls les appels simultanés sont dédupliqués.
 const MEMOIZER_TTL_MS = 0;
 const STALE_VERSION_TTL_MS = 5_000;

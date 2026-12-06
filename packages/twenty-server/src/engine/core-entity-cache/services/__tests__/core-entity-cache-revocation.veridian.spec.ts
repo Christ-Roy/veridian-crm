@@ -10,6 +10,8 @@ import {
 import { type CacheStorageService } from 'src/engine/core-modules/cache-storage/services/cache-storage.service';
 
 const ENTITY_ID = '40404040-0000-4000-8000-000000000000';
+// Fenêtre de validité de la version locale (LOCAL_TTL_MS du service, 100 ms) : au-delà de 500 ms, l'ancienne mémoire de 500 ms ne sert plus.
+const VERSION_WINDOW_MS = 100;
 
 type CoreRowDatabase = { row: { id: string; status: string } | null };
 
@@ -86,6 +88,11 @@ const createCopy = async (
 };
 
 describe('Écritures vues par toutes les copies, cache d\'entités du cœur (veridian)', () => {
+  // Les timers sont faux globalement (jest.config.mjs) : la fenêtre réelle doit s'écouler.
+  beforeEach(() => {
+    jest.useRealTimers();
+  });
+
   it('(c) suspension : un espace suspendu est vu par une autre copie dès l\'écriture rendue', async () => {
     const sharedRedis = createSharedRedis();
     const database: CoreRowDatabase = { row: { id: ENTITY_ID, status: 'ACTIVE' } };
@@ -96,6 +103,7 @@ describe('Écritures vues par toutes les copies, cache d\'entités du cœur (ver
 
     database.row = { id: ENTITY_ID, status: 'SUSPENDED' };
     await writingCopy.invalidate('workspaceEntity', ENTITY_ID);
+    await new Promise((resolve) => setTimeout(resolve, VERSION_WINDOW_MS + 50));
 
     expect(await otherCopy.get('workspaceEntity', ENTITY_ID)).toMatchObject({ status: 'SUSPENDED' });
   });
@@ -110,6 +118,7 @@ describe('Écritures vues par toutes les copies, cache d\'entités du cœur (ver
 
     database.row = null;
     await writingCopy.invalidate('userWorkspaceEntity', ENTITY_ID);
+    await new Promise((resolve) => setTimeout(resolve, VERSION_WINDOW_MS + 50));
 
     expect(await otherCopy.get('userWorkspaceEntity', ENTITY_ID)).toBeNull();
   });

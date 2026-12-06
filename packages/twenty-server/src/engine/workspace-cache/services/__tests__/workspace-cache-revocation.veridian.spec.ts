@@ -6,7 +6,10 @@ import { type CacheStorageService } from 'src/engine/core-modules/cache-storage/
 import { type TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import { WORKSPACE_CACHE_KEY } from 'src/engine/workspace-cache/decorators/workspace-cache.decorator';
 import { WorkspaceCacheProvider } from 'src/engine/workspace-cache/interfaces/workspace-cache-provider.service';
-import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import {
+  WORKSPACE_CACHE_VERSION_WINDOW_MS,
+  WorkspaceCacheService,
+} from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { type WorkspaceCacheMetricsService } from 'src/engine/workspace-cache/services/workspace-cache-metrics.service';
 import { type WorkspaceCacheKeyName } from 'src/engine/workspace-cache/types/workspace-cache-key.type';
 
@@ -165,6 +168,8 @@ const expectWriteVisibleOnOtherCopy = async (
     database.value = after;
     await writingCopy.invalidateAndRecompute(WORKSPACE_ID, [keyName]);
 
+    await new Promise((resolve) => setTimeout(resolve, WORKSPACE_CACHE_VERSION_WINDOW_MS + 50));
+
     expect(await readValue(otherCopy, keyName)).toBe(after);
   } finally {
     writingCopy.onModuleDestroy();
@@ -173,6 +178,11 @@ const expectWriteVisibleOnOtherCopy = async (
 };
 
 describe('Écritures vues par toutes les copies (veridian)', () => {
+  // Les timers sont faux globalement (jest.config.mjs) : la fenêtre réelle doit s'écouler.
+  beforeEach(() => {
+    jest.useRealTimers();
+  });
+
   it('révocation de clé API : une copie voit la clé révoquée dès l\'écriture rendue', async () => {
     await expectWriteVisibleOnOtherCopy('apiKeyMap', 'active', REVOKED_AT);
   });
