@@ -27,6 +27,8 @@ object Lancement {
     private const val SORTIE = "/data/local/tmp/telephonie-capture.out"
     internal const val FICHIER_JETON = "/data/local/tmp/telephonie-jeton"
     internal const val CLASSE = "com.jemcik.jemrec.shell.Main"
+    internal const val SIGNAL_LANCE = "lance"
+    internal const val ATTENTE_DEMARRAGE_S = 10
 
     private const val PREFS = "lancement"
     private const val CLE_EMPREINTE = "empreinte_lancee"
@@ -108,7 +110,10 @@ object Lancement {
         if (!depose) {
             return Resultat.Echec("Le jeton du démon n'a pas pu être déposé sur le téléphone. Réessayez la mise en route.")
         }
-        sh(lancement.commande)
+        val rendu = sh(lancement.commande)
+        if (!rendu.contains(SIGNAL_LANCE)) {
+            return Resultat.NonAbouti("Le démon n'a pas démarré (${rendu.trim().take(120).ifEmpty { "sortie vide" }}). Réessayez la mise en route.")
+        }
 
         repeat(TENTATIVES_PONG) {
             if (Decisions.reponseDemon(sonde())) {
@@ -144,9 +149,17 @@ object Lancement {
             "mv -f $sortie $sortie.1 2>/dev/null; " +
             "JEMREC_MODE=1 JEMREC_QUALITY=32000 JEMREC_CALL_FORM=mono " +
             "CLASSPATH=$jar setsid nohup app_process / $CLASSE $port " +
-            "< /dev/null > $sortie 2>&1 & echo lance"
+            "< /dev/null > $sortie 2>&1 & " + attente(sortie)
         return Demarrage(commande, (jeton + "\n").toByteArray(Charsets.UTF_8), FICHIER_JETON)
     }
+
+    /**
+     * La session adb ne se ferme qu'après que le démon a écrit sa sortie : sans cette attente, le processus d'arrière-plan
+     * mourait avant d'être détaché (mesuré sur le Pixel, Android 17). Au plus 10 s, puis un refus explicite.
+     */
+    internal fun attente(sortie: String): String =
+        "n=0; until [ -s $sortie ] || [ \$n -ge $ATTENTE_DEMARRAGE_S ]; do sleep 1; n=\$((n+1)); done; " +
+            "if [ -s $sortie ]; then echo $SIGNAL_LANCE; else echo demarrage-non-confirme; exit 1; fi"
 
     /**
      * Le jar est recopié dans le dossier de fichiers externes de l'app : le shell peut le lire, pas les fichiers privés
