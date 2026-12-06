@@ -1,0 +1,72 @@
+package site.veridian.telephonie
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EtatGlobalTest {
+    private val tout = Entrees(
+        permissions = true, batterie = true, demon = EtatDemon.VIVANT, crmConfigure = true,
+        reconnexion = false, crmPret = true, dernierEnvoiMs = 1_000L,
+    )
+
+    @Test
+    fun toutVertDonneToutFonctionne() {
+        val e = EtatGlobalCalcul.calculer(tout)
+        assertTrue(e.toutFonctionne)
+        assertEquals(EtatCrm.CONNECTE, e.crm)
+        assertEquals(1_000L, e.dernierEnvoiMs)
+    }
+
+    @Test
+    fun uneAutorisationRetireeDemandeLAutorisation() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(permissions = false))
+        assertFalse(e.toutFonctionne)
+        assertEquals(listOf(Reparation.AUTORISATIONS), e.problemes.map { it.reparation })
+    }
+
+    @Test
+    fun unDemonMortDemandeSaRelance() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.MORT))
+        assertEquals(listOf(Reparation.DEMON), e.problemes.map { it.reparation })
+    }
+
+    @Test
+    fun unDemonInconnuNEstPasUnProbleme() {
+        assertTrue(EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.INCONNU)).toutFonctionne)
+    }
+
+    @Test
+    fun uneReconnexionDemandeLeCrm() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(reconnexion = true))
+        assertEquals(EtatCrm.RECONNEXION, e.crm)
+        assertEquals(listOf(Reparation.CRM), e.problemes.map { it.reparation })
+    }
+
+    @Test
+    fun unCrmInjoignableDemandeLeCrm() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(crmPret = false))
+        assertEquals(EtatCrm.INJOIGNABLE, e.crm)
+        assertEquals(listOf(Reparation.CRM), e.problemes.map { it.reparation })
+    }
+
+    @Test
+    fun uneBatterieNonExemptéeEstUnProbleme() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(batterie = false))
+        assertEquals(listOf(Reparation.BATTERIE), e.problemes.map { it.reparation })
+    }
+
+    @Test
+    fun pasDeCrmConfigureDemandeLaConnexion() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(crmConfigure = false))
+        assertEquals(EtatCrm.NON_CONFIGURE, e.crm)
+        assertEquals(listOf(Reparation.CRM), e.problemes.map { it.reparation })
+    }
+
+    @Test
+    fun plusieursProblemesSontTousListes() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(permissions = false, demon = EtatDemon.MORT, batterie = false))
+        assertEquals(3, e.problemes.size)
+    }
+}

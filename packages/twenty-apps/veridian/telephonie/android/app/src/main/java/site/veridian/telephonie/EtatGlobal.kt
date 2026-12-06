@@ -1,0 +1,113 @@
+package site.veridian.telephonie
+
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import android.os.PowerManager
+import android.content.pm.PackageManager
+import site.veridian.telephonie.contrat.Installation
+
+/**
+ * L'état unique de l'app : ce qui fonctionne, ce qui ne fonctionne pas, et le bouton qui répare chaque chose.
+ * Calculé par [calculer] (pur, testé sur le JVM) à partir de [Entrees], lues par [lire] sur le téléphone.
+ */
+data class EtatGlobal(
+    val problemes: List<Probleme>,
+    val dernierEnvoiMs: Long?,
+    val demon: EtatDemon,
+    val crm: EtatCrm,
+) {
+    val toutFonctionne: Boolean get() = problemes.isEmpty()
+}
+
+data class Probleme(val titre: String, val reparation: Reparation)
+
+/** L'action qui répare, avec son libellé pour le bouton. L'interface l'exécute sans le connaître. */
+enum class Reparation(val libelle: String) {
+    AUTORISATIONS("Accorder les autorisations"),
+    DEMON("Relancer l'enregistrement"),
+    CRM("Se reconnecter à Twenty"),
+    BATTERIE("Ne pas endormir l'app"),
+}
+
+enum class EtatDemon { VIVANT, MORT, INCONNU }
+
+enum class EtatCrm { CONNECTE, NON_CONFIGURE, RECONNEXION, INJOIGNABLE }
+
+data class Entrees(
+    val permissions: Boolean,
+    val batterie: Boolean,
+    val demon: EtatDemon,
+    val crmConfigure: Boolean,
+    val reconnexion: Boolean,
+    val crmPret: Boolean,
+    val dernierEnvoiMs: Long?,
+)
+
+object EtatGlobalCalcul {
+    fun calculer(e: Entrees): EtatGlobal {
+        val crm = when {
+            !e.crmConfigure -> EtatCrm.NON_CONFIGURE
+            e.reconnexion -> EtatCrm.RECONNEXION
+            !e.crmPret -> EtatCrm.INJOIGNABLE
+            else -> EtatCrm.CONNECTE
+        }
+        val problemes = buildList {
+            if (!e.permissions) add(Probleme("Autorisations du téléphone manquantes : les appels ne sont plus vus", Reparation.AUTORISATIONS))
+            if (!e.batterie) add(Probleme("Android peut endormir l'app : les appels risquent de ne plus partir", Reparation.BATTERIE))
+            if (e.demon == EtatDemon.MORT) add(Probleme("L'enregistrement des appels est arrêté", Reparation.DEMON))
+            when (crm) {
+                EtatCrm.NON_CONFIGURE -> add(Probleme("Pas encore relié à votre CRM", Reparation.CRM))
+                EtatCrm.RECONNEXION -> add(Probleme("Reconnexion à votre CRM nécessaire", Reparation.CRM))
+                EtatCrm.INJOIGNABLE -> add(Probleme("Votre CRM ne répond pas", Reparation.CRM))
+                EtatCrm.CONNECTE -> Unit
+            }
+        }
+        return EtatGlobal(problemes, e.dernierEnvoiMs, e.demon, crm)
+    }
+
+    /** Autorisations qui font marcher l'envoi des appels et SMS (et l'enregistrement). */
+    val PERMISSIONS = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,
+        Manifest.permission.RECEIVE_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_CONTACTS,
+        Manifest.permission.READ_PHONE_STATE,
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+}
+
+/** Ce que le moteur écrit au fil de l'eau (envois, surveillance du démon) et relit ici. */
+object MoteurEtat {
+    private const val PREFS = "moteur"
+    private const val CLE_ENVOI = "dernier_envoi_ms"
+    private const val CLE_DEMON = "demon"
+
+    fun noterEnvoi(ctx: Context, instant: Long = System.currentTimeMillis()) {
+        prefs(ctx).edit().putLong(CLE_ENVOI, instant).apply()
+    }
+
+    fun dernierEnvoi(ctx: Context): Long? = prefs(ctx).getLong(CLE_ENVOI, 0L).takeIf { it > 0 }
+
+    fun demon(ctx: Context): EtatDemon =
+        runCatching { EtatDemon.valueOf(prefs(ctx).getString(CLE_DEMON, EtatDemon.INCONNU.name)!!) }.getOrDefault(EtatDemon.INCONNU)
+
+    fun poserDemon(ctx: Context, etat: EtatDemon) {
+        prefs(ctx).edit().putString(CLE_DEMON, etat.name).apply()
+    }
+
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+}
+
+/** Lecture de l'état sur le téléphone. Appelé hors du fil principal. */
+fun lireEtatGlobal(ctx: Context): EtatGlobal {
+    val reglages = Reglages(ctx)
+    val pm = ctx.getSystemService(PowerManager::class.java)
+    val permissions = EtatGlobalCalcul.PERMISSIONS.all { ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    val crmPret = runCatching { Synchro.de(ctx).preparation.etat == Installation.Etat.PRET }.getOrDefault(false)
+    return EtatGlobalCalcul.calculer(Entrees(
+        permissions = permissions,
+        batterie = pm.isIgnoringBatteryOptimizations(ctx.packageName),
+        demon = MoteurEtat.demon(ctx),
+        crmConfigure = reglages.configure,
+        reconnexion = reglages.reconnexion != null,
+        crmPret = crmPret,
+        dernierEnvoiMs = MoteurEtat.dernierEnvoi(ctx),
+    ))
+}
