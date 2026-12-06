@@ -331,3 +331,37 @@ installée depuis le registre du serveur (`twenty app publish --private` puis `a
 Pixel de Robert, mis à jour à 19h56:28 avec l'APK de la CI : réglages, clé (empreinte identique à celle du
 bastion), mode écriture et appareil conservés, service prêt en 4 s. Avant (12/11) : SMS 1,3 à 1,4 s, appel 6,1 à
 6,6 s, MMS 1,8 à 2,9 s ; CRM 2047 appels et 8947 SMS, 0 doublon.
+
+## Enregistrement sans JemRec (06/12/2026) : état, prouvé et non prouvé
+
+Le moteur de capture de JemRec (Apache-2.0) est vendoré dans `capture/` : démon `capture/shellserver/` (identifiants
+Téléphonie : `/data/local/tmp/telephonie-*`, préfixe `telephonie_rec_`), client ADB `capture/libadb/`. Commit de départ
+JemRec : `capture/JEMREC-COMMIT` (`52894509d18f`). Licence et NOTICE de JemRec : `capture/LICENSE`, `capture/NOTICE.md`.
+Reprendre une correction de l'amont : cloner JemRec, comparer au commit de départ, reporter le diff dans `capture/`
+en gardant les identifiants ci-dessus, puis mettre à jour `capture/PATCHES.md` et `JEMREC-COMMIT`.
+
+**Mise en route (écrans de `MiseEnRouteActivity`)** : options pour développeurs, débogage sans fil (activé sur le Wi-Fi),
+puis « Associer l'appareil avec un code ». Le code se tape dans le volet de notifications pendant que le dialogue des
+réglages reste ouvert (`SaisieCodeNotification`, `AppairageService`, appairage sur 127.0.0.1). Secours : port saisi à la
+main, même écran. Un Wi-Fi qui bloque le mDNS ne bloque donc pas l'appairage, à condition de saisir le port affiché.
+
+**Coexistence avec JemRec** (`capture/Coexistence.kt`, tests unitaires) : si JemRec est installé et enregistre, notre
+démon n'enregistre pas ; un appel déjà enregistré par nous reste le nôtre jusqu'à sa fin. Un seul enregistreur à la fois.
+
+**Prouvé sur émulateur Android 16 (`rise`, job Nomad batch `lourd`)** : installation de l'APK ; appel simulé entrant
+(RINGING, décroché, raccroché, journal d'appels) ; l'app installée s'ouvre ; le volet de notifications s'affiche sur
+l'étape 3 ; le dialogue « Associer » reste ouvert pendant que le volet est tiré ; tests unitaires (53 verts).
+
+**Non prouvé sur émulateur** : l'appairage de bout en bout avec le code tapé dans le volet (le champ de réponse n'a
+pas été atteint par le scénario), le démon lancé, un appel enregistré, un fichier Ogg décodé (ffprobe), la
+transcription, l'arrivée au CRM. Le son réel n'est pas testable sur émulateur (pas de SIM, audio muet attendu).
+
+**Connu, à traiter ailleurs** : « Stream closed » dans les journaux (`Adb.kt`, messagerie vocale, ancien client) ;
+ce n'est pas le flux d'appairage décrit ici.
+
+**Procédure de bascule pour un test réel (Pixel de Robert, parente ou Robert seul)** : installer la build essai
+(`versionName` `20261206.1625-6b25ebd114`, `versionCode` 29942845, canal essai) sur un téléphone qui a déjà la prod
+et JemRec ; vérifier qu'aucun appel n'est enregistré deux fois et que JemRec continue ; passer un appel vers la
+messagerie vocale de l'opérateur ; vérifier le fichier (durée, son non muet, `ffprobe`), la transcription Parakeet et
+l'arrivée au CRM. **Bascule forcée vers l'enregistreur intégré : non implémentée** ; la coexistence choisit JemRec tant
+qu'il est actif. Ajouter le réglage caché avant le test réel demandé par la parente.
