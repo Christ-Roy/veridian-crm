@@ -88,11 +88,11 @@ class AccueilTest {
     }
 
     @Test
-    fun enregistreurPasEncoreVerifieEstNeutreEtNeFaitPasDeProbleme() {
+    fun enregistreurPasEncoreVerifieNeDitPasToutFonctionne() {
         val v = Accueil.decrire(accueil(etat = etat(demon = EtatDemon.INCONNU)))
-        assertEquals(Ton.OK, v.ton)
+        assertEquals(Ton.A_REGLER, v.ton)
         assertEquals("Pas encore vérifié", v.cartes[1].texte)
-        assertEquals(Signe.NEUTRE, v.cartes[1].signe)
+        assertEquals(Signe.ATTENTION, v.cartes[1].signe)
     }
 
     @Test

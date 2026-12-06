@@ -17,6 +17,13 @@ data class EtatGlobal(
     val demon: EtatDemon,
     val crm: EtatCrm,
 ) {
+    /** Le libellé de la carte d'enregistrement : le même texte que la décision, jamais un autre. */
+    val enregistrement: String get() = when (demon) {
+        EtatDemon.VIVANT -> EtatGlobalCalcul.LIBELLE_ACTIF
+        EtatDemon.MORT -> "Arrêté"
+        EtatDemon.INCONNU -> EtatGlobalCalcul.LIBELLE_NON_VERIFIE
+    }
+
     val toutFonctionne: Boolean get() = problemes.isEmpty()
 }
 
@@ -55,7 +62,11 @@ object EtatGlobalCalcul {
         val problemes = buildList {
             if (!e.permissions) add(Probleme("Autorisations du téléphone manquantes : les appels ne sont plus vus", Reparation.AUTORISATIONS))
             if (!e.batterie) add(Probleme("Android peut endormir l'app : les appels risquent de ne plus partir", Reparation.BATTERIE))
-            if (e.demon == EtatDemon.MORT) add(Probleme("L'enregistrement des appels est arrêté", Reparation.DEMON))
+            when (e.demon) {
+                EtatDemon.MORT -> add(Probleme("L'enregistrement des appels est arrêté", Reparation.DEMON))
+                EtatDemon.INCONNU -> add(Probleme("L'enregistrement des appels n'est pas encore confirmé", Reparation.DEMON))
+                EtatDemon.VIVANT -> Unit
+            }
             when (crm) {
                 EtatCrm.NON_CONFIGURE -> add(Probleme("Pas encore relié à votre CRM", Reparation.CRM))
                 EtatCrm.RECONNEXION -> add(Probleme("Reconnexion à votre CRM nécessaire", Reparation.CRM))
@@ -65,6 +76,9 @@ object EtatGlobalCalcul {
         }
         return EtatGlobal(problemes, e.dernierEnvoiMs, e.demon, crm)
     }
+
+    const val LIBELLE_ACTIF = "Actif ✓"
+    const val LIBELLE_NON_VERIFIE = "Pas encore vérifié"
 
     /** Autorisations qui font marcher l'envoi des appels et SMS (et l'enregistrement). */
     val PERMISSIONS = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,

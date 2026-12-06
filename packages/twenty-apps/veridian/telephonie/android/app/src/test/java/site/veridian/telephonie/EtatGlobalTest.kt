@@ -33,8 +33,25 @@ class EtatGlobalTest {
     }
 
     @Test
-    fun unDemonInconnuNEstPasUnProbleme() {
-        assertTrue(EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.INCONNU)).toutFonctionne)
+    fun unDemonInconnuEstUnProblemeEtNEstPasDitActif() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.INCONNU))
+        assertFalse(e.toutFonctionne)
+        assertEquals(listOf(Reparation.DEMON), e.problemes.map { it.reparation })
+        assertEquals(EtatGlobalCalcul.LIBELLE_NON_VERIFIE, e.enregistrement)
+    }
+
+    /** Le démon qui répond donne « Actif ✓ » ; « tout fonctionne » ne peut jamais aller avec autre chose qu'un démon vivant. */
+    @Test
+    fun laCarteEtLaDecisionNeSeContredisentJamais() {
+        for (demon in EtatDemon.entries) for (permissions in listOf(true, false)) for (batterie in listOf(true, false))
+            for (crmConfigure in listOf(true, false)) for (reconnexion in listOf(true, false)) for (crmPret in listOf(true, false)) {
+                val e = EtatGlobalCalcul.calculer(tout.copy(demon = demon, permissions = permissions, batterie = batterie,
+                    crmConfigure = crmConfigure, reconnexion = reconnexion, crmPret = crmPret))
+                val actif = e.enregistrement == EtatGlobalCalcul.LIBELLE_ACTIF
+                assertEquals("démon $demon", demon == EtatDemon.VIVANT, actif)
+                if (e.toutFonctionne) assertEquals("tout fonctionne avec démon $demon", EtatDemon.VIVANT, demon)
+                if (demon != EtatDemon.VIVANT) assertFalse(e.toutFonctionne)
+            }
     }
 
     @Test

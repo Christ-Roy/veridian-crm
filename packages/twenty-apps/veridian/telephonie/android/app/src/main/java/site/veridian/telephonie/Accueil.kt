@@ -90,7 +90,7 @@ object Accueil {
         when (e.etat.demon) {
             EtatDemon.VIVANT -> Carte("Enregistrement des appels", "Actif ✓", Signe.OK)
             EtatDemon.MORT -> Carte("Enregistrement des appels", "Arrêté", Signe.ATTENTION)
-            EtatDemon.INCONNU -> Carte("Enregistrement des appels", "Pas encore vérifié", Signe.NEUTRE)
+            EtatDemon.INCONNU -> Carte("Enregistrement des appels", "Pas encore vérifié", Signe.ATTENTION)
         },
         when (e.etat.crm) {
             EtatCrm.CONNECTE -> Carte("Connexion au CRM", "Connecté à ${e.crmNom ?: "votre CRM"} ✓", Signe.OK)
