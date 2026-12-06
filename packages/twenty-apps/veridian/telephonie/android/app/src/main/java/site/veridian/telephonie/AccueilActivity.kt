@@ -122,6 +122,9 @@ class AccueilActivity : Activity() {
             bandeau("Reconnexion à Twenty nécessaire. Les appels et SMS attendent sur le téléphone, rien n'est perdu. ($it)")
         }
 
+        // 0. où en est-on : chaque reste a UN bouton qui déclenche la vraie demande système
+        sectionEtat()
+
         // 1. connexion
         section("1. Connexion à votre Twenty")
         if (reglages.configure) {
@@ -297,6 +300,39 @@ class AccueilActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
 
     private fun permissionsManquantes() = permissionsVoulues().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+
+    /** L'état de la mise en route, lu en direct : coches pour ce qui marche, un bouton par reste (demande système). */
+    private fun sectionEtat() {
+        val pm = getSystemService(PowerManager::class.java)
+        val etat = site.veridian.telephonie.capture.Onboarding.Etat(
+            permissions = permissionsManquantes().isEmpty(),
+            fichiers = Environment.isExternalStorageManager(),
+            batterie = pm.isIgnoringBatteryOptimizations(packageName),
+            miseAJour = packageManager.canRequestPackageInstalls(),
+            enregistreur = reglages.jemrecPresent || site.veridian.telephonie.capture.Appairage.estConnecte(),
+            crm = reglages.configure,
+        )
+        section("Où en est-on")
+        val restes = site.veridian.telephonie.capture.Onboarding.manquantes(etat)
+        texte(if (restes.isEmpty()) "Tout est prêt : les appels et SMS partent au CRM sans rien faire."
+            else "${restes.size} reste(nt) à faire. Touchez « Activer » : Android vous demande l'autorisation.", petit = true)
+        val enregistreur = when {
+            reglages.jemrecPresent -> "JemRec en place : c'est lui qui enregistre"
+            site.veridian.telephonie.capture.Appairage.estConnecte() -> "actif : notre enregistreur"
+            else -> "à mettre en route"
+        }
+        texte("✓ / ○  Enregistreur des appels : $enregistreur", petit = true)
+        if (!etat.permissions) bouton("Activer les autorisations du téléphone") { demanderPermissions() }
+        if (!etat.fichiers) bouton("Activer l'accès aux fichiers") {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
+        if (!etat.batterie) bouton("Activer : ne pas endormir l'app") {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+        if (!etat.miseAJour) bouton("Activer les mises à jour automatiques") {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+        if (!etat.enregistreur && !reglages.jemrecPresent) bouton("Mettre en route l'enregistreur") {
+            startActivity(Intent(this, site.veridian.telephonie.capture.MiseEnRouteActivity::class.java)) }
+        if (!etat.crm) bouton("Se connecter avec Twenty") { connecterNavigateur() }
+    }
 
     private fun demanderPermissions() = requestPermissions(permissionsManquantes().toTypedArray(), 7)
 
