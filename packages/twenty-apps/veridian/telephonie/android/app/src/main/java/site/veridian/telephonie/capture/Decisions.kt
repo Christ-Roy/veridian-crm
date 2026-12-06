@@ -20,4 +20,18 @@ object Decisions {
 
     /** Le code d'appairage affiché par Android : six chiffres, ni plus ni moins. */
     fun codeValide(saisie: String): Boolean = Regex("[0-9]{6}").matches(saisie.trim())
+
+    /** Une adresse IPv4 en quatre nombres de 0 à 255, sans zéro en tête (ambigu : 010 n'est pas 10 pour tout le monde). */
+    fun ipv4Valide(saisie: String): Boolean {
+        val morceaux = saisie.trim().split('.')
+        return morceaux.size == 4 && morceaux.all { m ->
+            Regex("0|[1-9][0-9]{0,2}").matches(m) && m.toInt() <= 255
+        }
+    }
+
+    /** Un port TCP : un nombre de 1 à 65535, sans zéro en tête. */
+    fun portValide(saisie: String): Boolean {
+        val texte = saisie.trim()
+        return Regex("[1-9][0-9]{0,4}").matches(texte) && texte.toInt() in 1..65535
+    }
 }

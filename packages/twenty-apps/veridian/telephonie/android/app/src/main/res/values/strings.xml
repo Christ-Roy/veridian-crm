@@ -30,6 +30,11 @@
     <string name="mise_appairage_code">Code à 6 chiffres</string>
     <string name="mise_appairage_format">Le code tient en 6 chiffres.</string>
     <string name="mise_appairage_pas_de_port">Ouvrez d\'abord le dialogue « Associer l\'appareil avec un code », puis tapez le code.</string>
+    <string name="mise_appairage_mdns_echec">Votre Wi-Fi bloque peut-être la découverte. Saisissez l\'adresse et le port affichés.</string>
+    <string name="mise_appairage_manuel_aide">Ou saisissez à la main l\'adresse IP et le port affichés à côté du code. Laissez-les vides pour la découverte automatique.</string>
+    <string name="mise_appairage_ip_indice">Adresse IP, ex. 192.168.1.20</string>
+    <string name="mise_appairage_port_indice">Port d\'appairage</string>
+    <string name="mise_appairage_manuel_format">Adresse IPv4 (quatre nombres de 0 à 255) et port de 1 à 65535, ou laissez les deux champs vides.</string>
     <string name="mise_appairage_astuce">Astuce : si votre téléphone permet l\'écran partagé, mettez les réglages d\'un côté et cette app de l\'autre. Le dialogue reste ouvert.</string>
     <string name="mise_associer">Associer</string>
 

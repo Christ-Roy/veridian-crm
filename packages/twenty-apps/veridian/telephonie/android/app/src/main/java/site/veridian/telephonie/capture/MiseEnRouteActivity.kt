@@ -46,7 +46,11 @@ class MiseEnRouteActivity : Activity() {
     private var portAppairage: Int? = null
     private var vuePort: TextView? = null
     private var champCode: EditText? = null
+    private var champIp: EditText? = null
+    private var champPort: EditText? = null
     private var recherche: Job? = null
+    /** La découverte mDNS n'a rien trouvé au bout de [DELAI_MDNS_MS] : on propose la saisie à la main. */
+    private var mdnsEchoue = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +80,11 @@ class MiseEnRouteActivity : Activity() {
         portee.cancel()
     }
 
+    companion object {
+        /** Au-delà, le mDNS est jugé muet (Wi-Fi qui bloque la découverte) et la saisie manuelle est proposée. */
+        private const val DELAI_MDNS_MS = 15_000L
+    }
+
     /** Une étape déjà accomplie sur le téléphone passe toute seule. */
     private fun avancerSiFait() {
         when (etape) {
@@ -103,8 +112,12 @@ class MiseEnRouteActivity : Activity() {
 
     private fun afficher() {
         val codeTape = champCode?.text?.toString().orEmpty()
+        val ipTape = champIp?.text?.toString().orEmpty()
+        val portTape = champPort?.text?.toString().orEmpty()
         racine.removeAllViews()
         champCode = null
+        champIp = null
+        champPort = null
         vuePort = null
 
         when (etape) {
@@ -146,7 +159,12 @@ class MiseEnRouteActivity : Activity() {
                 bouton(getString(R.string.mise_ouvrir_options)) { ouvrirOptions() }
                 vuePort = texte(getString(portAppairage?.let { R.string.mise_appairage_port_trouve }
                     ?: R.string.mise_appairage_port_absent), petit = true)
-                champCode = champ(getString(R.string.mise_appairage_code), codeTape)
+                if (mdnsEchoue && portAppairage == null) texte(getString(R.string.mise_appairage_mdns_echec), gras = true)
+                texte(getString(R.string.mise_appairage_manuel_aide), petit = true)
+                champIp = champ(getString(R.string.mise_appairage_ip_indice), ipTape,
+                    InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+                champPort = champ(getString(R.string.mise_appairage_port_indice), portTape, InputType.TYPE_CLASS_NUMBER)
+                champCode = champ(getString(R.string.mise_appairage_code), codeTape, InputType.TYPE_CLASS_NUMBER)
                 bouton(getString(R.string.mise_associer)) { associer() }
                 texte(getString(R.string.mise_appairage_astuce), petit = true)
             }
@@ -183,7 +201,9 @@ class MiseEnRouteActivity : Activity() {
     /** Cherche en continu le port du dialogue d'appairage ; il change à chaque ouverture. */
     private fun demarrerRecherche() {
         if (recherche?.isActive == true) return
+        mdnsEchoue = false
         recherche = portee.launch {
+            val debut = System.currentTimeMillis()
             while (isActive) {
                 val port = Appairage.trouverPort(applicationContext, Appairage.TYPE_APPAIRAGE, 3_000)
                 if (port != portAppairage) {
@@ -192,25 +212,46 @@ class MiseEnRouteActivity : Activity() {
                         if (port != null) R.string.mise_appairage_port_trouve else R.string.mise_appairage_port_absent
                     )
                 }
+                if (port == null && !mdnsEchoue && System.currentTimeMillis() - debut >= DELAI_MDNS_MS) {
+                    mdnsEchoue = true
+                    afficher()
+                }
                 delay(1_000)
             }
         }
     }
 
+    /**
+     * Associe avec le code. Adresse et port saisis à la main s'ils le sont (secours du mDNS), sinon le port trouvé
+     * par la découverte, sur la boucle locale.
+     */
     private fun associer() {
         val code = champCode?.text?.toString()?.trim().orEmpty()
-        val port = portAppairage
+        val ip = champIp?.text?.toString()?.trim().orEmpty()
+        val portSaisi = champPort?.text?.toString()?.trim().orEmpty()
         if (!Decisions.codeValide(code)) {
             erreur = getString(R.string.mise_appairage_format); afficher(); return
         }
-        if (port == null) {
-            erreur = getString(R.string.mise_appairage_pas_de_port); afficher(); return
+        val manuel = ip.isNotEmpty() || portSaisi.isNotEmpty()
+        val hote: String
+        val port: Int
+        if (manuel) {
+            if (!Decisions.ipv4Valide(ip) || !Decisions.portValide(portSaisi)) {
+                erreur = getString(R.string.mise_appairage_manuel_format); afficher(); return
+            }
+            hote = ip
+            port = portSaisi.toInt()
+        } else {
+            port = portAppairage ?: run {
+                erreur = getString(R.string.mise_appairage_pas_de_port); afficher(); return
+            }
+            hote = Appairage.HOTE
         }
         enCours = true
         erreur = null
         afficher()
         portee.launch {
-            val resultat = Appairage.appairer(applicationContext, port, code)
+            val resultat = Appairage.appairer(applicationContext, hote, port, code)
             enCours = false
             when (resultat) {
                 is Resultat.Ok -> { etape = Etape.CONNEXION; erreur = null; afficher(); lancerConnexion() }
@@ -280,9 +321,9 @@ class MiseEnRouteActivity : Activity() {
         setOnClickListener { action() }
     })
 
-    private fun champ(indice: String, valeur: String): EditText = EditText(this).apply {
+    private fun champ(indice: String, valeur: String, type: Int): EditText = EditText(this).apply {
         hint = indice
-        inputType = InputType.TYPE_CLASS_NUMBER
+        inputType = type
         maxLines = 1
         setText(valeur)
         racine.addView(this)

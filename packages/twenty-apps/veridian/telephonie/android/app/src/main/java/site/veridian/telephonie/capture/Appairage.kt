@@ -69,10 +69,13 @@ object Appairage {
     suspend fun trouverPort(ctx: Context, type: String, delaiMs: Long): Int? =
         withContext(Dispatchers.IO) { chercher(ctx, type, delaiMs) }
 
-    /** Associe l'app à ce téléphone avec le code à six chiffres affiché par Android. */
-    suspend fun appairer(ctx: Context, port: Int, code: String): Resultat = withContext(Dispatchers.IO) {
+    /**
+     * Associe l'app à ce téléphone avec le code à six chiffres affiché par Android. [hote] : 127.0.0.1 si le port vient
+     * de la découverte mDNS, l'adresse Wi-Fi du téléphone si elle vient de la saisie manuelle.
+     */
+    suspend fun appairer(ctx: Context, hote: String, port: Int, code: String): Resultat = withContext(Dispatchers.IO) {
         try {
-            if (gestion(ctx).pair(HOTE, port, code)) {
+            if (gestion(ctx).pair(hote, port, code)) {
                 Resultat.Ok
             } else {
                 Resultat.Echec("Code refusé. Rouvrez « Associer l'appareil avec un code » pour un code neuf, puis réessayez.")
