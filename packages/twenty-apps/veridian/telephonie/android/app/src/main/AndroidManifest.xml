@@ -155,6 +155,16 @@
             android:name=".ResultatInstallation"
             android:exported="false" />
 
+        <!-- Bascule vers l'enregistreur intégré (test) : seul le shell envoie ce broadcast (permission DUMP). -->
+        <receiver
+            android:name=".capture.BasculeRecepteur"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="site.veridian.telephonie.ENREGISTREUR" />
+            </intent-filter>
+        </receiver>
+
         <!-- Commandes par adb (installation, mode, retranscription) : seul le shell (DUMP) peut les envoyer. -->
         <receiver
             android:name=".Commandes"

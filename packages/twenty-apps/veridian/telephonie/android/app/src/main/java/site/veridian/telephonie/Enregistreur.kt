@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.SystemClock
 import android.provider.CallLog
 import android.provider.Settings
+import site.veridian.telephonie.capture.Bascule
+import site.veridian.telephonie.capture.BasculeEtat
 import site.veridian.telephonie.capture.Choix
 import site.veridian.telephonie.capture.Coexistence
 import site.veridian.telephonie.capture.DaemonClient
@@ -75,7 +77,8 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         // Le processus de JemRec, par le shell : seulement quand JemRec est l'enregistreur (surveillance de la coexistence).
         val parShell: Boolean? = if (installe && choix == Qui.JEMREC) lireShell() else null
         val notreRepond = DaemonClient.ping() != null
-        val choisi = Coexistence.decider(installe, parPort, notreRepond, parShell == true, appelNotreEnCours = appelNotre)
+        val integre = BasculeEtat.modeMaintenant(ctx) == Bascule.INTEGRE
+        val choisi = Coexistence.decider(installe, parPort, notreRepond, parShell == true, appelNotreEnCours = appelNotre, ignorerJemrec = integre)
         choix = choisi.qui
         when (choisi.qui) {
             Qui.JEMREC -> verifierJemrec(parShell, port, origine, choisi)
@@ -199,6 +202,8 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         debutAppel = 0
         appelEnCours = false
         appelNotre = false
+        // Bascule « intégré » : valable pour un appel, puis retour en automatique.
+        BasculeEtat.apresAppel(ctx)
         // Rien n'a encore été décidé : pas de contrôle à faire.
         if (choix == null) return
         handler.postDelayed({ fil.execute { controlerFichiers(depuisMs) } }, 150_000)

@@ -89,6 +89,24 @@ class Adb(private val ctx: Context) {
 
     fun texte(commande: String, delaiMs: Long = 60_000) = executer(commande, delaiMs).toString(Charsets.UTF_8)
 
+    /** Comme [executer], avec [entree] sur l'entrée standard du shell (le démon de capture reçoit son jeton ainsi). */
+    @Synchronized
+    fun texteAvecEntree(commande: String, entree: String, delaiMs: Long = 60_000): String {
+        for (essai in 0..1) {
+            val c = try { connexion ?: connecter() } catch (e: NonAbouti) { throw e } catch (e: Exception) {
+                fermer(); etat = "échec de connexion (${e.javaClass.simpleName})"; throw NonAbouti("adb : ${e.message}", e)
+            }
+            autoriserReouverture(c)
+            try {
+                return String(c.execAvecEntree(commande, entree, delaiMs), Charsets.UTF_8)
+            } catch (e: Exception) {
+                fermer()
+                if (essai == 1) throw NonAbouti("adb : ${e.message}", e)
+            }
+        }
+        throw NonAbouti("adb")
+    }
+
     @Synchronized
     fun fermer() {
         try { connexion?.socket?.close() } catch (_: Exception) {}
@@ -214,19 +232,26 @@ class Adb(private val ctx: Context) {
 
         fun exec(commande: String, delaiMs: Long): ByteArray = service("exec:$commande", delaiMs)
 
-        fun service(destination: String, delaiMs: Long): ByteArray {
+        /** exec: avec une entrée standard : [entree] part dès que adbd a ouvert le flux (le shell la lit, jamais la ligne de commande). */
+        fun execAvecEntree(commande: String, entree: String, delaiMs: Long): ByteArray = service("exec:$commande", delaiMs, entree.toByteArray())
+
+        fun service(destination: String, delaiMs: Long, entree: ByteArray? = null): ByteArray {
             val local = prochainId++
             socket.soTimeout = delaiMs.toInt().coerceAtLeast(1000)
             envoyer(OPEN, local, 0, (destination + "\u0000").toByteArray())
             val tampon = ByteArrayOutputStream()
             var distant = 0
+            var aEnvoyer = entree
             while (true) {
                 val m = lire()
                 // Un message d'un autre flux (reste d'une commande précédente) n'est pas le nôtre : un CLSE égaré
                 // rendait une sortie vide prise pour un résultat (14/11/2026).
                 if (m.commande != CNXN && m.commande != AUTH && m.arg1 != local) continue
                 when (m.commande) {
-                    OKAY -> distant = m.arg0
+                    OKAY -> {
+                        distant = m.arg0
+                        aEnvoyer?.let { envoyer(WRTE, local, distant, it); aEnvoyer = null }
+                    }
                     WRTE -> { tampon.write(m.donnees); envoyer(OKAY, local, m.arg0, ByteArray(0)) }
                     CLSE -> {
                         // Fermé avant d'avoir été ouvert : adbd a refusé le service, ce n'est pas une sortie vide.

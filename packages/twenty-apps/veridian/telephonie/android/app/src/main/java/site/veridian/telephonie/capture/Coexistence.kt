@@ -31,9 +31,11 @@ object Coexistence {
         notreDemonRepond: Boolean,
         jemrecEnregistre: Boolean,
         appelNotreEnCours: Boolean = false,
+        ignorerJemrec: Boolean = false,
     ): Choix {
         if (appelNotreEnCours) return Choix(Qui.NOTRE, lancerNotre = false, couperNotre = false)
-        val jemrec = jemrecInstalle && (jemrecDemonRepond || jemrecEnregistre)
+        // Bascule « enregistreur intégré » (Bascule) : JemRec est ignoré, nous enregistrons seuls.
+        val jemrec = !ignorerJemrec && jemrecInstalle && (jemrecDemonRepond || jemrecEnregistre)
         return when {
             jemrec -> Choix(Qui.JEMREC, lancerNotre = false, couperNotre = notreDemonRepond)
             notreDemonRepond -> Choix(Qui.NOTRE, lancerNotre = false, couperNotre = false)

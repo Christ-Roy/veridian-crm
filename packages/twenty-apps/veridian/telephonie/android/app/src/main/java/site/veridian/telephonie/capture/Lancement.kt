@@ -1,6 +1,8 @@
 package site.veridian.telephonie.capture
 
 import android.content.Context
+import site.veridian.telephonie.Adb
+import site.veridian.telephonie.Synchro
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -55,13 +57,22 @@ object Lancement {
     fun sonde(): String? = DaemonClient.ping()?.brut
 
     private suspend fun essayer(ctx: Context): Resultat {
-        if (!Appairage.estConnecte()) {
-            Appairage.connecter(ctx).let { if (it !is Resultat.Ok) return it }
+        // Le shell de l'association de l'app (libadb) d'abord ; sinon la connexion adb déjà acceptée de la messagerie
+        // (Adb.kt, le Pixel la garde) : le démon se lance par elle, sans nouvel appairage.
+        val libadb = Appairage.estConnecte() || Appairage.connecter(ctx) is Resultat.Ok
+        val messagerie = Synchro.de(ctx).adb
+        if (!libadb && !connexionMessagerie(messagerie)) {
+            return Resultat.NonAbouti("Pas de connexion adb : débogage sans fil, ou l'association de l'app à refaire.")
         }
+        suspend fun sh(commande: String): String =
+            if (libadb) Appairage.shell(commande) else withContext(Dispatchers.IO) { messagerie.texte(commande, 60_000) }
+        suspend fun shEntree(commande: String, entree: String): String =
+            if (libadb) Appairage.shellAvecEntree(commande, entree)
+            else withContext(Dispatchers.IO) { messagerie.texteAvecEntree(commande, entree, 60_000) }
 
         // Les autorisations que JemRec accorde aussi, par le shell (WRITE_SECURE_SETTINGS : protection « development »).
         val paquet = ctx.packageName
-        Appairage.shell(
+        sh(
             "pm grant $paquet android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; " +
                 "appops set $paquet MANAGE_EXTERNAL_STORAGE allow 2>/dev/null; echo fin"
         )
@@ -75,7 +86,7 @@ object Lancement {
         if (repond) {
             // Seulement le nôtre : le motif « shell.Main 28473 » ne touche pas le démon de JemRec (port 28472).
             // Les crochets empêchent pkill de reconnaître la commande shell qui le lance.
-            Appairage.shell("pkill -f '[s]hell.Main ${Identite.PORT_DEMON}' 2>/dev/null; echo arret")
+            sh("pkill -f '[s]hell.Main ${Identite.PORT_DEMON}' 2>/dev/null; echo arret")
             var tentatives = 0
             while (Decisions.reponseDemon(sonde()) && tentatives < 10) {
                 delay(500)
@@ -84,13 +95,13 @@ object Lancement {
         }
 
         val source = stager(ctx)
-        val verif = Appairage.shell("cp '$source' '$JAR_APPAREIL' && chmod 600 '$JAR_APPAREIL' && sha256sum '$JAR_APPAREIL'")
+        val verif = sh("cp '$source' '$JAR_APPAREIL' && chmod 600 '$JAR_APPAREIL' && sha256sum '$JAR_APPAREIL'")
         if (Decisions.sha256Depuis(verif) != empreinte) {
             return Resultat.Echec("La copie du démon sur le téléphone n'a pas été vérifiée. Réessayez la mise en route.")
         }
 
         val lancement = demarrage(Identite.jeton(ctx), Identite.PORT_DEMON, JAR_APPAREIL, SORTIE)
-        Appairage.shellAvecEntree(lancement.commande, lancement.entree)
+        shEntree(lancement.commande, lancement.entree)
 
         repeat(TENTATIVES_PONG) {
             if (Decisions.reponseDemon(sonde())) {
@@ -99,7 +110,7 @@ object Lancement {
             }
             delay(500)
         }
-        val fin = try { Appairage.shell("tail -c 400 $SORTIE 2>/dev/null") } catch (_: IOException) { "" }
+        val fin = try { sh("tail -c 400 $SORTIE 2>/dev/null") } catch (_: IOException) { "" }
         return Resultat.NonAbouti(
             "Le démon n'a pas répondu après 10 s. Réessayez ; " +
                 "si cela revient, envoyez le journal du démon : ${fin.trim().ifEmpty { "(vide)" }}"
@@ -112,6 +123,11 @@ object Lancement {
      * l'environnement du démon (`/proc/<pid>/environ`) n'est lisible qu'au uid shell et à root.
      */
     internal class Demarrage(val commande: String, val entree: String)
+
+    /** La connexion adb de la messagerie répond-elle ? (rien n'est lancé sans une vraie réponse du shell) */
+    private suspend fun connexionMessagerie(adb: Adb): Boolean = try {
+        withContext(Dispatchers.IO) { adb.texte("echo telephonie-ok", 15_000).contains("telephonie-ok") }
+    } catch (_: Exception) { false }
 
     internal fun demarrage(jeton: String, port: Int, jar: String, sortie: String): Demarrage {
         require(jeton.isNotEmpty()) { "jeton vide" }

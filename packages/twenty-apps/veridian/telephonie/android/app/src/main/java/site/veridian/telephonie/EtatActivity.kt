@@ -18,6 +18,28 @@ class EtatActivity : Activity() {
             "Mode : ${s.reglages.mode}\nEn file : ${s.base.taille()} · fichiers : ${s.base.taille("televersements")}\n" +
             "Messagerie (adb) : ${s.adb.etat}\nModèle : ${if (s.reglages.modele.exists()) "présent" else "absent"}\n\n" +
             "Derniers délais (s) :\n$delais\n\nJournal :\n$journal"
-        setContentView(ScrollView(this).apply { addView(TextView(this@EtatActivity).apply { text = texte; setPadding(32, 48, 32, 32); textSize = 12f }) })
+        // Interrupteur caché : sept touches sur le texte d'état l'affichent (bascule vers l'enregistreur intégré, test).
+        val contenu = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(32, 48, 32, 32) }
+        val etat = TextView(this).apply { text = texte; textSize = 12f }
+        contenu.addView(etat)
+        var touches = 0
+        etat.setOnClickListener {
+            touches++
+            if (touches == 7) contenu.addView(interrupteurBascule())
+        }
+        setContentView(ScrollView(this).apply { addView(contenu) })
+    }
+
+    private fun interrupteurBascule(): android.widget.Button {
+        fun libelle() = "Enregistreur : ${if (site.veridian.telephonie.capture.BasculeEtat.modeMaintenant(this) == site.veridian.telephonie.capture.Bascule.INTEGRE) "intégré (test, un appel)" else "automatique"}"
+        return android.widget.Button(this).apply {
+            text = libelle()
+            setOnClickListener {
+                val integre = site.veridian.telephonie.capture.BasculeEtat.modeMaintenant(this@EtatActivity) == site.veridian.telephonie.capture.Bascule.INTEGRE
+                site.veridian.telephonie.capture.BasculeEtat.poser(this@EtatActivity,
+                    if (integre) site.veridian.telephonie.capture.Bascule.AUTO else site.veridian.telephonie.capture.Bascule.INTEGRE)
+                text = libelle()
+            }
+        }
     }
 }
