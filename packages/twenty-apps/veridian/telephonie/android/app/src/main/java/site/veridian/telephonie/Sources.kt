@@ -115,9 +115,11 @@ class Sources(private val ctx: Context, private val reglages: Reglages, private 
         return message
     }
 
-    /** Enregistrements JemRec : (début, direction, chemin, transcription faite ici). */
+    /** Enregistrements des appels, de JemRec et de notre démon : (début, direction, chemin, transcription faite ici). */
     fun enregistrements(transcriptions: Transcriptions): List<Contrat.EnregistrementAudio> =
-        (reglages.jemrec.listFiles { f -> f.name.endsWith(".ogg") } ?: emptyArray()).sortedBy { it.name }.mapNotNull { f ->
+        ((reglages.jemrec.listFiles { f -> f.name.endsWith(".ogg") } ?: emptyArray()) +
+            (reglages.dossierEnregistrements.listFiles { f -> f.name.endsWith(".ogg") } ?: emptyArray()))
+            .sortedBy { it.name }.mapNotNull { f ->
             Contrat.lireNomJemrec(f.nameWithoutExtension)?.let { (debut, direction) ->
                 Contrat.EnregistrementAudio(debut, direction, f.path, transcriptions.texte(f))
             }

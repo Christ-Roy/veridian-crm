@@ -23,6 +23,7 @@ import android.os.IBinder
 import android.provider.CallLog
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
+import site.veridian.telephonie.capture.Recuperation
 import site.veridian.telephonie.contrat.Contrat
 import java.util.concurrent.Executors
 
@@ -42,7 +43,7 @@ class ServiceSynchro : Service() {
     private lateinit var fil: HandlerThread
     private lateinit var handler: Handler
     private val observateurs = mutableListOf<ContentObserver>()
-    private var jemrec: FileObserver? = null
+    private val observateursFichiers = mutableListOf<FileObserver>()
     private var reseau: ConnectivityManager.NetworkCallback? = null
     private var wifi: ConnectivityManager.NetworkCallback? = null
     private var etatAppel: TelephonyCallback? = null
@@ -69,7 +70,7 @@ class ServiceSynchro : Service() {
         // aucun réveil sur content://mms) : ce point de convergence relit SMS et MMS.
         observer(Uri.parse("content://mms-sms/")) { synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.MMS) }
         observer(Uri.parse(Sources.MESSAGERIE)) { rafale() }
-        surveillerJemrec()
+        surveillerEnregistrements()
         surveillerReseau()
         surveillerAppels()
         registerReceiver(transcriptionPrete, IntentFilter(TRANSCRIPTION_PRETE), RECEIVER_NOT_EXPORTED)
@@ -90,6 +91,7 @@ class ServiceSynchro : Service() {
         // Démarrage (souvent celui du téléphone) : JemRec revient en ~45 s en Wi-Fi ; vérifié tout de suite puis
         // trois fois, une seule fois chacune (pas de minuterie qui tourne).
         enregistreur.verifier("démarrage du service", 60_000, 150_000, 300_000)
+        Recuperation.lancer(this, synchro.reglages.dossierEnregistrements, "démarrage")
         handler.post(boucleSonde)
         handler.postDelayed(filet, FILET_MS)
         handler.postDelayed(etatNotification, 5_000)
@@ -166,18 +168,21 @@ class ServiceSynchro : Service() {
         }
     }
 
-    private fun surveillerJemrec() {
-        val dossier = synchro.reglages.jemrec
-        jemrec = object : FileObserver(dossier, CLOSE_WRITE or MOVED_TO) {
-            override fun onEvent(event: Int, nom: String?) {
-                if (nom == null || !nom.endsWith(".ogg")) return
-                val (debut, _) = Contrat.lireNomJemrec(nom.removeSuffix(".ogg")) ?: return
-                Journal.log("JemRec : enregistrement fini")
-                enregistreur.fichierEcrit()
-                synchro.signaler(Synchro.Flux.APPELS, fenetre = (debut - 180_000)..(debut + 180_000))
-            }
-        }.also { it.startWatching() }
-        if (!dossier.canRead()) Journal.log("JemRec : dossier illisible (MANAGE_EXTERNAL_STORAGE à accorder)")
+    /** Les enregistrements des appels : le dossier de JemRec, et le nôtre (rapatriés du démon de capture). */
+    private fun surveillerEnregistrements() {
+        val dossiers = listOf(synchro.reglages.jemrec, synchro.reglages.dossierEnregistrements.also { it.mkdirs() })
+        for (dossier in dossiers) {
+            observateursFichiers += object : FileObserver(dossier, CLOSE_WRITE or MOVED_TO) {
+                override fun onEvent(event: Int, nom: String?) {
+                    if (nom == null || !nom.endsWith(".ogg")) return
+                    val (debut, _) = Contrat.lireNomJemrec(nom.removeSuffix(".ogg")) ?: return
+                    Journal.log("enregistrement écrit : $nom")
+                    enregistreur.fichierEcrit()
+                    synchro.signaler(Synchro.Flux.APPELS, fenetre = (debut - 180_000)..(debut + 180_000))
+                }
+            }.also { it.startWatching() }
+        }
+        if (!synchro.reglages.jemrec.canRead()) Journal.log("JemRec : dossier illisible (MANAGE_EXTERNAL_STORAGE à accorder)")
     }
 
     private fun surveillerReseau() {
@@ -197,6 +202,7 @@ class ServiceSynchro : Service() {
             override fun onAvailable(network: Network) {
                 Journal.log("réseau : Wi-Fi disponible")
                 enregistreur.verifier("Wi-Fi revenu", 20_000, 60_000, 180_000)
+                Recuperation.lancer(this@ServiceSynchro, synchro.reglages.dossierEnregistrements, "Wi-Fi revenu")
                 synchro.sources.reessayerAdb(); synchro.reveillerFichiers()
                 handler.postDelayed({ sonder() }, 3000)
             }
@@ -212,6 +218,8 @@ class ServiceSynchro : Service() {
                     if (etat == TelephonyManager.CALL_STATE_OFFHOOK && dernierEtatAppel != TelephonyManager.CALL_STATE_OFFHOOK) enregistreur.appelCommence()
                     if (etat == TelephonyManager.CALL_STATE_IDLE && dernierEtatAppel != TelephonyManager.CALL_STATE_IDLE) {
                         enregistreur.appelFini()
+                        // Le démon écrit le fichier à la fin de l'appel : rapatrié quelques secondes après.
+                        handler.postDelayed({ Recuperation.lancer(this@ServiceSynchro, synchro.reglages.dossierEnregistrements, "fin d'appel") }, 20_000)
                         synchro.misesAJour.finAppelMs = System.currentTimeMillis()
                         handler.postDelayed({ synchro.misesAJour.evenement("fin d'appel") }, 200_000)
                         // fin d'appel : le journal est écrit dans la seconde (observateur), la messagerie peut suivre
@@ -304,7 +312,7 @@ class ServiceSynchro : Service() {
     override fun onDestroy() {
         Journal.log("service arrêté")
         observateurs.forEach { contentResolver.unregisterContentObserver(it) }
-        jemrec?.stopWatching()
+        observateursFichiers.forEach { it.stopWatching() }
         reseau?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         wifi?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         etatAppel?.let { getSystemService(TelephonyManager::class.java).unregisterTelephonyCallback(it) }

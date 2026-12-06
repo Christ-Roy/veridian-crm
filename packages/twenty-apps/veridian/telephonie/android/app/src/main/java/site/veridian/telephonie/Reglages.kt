@@ -133,6 +133,8 @@ class Reglages(private val ctx: Context) {
     val jemrec get() = File(texte("jemrec"))
     /** JemRec (F-Droid) installé et son dossier lisible : l'enregistrement des appels est proposé, sinon masqué. */
     val jemrecPresent get() = jemrec.isDirectory
+    /** Nos enregistrements, rapatriés du démon de capture (capture/Recuperation) : Ogg, nommés comme ceux de JemRec. */
+    val dossierEnregistrements: File get() = File(dossierExterne, "enregistrements")
 
     /** Modèle Parakeet : chemin des réglages, sinon le dossier de l'app (poussé par adb, il n'entre pas dans l'APK). */
     val modele: File get() = File(texte("modele").ifEmpty { File(dossierExterne, "modeles/ggml-parakeet-tdt-0.6b-v3-q8_0.bin").path })
