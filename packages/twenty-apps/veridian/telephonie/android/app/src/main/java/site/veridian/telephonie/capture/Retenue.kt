@@ -31,4 +31,23 @@ object Retenue {
                 else -> Decision(f, false, "ignoré : notre fichier, JemRec garde l'appel")
             }
         }
+
+    /** Délai maximal d'attente de notre fichier pour un appel en intégré, après son début. */
+    const val DELAI_ATTENTE_MS = 120_000L
+
+    /**
+     * Un appel en intégré n'envoie rien tant que notre fichier n'est pas là. Passé [delaiMs] après son début sans fichier,
+     * il part sans enregistrement, et ce cas est signalé ([Attente.ALERTE]), jamais silencieux.
+     */
+    enum class Attente { ATTEND, PRET, ALERTE }
+
+    fun attendre(debutAppel: Long, fichiers: List<Fichier>, maintenant: Long,
+                 tolerance: Long = 120_000L, delaiMs: Long = DELAI_ATTENTE_MS): Attente {
+        val notreFichier = fichiers.any { it.source == INTEGRE && kotlin.math.abs(it.debut - debutAppel) <= tolerance }
+        return when {
+            notreFichier -> Attente.PRET
+            maintenant - debutAppel < delaiMs -> Attente.ATTEND
+            else -> Attente.ALERTE
+        }
+    }
 }
