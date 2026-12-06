@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.provider.CallLog
 import android.provider.Settings
 import site.veridian.telephonie.capture.DaemonClient
+import site.veridian.telephonie.capture.Decisions
 import site.veridian.telephonie.capture.Identite
 import site.veridian.telephonie.capture.Lancement
 import site.veridian.telephonie.capture.Lecture
@@ -63,7 +64,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
     private fun verifierNotre(choisi: Choix, repondAvant: Boolean, origine: String) {
         var repond = repondAvant
         var raison = ""
-        if (choisi.lancerNotre) {
+        if (Decisions.doitRelancer(repondAvant)) {
             val maintenant = System.currentTimeMillis()
             if (maintenant - derniereMiseEnRoute >= DELAI_MISE_EN_ROUTE_MS) {
                 derniereMiseEnRoute = maintenant

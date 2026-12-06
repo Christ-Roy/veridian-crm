@@ -104,6 +104,7 @@ object Lancement {
             return Resultat.Echec("La copie du démon sur le téléphone n'a pas été vérifiée. Réessayez la mise en route.")
         }
 
+        val avant = pidsDemon(::sh)
         val lancement = demarrage(Identite.jeton(ctx), Identite.PORT_DEMON, JAR_APPAREIL, SORTIE)
         val depose = if (libadb) Appairage.ecrireFichier(lancement.fichierJeton, lancement.jeton)
             else withContext(Dispatchers.IO) { messagerie.ecrireFichier(lancement.fichierJeton, lancement.jeton, 60_000) }
@@ -116,7 +117,7 @@ object Lancement {
         }
 
         repeat(TENTATIVES_PONG) {
-            if (Decisions.reponseDemon(sonde())) {
+            if (Decisions.reponseDemon(sonde()) && Decisions.lancementConfirme(avant, pidsDemon(::sh))) {
                 prefs(ctx).edit().putString(CLE_EMPREINTE, empreinte).commit()
                 return Resultat.Ok
             }
@@ -135,6 +136,11 @@ object Lancement {
      * dans la ligne de commande (`ps`), ni sur l'entrée standard.
      */
     internal class Demarrage(val commande: String, val jeton: ByteArray, val fichierJeton: String)
+
+    /** Les PID de notre démon (argument shell.Main 28473), lus par le shell du téléphone. */
+    internal suspend fun pidsDemon(sh: suspend (String) -> String): Set<Int> =
+        Regex("\\d+").findAll(sh("for p in \$(pidof app_process); do tr '\\000' ' ' < /proc/\$p/cmdline | grep -q '$CLASSE ${Identite.PORT_DEMON}' && echo \$p; done; echo fin"))
+            .map { it.value.toInt() }.toSet()
 
     /** La connexion adb de la messagerie répond-elle ? (rien n'est lancé sans une vraie réponse du shell) */
     private suspend fun connexionMessagerie(adb: Adb): Boolean = try {

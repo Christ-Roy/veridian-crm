@@ -14,6 +14,12 @@ object Decisions {
     fun doitDemarrer(demonRepond: Boolean, empreinteLancee: String?, empreinteJar: String): Boolean =
         !demonRepond || empreinteLancee != empreinteJar
 
+    /** La surveillance ne relance que si le démon ne répond pas : un démon vivant n'est jamais relancé. */
+    fun doitRelancer(demonRepond: Boolean): Boolean = !demonRepond
+
+    /** Un lancement n'est confirmé que si un processus NEUF tient le port (le démon déjà en place ne compte pas). */
+    fun lancementConfirme(avant: Set<Int>, apres: Set<Int>): Boolean = apres.any { it !in avant }
+
     /** Première colonne de `sha256sum` : 64 hexadécimaux, puis un blanc ou la fin de la ligne. */
     fun sha256Depuis(sortie: String): String? =
         Regex("^([0-9a-fA-F]{64})(\\s|$)").find(sortie.trimStart())?.groupValues?.get(1)?.lowercase()
