@@ -116,14 +116,27 @@ class Sources(private val ctx: Context, private val reglages: Reglages, private 
     }
 
     /** Enregistrements des appels, de JemRec et de notre démon : (début, direction, chemin, transcription faite ici). */
-    fun enregistrements(transcriptions: Transcriptions): List<Contrat.EnregistrementAudio> =
-        ((reglages.jemrec.listFiles { f -> f.name.endsWith(".ogg") } ?: emptyArray()) +
-            (reglages.dossierEnregistrements.listFiles { f -> f.name.endsWith(".ogg") } ?: emptyArray()))
-            .sortedBy { it.name }.mapNotNull { f ->
-            Contrat.lireNomJemrec(f.nameWithoutExtension)?.let { (debut, direction) ->
-                Contrat.EnregistrementAudio(debut, direction, f.path, transcriptions.texte(f))
+    fun enregistrements(transcriptions: Transcriptions): List<Contrat.EnregistrementAudio> {
+        val candidats = (reglages.jemrec.listFiles { f -> f.name.endsWith(".ogg") }?.map { it to site.veridian.telephonie.capture.Retenue.JEMREC } ?: emptyList()) +
+            (reglages.dossierEnregistrements.listFiles { f -> f.name.endsWith(".ogg") }?.map { it to site.veridian.telephonie.capture.Retenue.INTEGRE } ?: emptyList())
+        val par = candidats.mapNotNull { (f, source) -> Contrat.lireNomJemrec(f.nameWithoutExtension)?.let { (debut, _) -> Triple(f, source, debut) } }
+        val fichiers = par.map { (f, source, debut) -> site.veridian.telephonie.capture.Retenue.Fichier(debut, source, f.name) }
+        val decisions = site.veridian.telephonie.capture.Retenue.retenir(fichiers, site.veridian.telephonie.capture.BasculeEtat.appelsIntegre(ctx))
+        val gardes = decisions.filter { it.garde }.map { it.fichier.nom }.toSet()
+        decisions.forEach { d ->
+            if (journalises.add(d.fichier.nom + d.raison)) {
+                val ligne = if (d.garde) "enregistrement retenu : ${d.fichier.source} (${d.fichier.nom})" else "enregistrement ${d.raison} (${d.fichier.nom})"
+                Journal.log(ligne)
             }
         }
+        return par.filter { (f, _, _) -> f.name in gardes }.sortedBy { it.first.name }.map { (f, _, _) ->
+            val (debut, direction) = Contrat.lireNomJemrec(f.nameWithoutExtension)!!
+            Contrat.EnregistrementAudio(debut, direction, f.path, transcriptions.texte(f))
+        }
+    }
+
+    /** Décisions déjà journalisées (un fichier se décide à chaque passage d'ingestion, il ne se journalise qu'une fois). */
+    private val journalises = HashSet<String>()
 
     // ------------------------------------------------------------ messagerie vocale, par le shell (adb)
 

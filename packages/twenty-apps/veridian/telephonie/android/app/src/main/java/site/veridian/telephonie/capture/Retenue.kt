@@ -1,0 +1,32 @@
+package site.veridian.telephonie.capture
+
+/**
+ * Quel enregistrement d'un appel part au CRM, en logique pure (testée sur le JVM). Un appel n'arrive jamais deux fois :
+ *  - appel en mode « intégré » : seul notre fichier part ; le fichier de JemRec est ignoré (JemRec reste de son côté) ;
+ *  - appel en mode « auto » : JemRec garde la main ; notre fichier éventuel est ignoré ;
+ *  - un seul côté seul : il part.
+ * Un appel est rattaché par l'heure de son début (à [tolerance] ms près).
+ */
+object Retenue {
+    const val JEMREC = "jemrec"
+    const val INTEGRE = "integre"
+
+    /** Un fichier candidat : son début (ms), sa source ([JEMREC] ou [INTEGRE]) et son nom. */
+    data class Fichier(val debut: Long, val source: String, val nom: String)
+
+    /** La décision pour un fichier : gardé ou ignoré, avec la raison. */
+    data class Decision(val fichier: Fichier, val garde: Boolean, val raison: String)
+
+    fun retenir(fichiers: List<Fichier>, appelsIntegre: List<Long>, tolerance: Long = 120_000L): List<Decision> =
+        fichiers.map { f ->
+            val integreAppel = appelsIntegre.any { kotlin.math.abs(it - f.debut) <= tolerance }
+            val frere = fichiers.any { it !== f && it.source != f.source && kotlin.math.abs(it.debut - f.debut) <= tolerance }
+            when {
+                !frere -> Decision(f, true, "seul : ${f.source}")
+                integreAppel && f.source == INTEGRE -> Decision(f, true, "retenu : integre")
+                integreAppel && f.source == JEMREC -> Decision(f, false, "ignoré : fichier JemRec d'un appel en intégré")
+                !integreAppel && f.source == JEMREC -> Decision(f, true, "retenu : jemrec")
+                else -> Decision(f, false, "ignoré : notre fichier, JemRec garde l'appel")
+            }
+        }
+}

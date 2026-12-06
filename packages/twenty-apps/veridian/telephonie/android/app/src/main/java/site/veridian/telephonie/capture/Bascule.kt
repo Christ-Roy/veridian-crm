@@ -24,6 +24,12 @@ object Bascule {
     /** Après un appel, le mode repasse en automatique. */
     fun apresAppel(): String = AUTO
 
+    /**
+     * Peut-on décider d'un enregistreur ? Si le contrôle de JemRec est « non vérifiable » (null) en mode auto, JemRec
+     * garde la main : notre démon n'est pas lancé. En mode intégré, le contrôle de JemRec n'est pas nécessaire.
+     */
+    fun controlePossible(integre: Boolean, parPort: Boolean?): Boolean = integre || parPort != null
+
     /** La décision de coexistence qui fait foi : en [INTEGRE], JemRec est ignoré, même s'il enregistre. */
     fun decider(
         integre: Boolean,

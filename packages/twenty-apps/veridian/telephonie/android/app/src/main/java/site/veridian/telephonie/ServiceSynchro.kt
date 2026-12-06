@@ -215,8 +215,13 @@ class ServiceSynchro : Service() {
         try {
             etatAppel = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
                 override fun onCallStateChanged(etat: Int) {
-                    if (etat == TelephonyManager.CALL_STATE_OFFHOOK && dernierEtatAppel != TelephonyManager.CALL_STATE_OFFHOOK) enregistreur.appelCommence()
-                    if (etat == TelephonyManager.CALL_STATE_IDLE && dernierEtatAppel != TelephonyManager.CALL_STATE_IDLE) {
+                    // Début = décroché (sortant comme entrant) ; fin = repos. Machine d'état testée (EtatAppel).
+                    val evenement = site.veridian.telephonie.capture.EtatAppel.evenement(dernierEtatAppel, etat)
+                    if (evenement == site.veridian.telephonie.capture.EtatAppel.Evenement.DEBUT) {
+                        Journal.log("appel : décroché (début), enregistreur consulté")
+                        enregistreur.appelCommence()
+                    }
+                    if (evenement == site.veridian.telephonie.capture.EtatAppel.Evenement.FIN) {
                         enregistreur.appelFini()
                         // Le démon écrit le fichier à la fin de l'appel : rapatrié quelques secondes après.
                         handler.postDelayed({ Recuperation.lancer(this@ServiceSynchro, synchro.reglages.dossierEnregistrements, "fin d'appel") }, 20_000)

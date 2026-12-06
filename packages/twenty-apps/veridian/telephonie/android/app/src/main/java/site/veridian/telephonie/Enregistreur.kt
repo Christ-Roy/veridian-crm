@@ -68,18 +68,19 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
     private fun verifierMaintenant(origine: String) {
         val installe = reglages.jemrecPresent
         val port = synchro.base.lire("jemrec.port")?.toIntOrNull() ?: PORT_JEMREC_DEFAUT
+        // Bascule « intégré » : la décision ne dépend pas du port de JemRec (une sonde incertaine ne doit pas bloquer l'appel).
+        val integre = BasculeEtat.modeMaintenant(ctx) == Bascule.INTEGRE
+        if (integre) Journal.log("bascule : intégré, JemRec ignoré ($origine)")
         // Le port de JemRec : une connexion acceptée ou refusée, sans rien envoyer à son démon.
-        val parPort: Boolean? = if (installe) sondePort(port) else false
-        if (parPort == null) {
+        val parPort: Boolean? = if (integre) false else if (installe) sondePort(port) else false
+        if (!Bascule.controlePossible(integre, parPort)) {
             poser(null, "NON VÉRIFIABLE : le port de JemRec ($port) ne répond ni ne refuse ; nouvel essai au prochain événement", origine)
             return
         }
         // Le processus de JemRec, par le shell : seulement quand JemRec est l'enregistreur (surveillance de la coexistence).
         val parShell: Boolean? = if (installe && choix == Qui.JEMREC) lireShell() else null
         val notreRepond = DaemonClient.ping() != null
-        val integre = BasculeEtat.modeMaintenant(ctx) == Bascule.INTEGRE
-        if (integre) Journal.log("bascule : intégré, JemRec ignoré ($origine)")
-        val choisi = Bascule.decider(integre, installe, parPort, notreRepond, parShell == true, appelNotre)
+        val choisi = Bascule.decider(integre, installe, parPort == true, notreRepond, parShell == true, appelNotre)
         choix = choisi.qui
         when (choisi.qui) {
             Qui.JEMREC -> verifierJemrec(parShell, port, origine, choisi)
@@ -194,6 +195,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
 
     fun appelCommence() {
         debutAppel = System.currentTimeMillis()
+        if (BasculeEtat.modeMaintenant(ctx) == Bascule.INTEGRE) BasculeEtat.marquerAppelIntegre(ctx, debutAppel)
         appelEnCours = true
         appelNotre = false
         verifier("appel commencé")
