@@ -98,6 +98,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `parcours-staging.py` « domaine nu » | intermittent, préexistant (rouge 30/11 04:32 et 16:20) : rejouer | rejeu |
 | `naissance-natif.veridian.spec.ts`, `mutations-naissance.sh` | drapeaux natifs à la naissance | 4 sabotages (27/11) |
 | `scripts/ci/capture-sortante.sh <c> <s>` (nœud) | silence réseau, témoin | IP directe, code 1 |
+| `workspace-cache-revocation.veridian.spec.ts`, `scripts/ci/preuve-revocation-cle.py <espace> --email <membre>` | révocation propagée à toutes les copies (clé API refusée dès la réponse, 20 appels) | prod (06/12), avant correctif : appels 200 mêlés, code 1 |
 
 Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `scripts/ci/parcours-node02.sh <dossier>` (Chromium sur node02, secret par stdin).
 

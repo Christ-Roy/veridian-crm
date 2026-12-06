@@ -199,3 +199,9 @@ Fonctions Enterprise dont l'interface est retirée, à réécrire en clean-room 
 personnalisés, usage IA par espace, limites de membres par espace, console Logs des sources Enterprise.
 Restent à traiter (hors lot 1, pages de facturation non atteignables sans `IS_BILLING_ENABLED`) : textes « Upgrade » des
 bannières de crédits et du choix de forfait (`modules/settings/billing`, `modules/information-banner/components/billing`).
+
+## Révocation propagée à toutes les copies (06/12/2026)
+
+Le cache de workspace (`workspace-cache.service.ts`) gardait en mémoire de chaque copie le résultat d'une lecture pendant 10 s (`MEMOIZER_TTL_MS`). Une invalidation ne vidait que la mémoire de la copie qui écrit : une autre copie servait donc une entrée modifiée ou révoquée jusqu'à 10 s après l'écriture. Correctif : la mémoire locale est conservée, mais chaque lecture compare la version Redis de la clé (`:hash`, quelques octets) à la version locale, et jette la copie locale si elle diffère (`LOCAL_TTL_MS` = 0). Aucun résultat résolu n'est réutilisé d'un appel à l'autre (`MEMOIZER_TTL_MS` = 0) : la déduplication ne porte que sur les appels simultanés. Pas de délai ajouté à l'écriture. Effet sur toutes les clés du cache de workspace (clés API, rôles, webhooks, métadonnées).
+
+Épreuves : `packages/twenty-server/src/engine/workspace-cache/services/__tests__/workspace-cache-revocation.veridian.spec.ts` (deux copies sur un Redis commun, lecture immédiate après écriture ; sabotage : vérification de version retirée, code rouge) ; `scripts/ci/preuve-revocation-cle.py` (prod, codes 0/1/2).
