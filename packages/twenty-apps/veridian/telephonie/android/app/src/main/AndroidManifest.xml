@@ -172,7 +172,6 @@
             android:name=".ResultatInstallation"
             android:exported="false" />
 
-        <!-- Bascule vers l'enregistreur intégré (test) : seul le shell envoie ce broadcast (permission DUMP). -->
 
         <!-- Commandes par adb (installation, mode, retranscription) : seul le shell (DUMP) peut les envoyer. -->
         <receiver
