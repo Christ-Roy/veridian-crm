@@ -50,6 +50,7 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     lint { abortOnError = false; checkReleaseBuilds = false }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {
@@ -62,4 +63,6 @@ dependencies {
     // Conscrypt embarqué (comme JemRec) : l'appairage SPAKE2 appelle Conscrypt.exportKeyingMaterial().
     // Sans lui, libadb prend l'API cachée de la plateforme et l'appairage échoue (NoSuchMethodException, mesuré par JemRec).
     implementation("org.conscrypt:conscrypt-android:2.10.0")
+    // Tests unitaires JVM (capture/ : protocole, Ogg, nommage, coexistence). Aucun test n'exige un téléphone.
+    testImplementation("junit:junit:4.13.2")
 }

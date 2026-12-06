@@ -3,8 +3,6 @@ package site.veridian.telephonie.capture
 import android.content.Context
 import java.io.File
 import java.io.IOException
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -53,20 +51,8 @@ object Lancement {
     fun resume(ctx: Context): String =
         prefs(ctx).getString(CLE_DERNIER, null) ?: "Enregistrement des appels : pas encore mis en route."
 
-    /** Le démon répond-il ? Sonde sans jeton : « P » seul répond PONG (Handshake.java). Null si rien. */
-    fun sonde(): String? = try {
-        Socket().use { s ->
-            s.connect(InetSocketAddress(Appairage.HOTE, Identite.PORT_DEMON), 800)
-            s.soTimeout = 1_500
-            s.getOutputStream().write('P'.code)
-            s.getOutputStream().flush()
-            val tampon = ByteArray(64)
-            val n = s.getInputStream().read(tampon)
-            if (n > 0) String(tampon, 0, n, Charsets.US_ASCII) else null
-        }
-    } catch (e: IOException) {
-        null
-    }
+    /** Le démon répond-il ? La ligne PONG brute, sans jeton (DaemonClient.ping). Null si rien ne répond. */
+    fun sonde(): String? = DaemonClient.ping()?.brut
 
     private suspend fun essayer(ctx: Context): Resultat {
         if (!Appairage.estConnecte()) {
