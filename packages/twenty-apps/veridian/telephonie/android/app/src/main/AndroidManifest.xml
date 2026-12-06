@@ -41,6 +41,7 @@
 
     <application
         android:name=".App"
+        android:theme="@style/Theme.Telephonie"
         android:allowBackup="false"
         android:icon="@android:drawable/sym_action_call"
         android:label="@string/app_name"
@@ -67,6 +68,11 @@
                 <data android:scheme="telephonie-crm" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".OnboardingActivity"
+            android:exported="false"
+            android:label="@string/app_name" />
 
         <activity
             android:name=".NonSuiviActivity"

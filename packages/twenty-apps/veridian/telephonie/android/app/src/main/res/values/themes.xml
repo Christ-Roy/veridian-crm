@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Couleurs de marque Veridian : fond crème, ambre et or (charte maison). -->
+    <style name="Theme.Telephonie" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#8A5A12</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#B7832F</item>
+        <item name="android:colorBackground">#FBF7EE</item>
+    </style>
+</resources>
