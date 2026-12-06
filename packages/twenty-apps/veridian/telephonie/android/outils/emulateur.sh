@@ -17,7 +17,10 @@ BASE="${EMU_BASE:-$HOME/emu-telephonie}"
 IMG="emu-telephonie-base:ubuntu22.04"
 VOL="emu-telephonie-sdk"
 PREFIX="emu-telephonie-"
+RESEAU="emu-telephonie-net"
+RESEAU_SUBNET="fd00:76:e4::/64"
 UP_TIMEOUT="${UP_TIMEOUT:-1500}"
+NET_TIMEOUT="${NET_TIMEOUT:-240}"
 BOOT_TIMEOUT="${BOOT_TIMEOUT:-900}"
 
 die() { echo "$*" >&2; exit 1; }
@@ -36,6 +39,30 @@ pkg() {
 }
 
 run_state() { docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || echo false; }
+
+# Le modem virtuel de l'émulateur (ranchu, port 43201 sur ::1) échoue avec « Name or service not known »
+# si le conteneur n'a QUE la boucle locale IPv6 : getaddrinfo(AI_ADDRCONFIG) écarte ::1 (mesuré 06/12/2026 :
+# « Address family for hostname not supported »). Sans modem : réseau OUT_OF_SERVICE, aucun appel visible.
+# Le réseau dédié donne une adresse IPv6 non bouclée au conteneur, sans toucher au bridge par défaut.
+# Il reste en place entre deux lancements (comme le volume SDK).
+reseau() {
+  docker network inspect "$RESEAU" >/dev/null 2>&1 \
+    || docker network create --ipv6 --subnet "$RESEAU_SUBNET" "$RESEAU" >/dev/null
+}
+
+# Le boot Android ne suffit pas : le réseau mobile (IN_SERVICE, SIM chargée) arrive 10 s à 2 min après le boot.
+# Un appel passé avant est perdu (mesuré 06/12 : mCallState=0). Attente bornée, 0 si IN_SERVICE, 1 sinon.
+attendre_reseau() {
+  local C="$1" DL=$(( $(date +%s) + NET_TIMEOUT ))
+  local S
+  while [ "$(date +%s)" -lt "$DL" ]; do
+    # Sortie capturée d'abord : un « grep -q » en tube sortirait tôt et, avec pipefail, ferait échouer le test.
+    S=$(timeout 15 docker exec "$C" adb -s emulator-5554 shell dumpsys telephony.registry 2>/dev/null || true)
+    case "$S" in *'mVoiceRegState=0(IN_SERVICE)'*) return 0 ;; esac
+    sleep 5
+  done
+  return 1
+}
 
 construire_image() {
   mkdir -p "$BASE/docker" "$BASE/logs" "$BASE/avd"
@@ -156,8 +183,9 @@ cmd_up() {
   mkdir -p "$BASE/logs/$S" "$BASE/avd/$S"
   rm -f "$BASE/logs/$S/RESULT" "$BASE/logs/$S/boot_secondes"
   AVD="telephonie-$S"
+  reseau
   T0=$(date +%s)
-  docker run -d --name "$C" --rm --device /dev/kvm --group-add "$KVM_GID" \
+  docker run -d --name "$C" --rm --device /dev/kvm --group-add "$KVM_GID" --network "$RESEAU" \
     --cpus 4 --memory 6g --memory-swap 6g --shm-size 1g \
     -v "$VOL:/opt/android-sdk" \
     -v "$BASE/avd/$S:/root/.android" \
@@ -180,7 +208,11 @@ cmd_up() {
     echo "up en échec, code $RC (journal : $BASE/logs/$S/entrypoint.log)" >&2; exit "$RC"
   fi
   [ -f "$BASE/logs/$S/boot_secondes" ] || { echo "FAUX : résultat 0 sans boot_secondes (incohérent, voir $BASE/logs/$S/)" >&2; exit 1; }
-  echo "up OK : $C, boot en $(cat "$BASE/logs/$S/boot_secondes") s après docker run"
+  if ! attendre_reseau "$C"; then
+    echo "NON ABOUTI : boot OK mais réseau pas IN_SERVICE après ${NET_TIMEOUT} s (docker exec $C adb -s emulator-5554 shell dumpsys telephony.registry)" >&2
+    exit 2
+  fi
+  echo "up OK : $C, boot en $(cat "$BASE/logs/$S/boot_secondes") s après docker run, réseau IN_SERVICE"
   echo "émulateur : emulator-5554 ; adb (port 5555) interne au conteneur : docker exec $C adb -s emulator-5554 shell"
 }
 
@@ -221,16 +253,19 @@ cmd_mesurer() {
     echo "(c) adb mdns services (vu depuis le conteneur) :"
     timeout 20 docker exec "$C" adb mdns services 2>&1 | tr -d '\r' | sed 's/^/    /' || true
     echo "(c) dumpsys servicediscovery, occurrences _adb-tls : $(A shell 'dumpsys servicediscovery 2>&1' | grep -c '_adb-tls' || true)"
+    attendre_reseau "$C" || echo "(d) ATTENTION : réseau pas IN_SERVICE, l'appel ci-dessous ne sonnera pas"
     A emu gsm call 0600000000 >/dev/null 2>&1 || true
     sleep 4
     echo "(d) appel entrant 0600000000 (fictif) : telephony $(A shell dumpsys telephony.registry | tr -d '\r' | grep -E 'mCallState|mCallIncomingNumber' | tr -s ' ' | tr '\n' ' ')"
-    echo "(d) telecom : $(A shell dumpsys telecom | tr -d '\r' | grep -c '0600000000' || true) occurrence(s) du numéro"
     A emu gsm accept 0600000000 >/dev/null 2>&1 || true
     sleep 3
     echo "(d) après accept : $(A shell dumpsys telephony.registry | tr -d '\r' | grep -E 'mCallState' | tr -s ' ' | tr '\n' ' ')"
     A emu gsm cancel 0600000000 >/dev/null 2>&1 || true
     sleep 3
     echo "(d) après cancel : $(A shell dumpsys telephony.registry | tr -d '\r' | grep -E 'mCallState' | tr -s ' ' | tr '\n' ' ')"
+    sleep 3
+    echo "(d) journal d'appels (type 1 = entrant, duration en s, date en ms epoch) :"
+    A shell content query --uri content://call_log/calls --projection number:type:duration:date | sed 's/^/    /'
     echo "(e) service media.audio_flinger : $(A shell service check media.audio_flinger | tr -d '\r')"
     echo "(e) dumpsys audio, mode : $(A shell dumpsys audio | tr -d '\r' | grep -m1 -iE 'mode' || true)"
     echo "(e) audio_flinger, lignes output/input : $(A shell dumpsys media.audio_flinger | tr -d '\r' | grep -ciE 'output|input' || true)"
