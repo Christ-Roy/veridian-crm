@@ -111,11 +111,25 @@ object Appairage {
     suspend fun shell(commande: String): String = withContext(Dispatchers.IO) { executer(commande, null) }
 
     /**
-     * Comme [shell], mais [entree] part sur l'entrée standard de la commande, après l'ouverture du flux. Sert à faire
-     * passer un secret (le jeton du démon) hors de la ligne de commande, lisible dans `ps`.
+     * Dépose [donnees] dans [chemin] du téléphone par le service sync: (mode 0600). Le jeton du démon passe ainsi :
+     * il n'entre ni dans la ligne de commande, ni sur l'entrée standard du shell.
      */
-    suspend fun shellAvecEntree(commande: String, entree: String): String = withContext(Dispatchers.IO) {
-        executer(commande, entree)
+    suspend fun ecrireFichier(chemin: String, donnees: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        val g = gestionnaire?.takeIf { it.isConnected } ?: throw IOException("adb non connecté")
+        val flux = g.openStream("sync:")
+        val garde = Timer(true)
+        garde.schedule(object : TimerTask() {
+            override fun run() {
+                try { flux.close() } catch (_: Exception) {}
+            }
+        }, DELAI_COMMANDE_MS)
+        try {
+            flux.openOutputStream().apply { write(SyncFichier.envoi(chemin, donnees)); flush() }
+            SyncFichier.reussi(flux.openInputStream().readNBytes(4))
+        } finally {
+            garde.cancel()
+            try { flux.close() } catch (_: Exception) {}
+        }
     }
 
     private fun executer(commande: String, entree: String?): String {

@@ -17,13 +17,15 @@ import kotlinx.coroutines.withContext
  *
  * Le démon survit à la déconnexion adb : adb ne sert qu'à l'amorcer (docs/ARCHITECTURE.md de JemRec,
  * « ADB is a bootstrap, not a transport »). Son mode passe par l'environnement ; son jeton n'est jamais dans la
- * ligne de commande : il part sur l'entrée standard du shell et n'est exporté qu'au démon (voir [demarrage]).
+ * ligne de commande ni sur l'entrée standard : il est déposé dans un fichier 0600 par le service sync: d'adb, lu puis
+ * effacé par la commande avant le démon (voir [demarrage]).
  */
 object Lancement {
     /** Le jar du démon, rangé dans les assets par capture/construire.sh (non versionné). */
     private const val JAR_ASSET = "jemrec-capture.jar"
     private const val JAR_APPAREIL = "/data/local/tmp/telephonie-capture.jar"
     private const val SORTIE = "/data/local/tmp/telephonie-capture.out"
+    internal const val FICHIER_JETON = "/data/local/tmp/telephonie-jeton"
     internal const val CLASSE = "com.jemcik.jemrec.shell.Main"
 
     private const val PREFS = "lancement"
@@ -69,9 +71,6 @@ object Lancement {
         Journal.log("démon : connexion adb par ${if (libadb) "l'association de l'app" else "la messagerie (connexion déjà acceptée)"}")
         suspend fun sh(commande: String): String =
             if (libadb) Appairage.shell(commande) else withContext(Dispatchers.IO) { messagerie.texte(commande, 60_000) }
-        suspend fun shEntree(commande: String, entree: String): String =
-            if (libadb) Appairage.shellAvecEntree(commande, entree)
-            else withContext(Dispatchers.IO) { messagerie.texteAvecEntree(commande, entree, 60_000) }
 
         // Les autorisations que JemRec accorde aussi, par le shell (WRITE_SECURE_SETTINGS : protection « development »).
         val paquet = ctx.packageName
@@ -104,7 +103,12 @@ object Lancement {
         }
 
         val lancement = demarrage(Identite.jeton(ctx), Identite.PORT_DEMON, JAR_APPAREIL, SORTIE)
-        shEntree(lancement.commande, lancement.entree)
+        val depose = if (libadb) Appairage.ecrireFichier(lancement.fichierJeton, lancement.jeton)
+            else withContext(Dispatchers.IO) { messagerie.ecrireFichier(lancement.fichierJeton, lancement.jeton, 60_000) }
+        if (!depose) {
+            return Resultat.Echec("Le jeton du démon n'a pas pu être déposé sur le téléphone. Réessayez la mise en route.")
+        }
+        sh(lancement.commande)
 
         repeat(TENTATIVES_PONG) {
             if (Decisions.reponseDemon(sonde())) {
@@ -121,11 +125,11 @@ object Lancement {
     }
 
     /**
-     * Ce qui lance le démon. [commande] ne contient jamais le jeton : il part sur l'entrée standard du shell ([entree],
-     * une ligne), lu par `read` puis exporté. Ainsi la ligne de commande (visible dans `ps`) ne le porte pas, et
-     * l'environnement du démon (`/proc/<pid>/environ`) n'est lisible qu'au uid shell et à root.
+     * Ce qui lance le démon. [commande] ne contient jamais le jeton : il est déposé dans [fichierJeton] (0600, par le
+     * service sync:) avant la commande, que la commande lit puis efface avant de lancer le démon. Le jeton n'est donc ni
+     * dans la ligne de commande (`ps`), ni sur l'entrée standard.
      */
-    internal class Demarrage(val commande: String, val entree: String)
+    internal class Demarrage(val commande: String, val jeton: ByteArray, val fichierJeton: String)
 
     /** La connexion adb de la messagerie répond-elle ? (rien n'est lancé sans une vraie réponse du shell) */
     private suspend fun connexionMessagerie(adb: Adb): Boolean = try {
@@ -134,12 +138,14 @@ object Lancement {
 
     internal fun demarrage(jeton: String, port: Int, jar: String, sortie: String): Demarrage {
         require(jeton.isNotEmpty()) { "jeton vide" }
-        val commande = "umask 077; read -r JEMREC_TOKEN; export JEMREC_TOKEN; " +
+        val commande = "umask 077; " +
+            "read -r JEMREC_TOKEN < $FICHIER_JETON; rm -f $FICHIER_JETON; " +
+            "[ -n \"\$JEMREC_TOKEN\" ] || { echo 'jeton absent'; exit 1; }; export JEMREC_TOKEN; " +
             "mv -f $sortie $sortie.1 2>/dev/null; " +
             "JEMREC_MODE=1 JEMREC_QUALITY=32000 JEMREC_CALL_FORM=mono " +
             "CLASSPATH=$jar setsid nohup app_process / $CLASSE $port " +
             "< /dev/null > $sortie 2>&1 & echo lance"
-        return Demarrage(commande, "$jeton\n")
+        return Demarrage(commande, (jeton + "\n").toByteArray(Charsets.UTF_8), FICHIER_JETON)
     }
 
     /**

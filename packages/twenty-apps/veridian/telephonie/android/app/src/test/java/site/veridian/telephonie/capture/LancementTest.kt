@@ -1,5 +1,6 @@
 package site.veridian.telephonie.capture
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,13 +24,21 @@ class LancementTest {
     }
 
     @Test
-    fun leJetonPartSurLEntreeStandardUneSeuleLigne() {
-        assertEquals("$jeton\n", demarrage.entree)
+    fun leJetonPartDansUnFichierPrivePasSurLEntreeStandard() {
+        assertEquals(Lancement.FICHIER_JETON, demarrage.fichierJeton)
+        assertArrayEquals("$jeton\n".toByteArray(Charsets.UTF_8), demarrage.jeton)
+        assertFalse(demarrage.commande.contains("<<"))
     }
 
     @Test
-    fun leShellLitLeJetonEtLExporteAuDemon() {
-        assertTrue(demarrage.commande.startsWith("umask 077; read -r JEMREC_TOKEN; export JEMREC_TOKEN;"))
+    fun laCommandeLitLeFichierEtLEffaceAvantLeDemon() {
+        val lecture = demarrage.commande.indexOf("read -r JEMREC_TOKEN < ${Lancement.FICHIER_JETON}")
+        val effacement = demarrage.commande.indexOf("rm -f ${Lancement.FICHIER_JETON}")
+        val demon = demarrage.commande.indexOf("app_process")
+        assertTrue(lecture >= 0)
+        assertTrue(lecture < effacement)
+        assertTrue(effacement < demon)
+        assertTrue(demarrage.commande.contains("export JEMREC_TOKEN;"))
         assertTrue(demarrage.commande.contains("app_process / ${Lancement.CLASSE} ${Identite.PORT_DEMON}"))
     }
 

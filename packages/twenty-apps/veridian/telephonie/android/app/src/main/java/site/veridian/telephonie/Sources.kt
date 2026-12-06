@@ -123,24 +123,18 @@ class Sources(private val ctx: Context, private val reglages: Reglages, private 
         val fichiers = par.map { (f, source, debut) -> site.veridian.telephonie.capture.Retenue.Fichier(debut, source, f.name) }
         val decisions = site.veridian.telephonie.capture.Retenue.retenir(fichiers, site.veridian.telephonie.capture.BasculeEtat.appelsIntegre(ctx))
         val gardes = decisions.filter { it.garde }.map { it.fichier.nom }.toSet()
-        decisions.forEach { d ->
-            if (journalises.add(d.fichier.nom + d.raison)) {
-                val ligne = when {
-                    d.garde && d.raison.startsWith("repli") -> "repli JemRec : notre démon absent (${d.fichier.nom})"
-                    d.garde -> "enregistrement retenu : ${d.fichier.source} (${d.fichier.nom})"
-                    else -> "enregistrement ${d.raison} (${d.fichier.nom})"
-                }
-                Journal.log(ligne)
-            }
-        }
+        // Une ligne de synthèse, écrite seulement quand elle change (pas une ligne par ancien fichier à chaque démarrage).
+        val bilan = "enregistrements : ${decisions.count { it.garde }} retenu(s), ${decisions.count { !it.garde }} ignoré(s)" +
+            decisions.filter { it.raison.startsWith("repli") }.let { if (it.isEmpty()) "" else ", ${it.size} repli(s) JemRec : notre démon absent" }
+        if (bilanPrecedent != bilan) { bilanPrecedent = bilan; Journal.log(bilan) }
         return par.filter { (f, _, _) -> f.name in gardes }.sortedBy { it.first.name }.map { (f, _, _) ->
             val (debut, direction) = Contrat.lireNomJemrec(f.nameWithoutExtension)!!
             Contrat.EnregistrementAudio(debut, direction, f.path, transcriptions.texte(f))
         }
     }
 
-    /** Décisions déjà journalisées (un fichier se décide à chaque passage d'ingestion, il ne se journalise qu'une fois). */
-    private val journalises = HashSet<String>()
+    /** Dernière synthèse écrite (pour ne pas la répéter à chaque passage). */
+    private var bilanPrecedent: String? = null
 
     // ------------------------------------------------------------ messagerie vocale, par le shell (adb)
 
