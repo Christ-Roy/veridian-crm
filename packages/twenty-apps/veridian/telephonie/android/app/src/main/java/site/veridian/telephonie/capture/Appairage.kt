@@ -105,7 +105,17 @@ object Appairage {
      * Commande du shell du téléphone (uid 2000) ; rend sa sortie complète.
      * Lève [IOException] si l'app n'est pas connectée ou si le délai est dépassé.
      */
-    suspend fun shell(commande: String): String = withContext(Dispatchers.IO) {
+    suspend fun shell(commande: String): String = withContext(Dispatchers.IO) { executer(commande, null) }
+
+    /**
+     * Comme [shell], mais [entree] part sur l'entrée standard de la commande, après l'ouverture du flux. Sert à faire
+     * passer un secret (le jeton du démon) hors de la ligne de commande, lisible dans `ps`.
+     */
+    suspend fun shellAvecEntree(commande: String, entree: String): String = withContext(Dispatchers.IO) {
+        executer(commande, entree)
+    }
+
+    private fun executer(commande: String, entree: String?): String {
         val g = gestionnaire?.takeIf { it.isConnected } ?: throw IOException("adb non connecté")
         val flux = g.openStream("shell:$commande")
         // Une commande qui ne finit jamais ne doit pas bloquer la mise en route : on ferme le flux au bout du délai.
@@ -116,7 +126,11 @@ object Appairage {
             }
         }, DELAI_COMMANDE_MS)
         try {
-            flux.openInputStream().readBytes().toString(Charsets.UTF_8)
+            if (entree != null) {
+                // Pas de fermeture ici : la fermeture de l'entrée couperait la commande avant sa lecture.
+                flux.openOutputStream().apply { write(entree.toByteArray(Charsets.UTF_8)); flush() }
+            }
+            return flux.openInputStream().readBytes().toString(Charsets.UTF_8)
         } finally {
             garde.cancel()
             try { flux.close() } catch (_: Exception) {}

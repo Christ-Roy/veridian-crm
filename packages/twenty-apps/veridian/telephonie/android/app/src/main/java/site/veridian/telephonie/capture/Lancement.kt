@@ -13,15 +13,15 @@ import kotlinx.coroutines.withContext
  * Lance le démon de capture (notre copie du démon JemRec, Apache-2.0) sur le téléphone, par le shell adb de l'app.
  *
  * Le démon survit à la déconnexion adb : adb ne sert qu'à l'amorcer (docs/ARCHITECTURE.md de JemRec,
- * « ADB is a bootstrap, not a transport »). Son jeton et son mode passent par l'environnement, pas par les
- * arguments, pour ne pas rester lisibles dans /proc/<pid>/cmdline.
+ * « ADB is a bootstrap, not a transport »). Son mode passe par l'environnement ; son jeton n'est jamais dans la
+ * ligne de commande : il part sur l'entrée standard du shell et n'est exporté qu'au démon (voir [demarrage]).
  */
 object Lancement {
     /** Le jar du démon, rangé dans les assets par capture/construire.sh (non versionné). */
     private const val JAR_ASSET = "jemrec-capture.jar"
     private const val JAR_APPAREIL = "/data/local/tmp/telephonie-capture.jar"
     private const val SORTIE = "/data/local/tmp/telephonie-capture.out"
-    private const val CLASSE = "com.jemcik.jemrec.shell.Main"
+    internal const val CLASSE = "com.jemcik.jemrec.shell.Main"
 
     private const val PREFS = "lancement"
     private const val CLE_EMPREINTE = "empreinte_lancee"
@@ -89,12 +89,8 @@ object Lancement {
             return Resultat.Echec("La copie du démon sur le téléphone n'a pas été vérifiée. Réessayez la mise en route.")
         }
 
-        Appairage.shell(
-            "mv -f $SORTIE $SORTIE.1 2>/dev/null; " +
-                "JEMREC_TOKEN=${Identite.jeton(ctx)} JEMREC_MODE=1 JEMREC_QUALITY=32000 JEMREC_CALL_FORM=mono " +
-                "CLASSPATH=$JAR_APPAREIL setsid nohup app_process / $CLASSE ${Identite.PORT_DEMON} " +
-                "< /dev/null > $SORTIE 2>&1 & echo lance"
-        )
+        val lancement = demarrage(Identite.jeton(ctx), Identite.PORT_DEMON, JAR_APPAREIL, SORTIE)
+        Appairage.shellAvecEntree(lancement.commande, lancement.entree)
 
         repeat(TENTATIVES_PONG) {
             if (Decisions.reponseDemon(sonde())) {
@@ -108,6 +104,23 @@ object Lancement {
             "Le démon n'a pas répondu après 10 s. Réessayez ; " +
                 "si cela revient, envoyez le journal du démon : ${fin.trim().ifEmpty { "(vide)" }}"
         )
+    }
+
+    /**
+     * Ce qui lance le démon. [commande] ne contient jamais le jeton : il part sur l'entrée standard du shell ([entree],
+     * une ligne), lu par `read` puis exporté. Ainsi la ligne de commande (visible dans `ps`) ne le porte pas, et
+     * l'environnement du démon (`/proc/<pid>/environ`) n'est lisible qu'au uid shell et à root.
+     */
+    internal class Demarrage(val commande: String, val entree: String)
+
+    internal fun demarrage(jeton: String, port: Int, jar: String, sortie: String): Demarrage {
+        require(jeton.isNotEmpty()) { "jeton vide" }
+        val commande = "umask 077; read -r JEMREC_TOKEN; export JEMREC_TOKEN; " +
+            "mv -f $sortie $sortie.1 2>/dev/null; " +
+            "JEMREC_MODE=1 JEMREC_QUALITY=32000 JEMREC_CALL_FORM=mono " +
+            "CLASSPATH=$jar setsid nohup app_process / $CLASSE $port " +
+            "< /dev/null > $sortie 2>&1 & echo lance"
+        return Demarrage(commande, "$jeton\n")
     }
 
     /**
