@@ -46,6 +46,18 @@ class BasculeTest {
     }
 
     @Test
+    fun laDecisionDuDemonIgnoreJemrecSiLaBasculeEstIntegre() {
+        // Garde-fou du défaut Pixel (2026-12-06) : le mode lu doit atteindre la décision au début d'appel.
+        val integre = Bascule.decider(integre = true, installe = true, jemrecRepond = true, notreRepond = false,
+            jemrecEnregistre = true, appelNotre = false)
+        assertEquals(Qui.NOTRE, integre.qui)
+        assertEquals(true, integre.lancerNotre)
+        val auto = Bascule.decider(integre = false, installe = true, jemrecRepond = true, notreRepond = false,
+            jemrecEnregistre = true, appelNotre = false)
+        assertEquals(Qui.JEMREC, auto.qui)
+    }
+
+    @Test
     fun coexistenceNormaleQuandLaBasculeEstAuto() {
         val choix = Coexistence.decider(
             jemrecInstalle = true, jemrecDemonRepond = true, notreDemonRepond = false,

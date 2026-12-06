@@ -23,4 +23,16 @@ object Bascule {
 
     /** Après un appel, le mode repasse en automatique. */
     fun apresAppel(): String = AUTO
+
+    /** La décision de coexistence qui fait foi : en [INTEGRE], JemRec est ignoré, même s'il enregistre. */
+    fun decider(
+        integre: Boolean,
+        installe: Boolean,
+        jemrecRepond: Boolean,
+        notreRepond: Boolean,
+        jemrecEnregistre: Boolean,
+        appelNotre: Boolean,
+    ): Choix = Coexistence.decider(
+        installe, jemrecRepond, notreRepond, jemrecEnregistre, appelNotreEnCours = appelNotre, ignorerJemrec = integre,
+    )
 }

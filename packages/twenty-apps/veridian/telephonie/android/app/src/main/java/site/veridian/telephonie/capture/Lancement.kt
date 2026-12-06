@@ -7,6 +7,7 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import site.veridian.telephonie.Journal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -62,8 +63,10 @@ object Lancement {
         val libadb = Appairage.estConnecte() || Appairage.connecter(ctx) is Resultat.Ok
         val messagerie = Synchro.de(ctx).adb
         if (!libadb && !connexionMessagerie(messagerie)) {
+            Journal.log("démon : pas de connexion adb (association de l'app absente, messagerie muette)")
             return Resultat.NonAbouti("Pas de connexion adb : débogage sans fil, ou l'association de l'app à refaire.")
         }
+        Journal.log("démon : connexion adb par ${if (libadb) "l'association de l'app" else "la messagerie (connexion déjà acceptée)"}")
         suspend fun sh(commande: String): String =
             if (libadb) Appairage.shell(commande) else withContext(Dispatchers.IO) { messagerie.texte(commande, 60_000) }
         suspend fun shEntree(commande: String, entree: String): String =

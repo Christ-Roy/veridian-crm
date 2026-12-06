@@ -78,7 +78,8 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         val parShell: Boolean? = if (installe && choix == Qui.JEMREC) lireShell() else null
         val notreRepond = DaemonClient.ping() != null
         val integre = BasculeEtat.modeMaintenant(ctx) == Bascule.INTEGRE
-        val choisi = Coexistence.decider(installe, parPort, notreRepond, parShell == true, appelNotreEnCours = appelNotre, ignorerJemrec = integre)
+        if (integre) Journal.log("bascule : intégré, JemRec ignoré ($origine)")
+        val choisi = Bascule.decider(integre, installe, parPort, notreRepond, parShell == true, appelNotre)
         choix = choisi.qui
         when (choisi.qui) {
             Qui.JEMREC -> verifierJemrec(parShell, port, origine, choisi)
@@ -107,7 +108,9 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
             val maintenant = System.currentTimeMillis()
             if (maintenant - derniereMiseEnRoute >= DELAI_MISE_EN_ROUTE_MS) {
                 derniereMiseEnRoute = maintenant
+                Journal.log("démon : lancement demandé ($origine)")
                 val r = runBlocking { Lancement.demarrer(ctx) }
+                Journal.log("démon : lancement ${r::class.simpleName}${if (r is Resultat.Ok) "" else " : " + (if (r is Resultat.Echec) r.raison else (r as Resultat.NonAbouti).raison)}")
                 repond = r is Resultat.Ok
                 if (!repond) raison = when (r) {
                     is Resultat.Ok -> ""
