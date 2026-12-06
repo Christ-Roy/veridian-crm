@@ -19,11 +19,12 @@ import { CacheStorageService } from 'src/engine/core-modules/cache-storage/servi
 import { CacheStorageNamespace } from 'src/engine/core-modules/cache-storage/types/cache-storage-namespace.enum';
 import { PromiseMemoizer } from 'src/engine/twenty-orm/storage/promise-memoizer.storage';
 
-const LOCAL_TTL_MS = 100; // 100ms
+// Veridian (06/12/2026): chaque lecture compare la version Redis à la mémoire locale, sans fenêtre de réutilisation.
+const LOCAL_TTL_MS = 0;
 const LOCAL_ENTRY_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const LOCAL_CACHE_EXPIRATION_SWEEP_INTERVAL_MS = 60 * 1000;
-// Veridian (25/11/2026): natively 10 s, during which another process kept serving a suspended workspace, a disabled user.
-export const MEMOIZER_TTL_MS = 500;
+// Veridian (06/12/2026): aucun résultat résolu n'est réutilisé d'un appel à l'autre (suspension, retrait de membre).
+export const MEMOIZER_TTL_MS = 0;
 const STALE_VERSION_TTL_MS = 5_000; // 5 seconds
 const MAX_LOCAL_STALE_VERSIONS = 5;
 const MAX_LOCAL_CACHE_ENTRIES = 5_000;

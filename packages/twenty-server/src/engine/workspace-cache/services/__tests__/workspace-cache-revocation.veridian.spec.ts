@@ -2,35 +2,19 @@ import { type DiscoveryService, type Reflector } from '@nestjs/core';
 
 import { type DataSource } from 'typeorm';
 
-import { type FlatApiKey } from 'src/engine/core-modules/api-key/types/flat-api-key.type';
 import { type CacheStorageService } from 'src/engine/core-modules/cache-storage/services/cache-storage.service';
 import { type TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import { WORKSPACE_CACHE_KEY } from 'src/engine/workspace-cache/decorators/workspace-cache.decorator';
 import { WorkspaceCacheProvider } from 'src/engine/workspace-cache/interfaces/workspace-cache-provider.service';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { type WorkspaceCacheMetricsService } from 'src/engine/workspace-cache/services/workspace-cache-metrics.service';
+import { type WorkspaceCacheKeyName } from 'src/engine/workspace-cache/types/workspace-cache-key.type';
 
 const WORKSPACE_ID = '20202020-0000-4000-8000-000000000000';
-const API_KEY_ID = '30303030-0000-4000-8000-000000000000';
+const ENTITY_ID = '30303030-0000-4000-8000-000000000000';
 const REVOKED_AT = '2026-12-06T20:30:00.000Z';
 
-type ApiKeyDatabase = { revoked: boolean };
-
-class ApiKeyMapProvider extends WorkspaceCacheProvider<
-  Record<string, FlatApiKey>
-> {
-  constructor(private readonly database: ApiKeyDatabase) {
-    super();
-  }
-
-  computeForCache(): Record<string, FlatApiKey> {
-    return {
-      [API_KEY_ID]: {
-        revokedAt: this.database.revoked ? REVOKED_AT : null,
-      } as unknown as FlatApiKey,
-    };
-  }
-}
+type WorkspaceDatabase = { value: string | null };
 
 // Redis partagé entre deux copies : même sémantique que PUBLISH_WORKSPACE_CACHE_SCRIPT et msetAndMdel.
 const createSharedRedis = () => {
@@ -94,17 +78,37 @@ const createSharedRedis = () => {
   };
 };
 
+const providerClassKeyNames = new WeakMap<object, WorkspaceCacheKeyName>();
+
+// Une ligne par clé, la valeur vient de la base partagée par les deux copies.
+const createProvider = (keyName: WorkspaceCacheKeyName, database: WorkspaceDatabase) => {
+  class WorkspaceRowProvider extends WorkspaceCacheProvider<
+    Record<string, unknown>
+  > {
+    computeForCache(): Record<string, unknown> {
+      return { [ENTITY_ID]: { value: database.value } };
+    }
+  }
+
+  providerClassKeyNames.set(WorkspaceRowProvider, keyName);
+
+  return new WorkspaceRowProvider();
+};
+
 const createCopy = async (
   sharedRedis: ReturnType<typeof createSharedRedis>,
-  database: ApiKeyDatabase,
+  keyName: WorkspaceCacheKeyName,
+  database: WorkspaceDatabase,
 ): Promise<WorkspaceCacheService> => {
-  const provider = new ApiKeyMapProvider(database);
+  const provider = createProvider(keyName, database);
   const discoveryService = {
     getProviders: () => [{ instance: provider }],
   } as unknown as DiscoveryService;
   const reflector = {
-    get: (metadataKey: string) =>
-      metadataKey === WORKSPACE_CACHE_KEY ? 'apiKeyMap' : undefined,
+    get: (metadataKey: string, target: object) =>
+      metadataKey === WORKSPACE_CACHE_KEY
+        ? providerClassKeyNames.get(target)
+        : undefined,
   } as unknown as Reflector;
   const metricsService = {
     start: () => undefined,
@@ -133,29 +137,51 @@ const createCopy = async (
   return service;
 };
 
-describe('Révocation propagée à toutes les copies (veridian)', () => {
-  it('une copie voit une clé révoquée par une autre copie dès l\'écriture rendue', async () => {
-    const sharedRedis = createSharedRedis();
-    const database: ApiKeyDatabase = { revoked: false };
-    const revokingCopy = await createCopy(sharedRedis, database);
-    const otherCopy = await createCopy(sharedRedis, database);
+const readValue = async (
+  copy: WorkspaceCacheService,
+  keyName: WorkspaceCacheKeyName,
+): Promise<unknown> => {
+  const data = await copy.getOrRecompute(WORKSPACE_ID, [keyName]);
 
-    try {
-      const { apiKeyMap: keysBeforeRevocation } =
-        await otherCopy.getOrRecompute(WORKSPACE_ID, ['apiKeyMap']);
+  const entries = (data as unknown as Record<string, Record<string, { value: unknown }> | undefined>)[keyName];
 
-      expect(keysBeforeRevocation[API_KEY_ID]?.revokedAt).toBeNull();
+  return entries?.[ENTITY_ID]?.value;
+};
 
-      database.revoked = true;
-      await revokingCopy.invalidateAndRecompute(WORKSPACE_ID, ['apiKeyMap']);
+// Écriture sur une copie, lecture immédiate sur l'autre : aucune attente.
+const expectWriteVisibleOnOtherCopy = async (
+  keyName: WorkspaceCacheKeyName,
+  before: string,
+  after: string | null,
+) => {
+  const sharedRedis = createSharedRedis();
+  const database: WorkspaceDatabase = { value: before };
+  const writingCopy = await createCopy(sharedRedis, keyName, database);
+  const otherCopy = await createCopy(sharedRedis, keyName, database);
 
-      const { apiKeyMap: keysAfterRevocation } =
-        await otherCopy.getOrRecompute(WORKSPACE_ID, ['apiKeyMap']);
+  try {
+    expect(await readValue(otherCopy, keyName)).toBe(before);
 
-      expect(keysAfterRevocation[API_KEY_ID]?.revokedAt).not.toBeNull();
-    } finally {
-      revokingCopy.onModuleDestroy();
-      otherCopy.onModuleDestroy();
-    }
+    database.value = after;
+    await writingCopy.invalidateAndRecompute(WORKSPACE_ID, [keyName]);
+
+    expect(await readValue(otherCopy, keyName)).toBe(after);
+  } finally {
+    writingCopy.onModuleDestroy();
+    otherCopy.onModuleDestroy();
+  }
+};
+
+describe('Écritures vues par toutes les copies (veridian)', () => {
+  it('révocation de clé API : une copie voit la clé révoquée dès l\'écriture rendue', async () => {
+    await expectWriteVisibleOnOtherCopy('apiKeyMap', 'active', REVOKED_AT);
+  });
+
+  it('(a) retrait de membre : la carte des membres est vue sans le membre dès l\'écriture rendue', async () => {
+    await expectWriteVisibleOnOtherCopy('flatWorkspaceMemberMaps', 'member-1', null);
+  });
+
+  it('(b) changement de rôle : les permissions vues sont celles du nouveau rôle dès l\'écriture rendue', async () => {
+    await expectWriteVisibleOnOtherCopy('rolesPermissions', 'role-lecture', 'role-admin');
   });
 });
