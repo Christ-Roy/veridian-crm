@@ -135,14 +135,14 @@ class Adb(private val ctx: Context) {
         // connexion sans fil. Hors appel, on rouvre (5555 sert au shell hors Wi-Fi jusqu'au prochain redémarrage) et
         // JemRec, en Wi-Fi, relance son enregistreur en quelques secondes ; l'app le vérifie (Enregistreur).
         // Liste prouvée complète, sinon on suppose JemRec vivant (le cas prudent : ne pas le tuer).
-        val jemrec = try { if (Politique.processus(String(tls.exec(Politique.COMMANDE_PROCESSUS, 10_000)), Enregistreur.MOTIF) == false) 0 else 1 } catch (_: Exception) { 1 }
+        val demon = try { if (Politique.processus(String(tls.exec(Politique.COMMANDE_PROCESSUS, 10_000)), Enregistreur.MOTIF) == false) 0 else 1 } catch (_: Exception) { 1 }
         val enAppel = try { ctx.getSystemService(android.telephony.TelephonyManager::class.java).callStateForSubscription != android.telephony.TelephonyManager.CALL_STATE_IDLE } catch (_: Exception) { true }
-        if (jemrec > 0 && enAppel) {
-            Journal.log("adb : appel en cours, 5555 laissé fermé (rouvrir tuerait l'enregistreur de JemRec), connexion sans fil ($port)")
+        if (demon > 0 && enAppel) {
+            Journal.log("adb : appel en cours, 5555 laissé fermé (rouvrir tuerait notre enregistreur), connexion sans fil ($port)")
             connexion = tls; etat = "connecté (sans fil $port, 5555 fermé pendant l'appel)"
             return tls
         }
-        if (jemrec > 0) Journal.log("adb : réouverture de 5555 hors appel, l'enregistreur de JemRec redémarre avec adbd (JemRec le relance)")
+        if (demon > 0) Journal.log("adb : réouverture de 5555 hors appel, notre enregistreur redémarre avec adbd")
         try {
             tls.service("tcpip:5555", 10_000)
         } catch (e: java.io.EOFException) {
@@ -151,7 +151,7 @@ class Adb(private val ctx: Context) {
             Journal.erreur("adb : tcpip:5555", e)
         }
         Journal.log("adb : port 5555 rouvert par le débogage sans fil ($port)")
-        if (jemrec > 0) Enregistreur.instance?.verifier("5555 rouvert", 20_000, 60_000)
+        if (demon > 0) Enregistreur.instance?.verifier("5555 rouvert", 20_000, 60_000)
         try { tls.socket.close() } catch (_: Exception) {}
         Thread.sleep(2500)
         return Connexion.ouvrir(InetSocketAddress("127.0.0.1", 5555), cles, tls = false).also {

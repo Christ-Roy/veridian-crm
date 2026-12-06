@@ -168,7 +168,7 @@ class MiseAJourApp(private val synchro: Synchro) {
     private fun occupation(): String? {
         val appel = try { ctx.getSystemService(TelephonyManager::class.java).callStateForSubscription } catch (_: SecurityException) { null }
         val transcription = synchro.transcriptions.lireEtat()
-        val ecrit = reglages.jemrec.listFiles()?.maxOfOrNull { it.lastModified() } ?: 0L
+        val ecrit = reglages.dossierEnregistrements.listFiles()?.maxOfOrNull { it.lastModified() } ?: 0L
         return MiseAJour.occupation(appel, ctx.getSystemService(AudioManager::class.java).mode, finAppelMs, ecrit,
             transcription != null && !transcription.isNull("en_cours"), transcription?.optLong("ecrit") ?: 0L, System.currentTimeMillis())
     }

@@ -228,7 +228,6 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
     }
 
     companion object {
-        const val JEMREC = "com.jemcik.jemrec"
         const val MOTIF = "com.jemcik.jemrec.shell.Main"
         const val CANAL = "enregistrement"
         const val NOTIF_INACTIF = 4

@@ -36,7 +36,6 @@ class Reglages(private val ctx: Context) {
         if (schema < 2 && prefs.contains("url")) {
             if (!prefs.contains("mode")) e.putString("mode", "miroir")
             if (!prefs.contains("r.appareil")) e.putString("r.appareil", "PIXEL_8_PRO")
-            if (!prefs.contains("r.jemrec")) e.putString("r.jemrec", "/sdcard/Recordings/JemRec")
             if (!prefs.contains("r.transcription")) e.putString("r.transcription", "1")
             if (!prefs.contains("r.messagerie")) e.putString("r.messagerie", "1")
             if (!prefs.contains("acces")) e.putString("acces", ACCES_OAUTH)
@@ -125,9 +124,6 @@ class Reglages(private val ctx: Context) {
     val echecsAvantWifi get() = nombre("audio_wifi_apres_echecs").toInt()
     /** Valeur du champ SELECT `appareil` du CRM (options fixes de l'app Twenty) : déduite du modèle réel. */
     val appareil get() = texte("appareil").ifEmpty { appareilDe(android.os.Build.MANUFACTURER, android.os.Build.MODEL) }
-    val jemrec get() = File(texte("jemrec"))
-    /** JemRec (F-Droid) installé et son dossier lisible : l'enregistrement des appels est proposé, sinon masqué. */
-    val jemrecPresent get() = jemrec.isDirectory
     /** Nos enregistrements, rapatriés du démon de capture (capture/Recuperation) : Ogg, nommés comme ceux de JemRec. */
     val dossierEnregistrements: File get() = File(dossierExterne, "enregistrements")
 
@@ -161,7 +157,7 @@ class Reglages(private val ctx: Context) {
 
     fun resume(): JSONObject = JSONObject().put("mode", mode).put("crm", configure).put("acces", acces)
         .put("reconnexion", reconnexion).put("appareil", appareil).put("schema", prefs.getInt("schema", 1))
-        .put("transcription", transcriptionVoulue).put("messagerie", messagerieActive).put("jemrec", jemrecPresent)
+        .put("transcription", transcriptionVoulue).put("messagerie", messagerieActive)
         .put("historique_depuis_ms", historiqueDepuisMs).put("inconnus", inconnus.valeur)
         .put("cle_sha256_12", cle?.let { site.veridian.telephonie.contrat.Contrat.sha256(it).take(12) })
         .put("canal_maj", canalMaj.valeur).put("maj_auto", majAuto)
@@ -176,7 +172,7 @@ class Reglages(private val ctx: Context) {
         val DEFAUT = mapOf("troncon_s" to 30.0, "chevauchement_s" to 0.0, "batterie_min_pct" to 30.0, "batterie_min_neuf_pct" to 10.0,
             "memoire_min_ko" to 1_500_000.0, "fils" to 4.0, "ameliorer_anciennes" to 0.0,
             "audio_wifi_apres_echecs" to 0.0, "historique_depuis_ms" to 0.0)
-        val DEFAUT_TEXTE = mapOf("appareil" to "", "jemrec" to "/sdcard/Recordings/JemRec", "modele" to "", "canal_maj" to "")
+        val DEFAUT_TEXTE = mapOf("appareil" to "", "modele" to "", "canal_maj" to "")
 
         /** Options du SELECT `appareil` (appel.object.ts, text-message.object.ts) : PIXEL_8_PRO, GALAXY_S10E, sinon AUTRE. */
         fun appareilDe(fabricant: String?, modele: String?): String {
