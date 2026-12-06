@@ -108,6 +108,11 @@ jobs:
         env:
           COMMIT: ${{ inputs.commit }}
         run: bash outils/retour.sh "$COMMIT"
+      # JDK 17 pour le toolchain de contrat/ (jvmToolchain(17)), à côté du JDK 21 qui construit le démon et libadb.
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
@@ -150,7 +155,7 @@ jobs:
           export SIGNATURE_DIR="$RUNNER_TEMP/signature"
           # Runner plafonné en mémoire (memory_max ci-runner) : le 12/11, le démon Gradle (-Xmx3g du dépôt) plus la
           # compilation de ggml l'ont fait tuer. Démon unique borné, compilateur Kotlin dans le même processus.
-          export GRADLE_ARGS="--no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1200m -Dkotlin.compiler.execution.strategy=in-process -Pkotlin.compiler.execution.strategy=in-process"
+          export GRADLE_ARGS="-Dorg.gradle.java.installations.paths=$JAVA_HOME_17_X64 --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1200m -Dkotlin.compiler.execution.strategy=in-process -Pkotlin.compiler.execution.strategy=in-process"
           # Minutes Unix : toujours croissant (voir construire.sh). Posé ici, il vaut aussi pour un retour arrière.
           export TELEPHONIE_VERSION_CODE="$(( $(date +%s) / 60 ))"
           SOURCE="$(git rev-parse HEAD)"
