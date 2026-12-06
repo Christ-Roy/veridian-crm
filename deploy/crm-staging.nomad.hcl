@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-ce6b4f0" # 06/12/2026 : A/B de latence, image d'avant le correctif de révocation (mesure, pas une mise en prod)
+  default = "staging-263fbfe" # 06/12/2026 : révocation propagée à toutes les copies (cache de workspace et d'entités, règlement de suspension), CI verte
 }
 
 variable "redis_port" {
