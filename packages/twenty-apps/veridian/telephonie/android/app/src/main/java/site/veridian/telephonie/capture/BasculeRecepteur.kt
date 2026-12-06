@@ -3,6 +3,7 @@ package site.veridian.telephonie.capture
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.runBlocking
 import site.veridian.telephonie.Journal
 
 /**
@@ -18,5 +19,15 @@ class BasculeRecepteur : BroadcastReceiver() {
         }
         BasculeEtat.poser(ctx, valeur)
         Journal.log("bascule : enregistreur posé en $valeur")
+        // Lancement de notre démon à la demande du shell : `-e demarrer 1`, par la connexion adb de l'app.
+        if (intent.getStringExtra("demarrer") == "1") {
+            val attente = goAsync()
+            Thread {
+                try {
+                    val r = runBlocking { Lancement.demarrer(ctx.applicationContext) }
+                    Journal.log("démon : lancement demandé par le shell, ${r::class.simpleName}")
+                } finally { attente.finish() }
+            }.start()
+        }
     }
 }

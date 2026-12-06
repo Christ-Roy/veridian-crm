@@ -22,6 +22,8 @@ object Retenue {
             val integreAppel = appelsIntegre.any { kotlin.math.abs(it - f.debut) <= tolerance }
             val frere = fichiers.any { it !== f && it.source != f.source && kotlin.math.abs(it.debut - f.debut) <= tolerance }
             when {
+                // Un appel en intégré sans notre fichier : repli sur celui de JemRec, journalisé comme tel.
+                !frere && integreAppel && f.source == JEMREC -> Decision(f, true, "repli JemRec : notre démon absent")
                 !frere -> Decision(f, true, "seul : ${f.source}")
                 integreAppel && f.source == INTEGRE -> Decision(f, true, "retenu : integre")
                 integreAppel && f.source == JEMREC -> Decision(f, false, "ignoré : fichier JemRec d'un appel en intégré")

@@ -28,6 +28,14 @@ class RetenueTest {
     }
 
     @Test
+    fun appelEnIntegreSansNotreFichierReplieSurJemrecEtLeDit() {
+        val f = listOf(Retenue.Fichier(debut, Retenue.JEMREC, "jemrec.ogg"))
+        val d = Retenue.retenir(f, listOf(debut)).single()
+        assertEquals(true, d.garde)
+        assertEquals("repli JemRec : notre démon absent", d.raison)
+    }
+
+    @Test
     fun unSeulFichierPart() {
         assertEquals(listOf(Retenue.JEMREC), gardes(listOf(Retenue.Fichier(debut, Retenue.JEMREC, "a.ogg")), emptyList()))
         assertEquals(listOf(Retenue.INTEGRE), gardes(listOf(Retenue.Fichier(debut, Retenue.INTEGRE, "b.ogg")), listOf(debut)))

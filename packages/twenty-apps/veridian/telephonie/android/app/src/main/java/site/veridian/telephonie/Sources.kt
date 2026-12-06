@@ -125,7 +125,11 @@ class Sources(private val ctx: Context, private val reglages: Reglages, private 
         val gardes = decisions.filter { it.garde }.map { it.fichier.nom }.toSet()
         decisions.forEach { d ->
             if (journalises.add(d.fichier.nom + d.raison)) {
-                val ligne = if (d.garde) "enregistrement retenu : ${d.fichier.source} (${d.fichier.nom})" else "enregistrement ${d.raison} (${d.fichier.nom})"
+                val ligne = when {
+                    d.garde && d.raison.startsWith("repli") -> "repli JemRec : notre démon absent (${d.fichier.nom})"
+                    d.garde -> "enregistrement retenu : ${d.fichier.source} (${d.fichier.nom})"
+                    else -> "enregistrement ${d.raison} (${d.fichier.nom})"
+                }
                 Journal.log(ligne)
             }
         }
