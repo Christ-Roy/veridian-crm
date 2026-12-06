@@ -349,11 +349,12 @@ main, même écran. Un Wi-Fi qui bloque le mDNS ne bloque donc pas l'appairage, 
 démon n'enregistre pas ; un appel déjà enregistré par nous reste le nôtre jusqu'à sa fin. Un seul enregistreur à la fois.
 
 **Prouvé sur émulateur Android 16 (`rise`, job Nomad batch `lourd`)** : installation de l'APK ; appel simulé entrant
-(RINGING, décroché, raccroché, journal d'appels) ; l'app installée s'ouvre ; le volet de notifications s'affiche sur
-l'étape 3 ; le dialogue « Associer » reste ouvert pendant que le volet est tiré ; tests unitaires (53 verts).
+(RINGING, décroché, raccroché, journal d'appels) ; l'app installée s'ouvre ; le volet de notifications est publié à l'étape 3 ;
+le dialogue « Associer l'appareil avec un code » est confirmé ouvert avant le volet (texte « pairing code » lu). Tests
+unitaires : 53 verts avant le volet de notifications, non relancés depuis.
 
-**Non prouvé sur émulateur** : l'appairage de bout en bout avec le code tapé dans le volet (le champ de réponse n'a
-pas été atteint par le scénario), le démon lancé, un appel enregistré, un fichier Ogg décodé (ffprobe), la
+**Non prouvé sur émulateur** : l'appairage de bout en bout avec le code tapé dans le volet (le champ de réponse et son
+action « Taper le code » n'apparaissent pas dans le volet déplié du scénario ; cause non trouvée), le démon lancé, un appel enregistré, un fichier Ogg décodé (ffprobe), la
 transcription, l'arrivée au CRM. Le son réel n'est pas testable sur émulateur (pas de SIM, audio muet attendu).
 
 **Connu, à traiter ailleurs** : « Stream closed » dans les journaux (`Adb.kt`, messagerie vocale, ancien client) ;
