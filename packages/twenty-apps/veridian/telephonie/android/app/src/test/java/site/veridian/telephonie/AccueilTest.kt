@@ -1,102 +1,118 @@
 package site.veridian.telephonie
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import site.veridian.telephonie.Accueil.Action
-import site.veridian.telephonie.Accueil.Entree
 import site.veridian.telephonie.Accueil.Signe
 import site.veridian.telephonie.Accueil.Ton
 
-/** L'accueil : quel état, quel bouton, quel texte. Aucun téléphone requis. */
+/** L'accueil, lu depuis EtatGlobal : quel état, quel bouton, quel texte. Aucun téléphone requis. */
 class AccueilTest {
-    private fun tout(
-        autorisations: List<String> = emptyList(),
-        configure: Boolean = true,
-        reconnexion: String? = null,
-        preparation: String? = null,
-        enregistreur: Boolean = true,
+    private fun etat(
+        permissions: Boolean = true,
         batterie: Boolean = true,
+        demon: EtatDemon = EtatDemon.VIVANT,
+        configure: Boolean = true,
+        reconnexion: Boolean = false,
+        crmPret: Boolean = true,
+    ) = EtatGlobalCalcul.calculer(Entrees(permissions, batterie, demon, configure, reconnexion, crmPret, dernierEnvoiMs = null))
+
+    private fun accueil(
+        etat: EtatGlobal = etat(),
+        manquantes: List<String> = emptyList(),
         envois: List<Accueil.Envoi> = listOf(Accueil.Envoi("18:40", "Appel")),
-    ) = Entree(autorisations, configure, reconnexion, preparation, "veridian-4", enregistreur, batterie, envois)
+    ) = Accueil.Entree(etat, manquantes, "veridian-4", envois)
 
     @Test
-    fun toutFonctionneQuandRienNeManque() {
-        val v = Accueil.decrire(tout())
+    fun toutFonctionneQuandEtatGlobalEstSansProbleme() {
+        val v = Accueil.decrire(accueil())
         assertEquals(Ton.OK, v.ton)
         assertEquals("Tout fonctionne", v.titre)
-        assertNull(v.action)
-        assertNull(v.libelleAction)
+        assertEquals(null, v.action)
         assertEquals(0, v.aRegler)
-        assertEquals(Signe.OK, v.cartes[0].signe)
+        assertEquals("Actif ✓", v.cartes[1].texte)
         assertEquals("Connecté à veridian-4 ✓", v.cartes[2].texte)
     }
 
     @Test
-    fun uneAutorisationDonneSonBoutonDemandeSysteme() {
-        val v = Accueil.decrire(tout(autorisations = listOf("journal d'appels")))
+    fun uneAutorisationManquanteDonneLeBoutonDeDemandeSysteme() {
+        val v = Accueil.decrire(accueil(etat = etat(permissions = false), manquantes = listOf("journal d'appels")))
         assertEquals(Ton.A_REGLER, v.ton)
         assertEquals("1 chose à régler", v.titre)
         assertEquals(Action.AUTORISER, v.action)
-        assertEquals("Autoriser", v.libelleAction)
+        assertEquals("Accorder les autorisations", v.libelleAction)
         assertTrue(v.detail.contains("journal d'appels"))
     }
 
     @Test
-    fun leCrmDeconnectepasseAvantLesAutorisations() {
-        val v = Accueil.decrire(tout(autorisations = listOf("SMS"), reconnexion = "jeton refusé"))
+    fun lesReglagesGardentLOrdreDEtatGlobal() {
+        // Démon arrêté et CRM à reconnecter : EtatGlobal range le démon avant le CRM, l accueil le suit.
+        val v = Accueil.decrire(accueil(etat = etat(demon = EtatDemon.MORT, reconnexion = true)))
         assertEquals("2 choses à régler", v.titre)
-        assertEquals(Action.CONNECTER, v.action)
-        assertEquals("Se reconnecter à Twenty", v.libelleAction)
-        assertEquals(Signe.ATTENTION, v.cartes[2].signe)
+        assertEquals(Action.MISE_EN_ROUTE, v.action)
         assertEquals("Nouvelle connexion nécessaire", v.cartes[2].texte)
+        assertEquals(Signe.ATTENTION, v.cartes[2].signe)
     }
 
     @Test
-    fun uneAppPasEncoreActiveCotéCrmProposeReessayer() {
-        val v = Accueil.decrire(tout(preparation = "Twenty n'a pas encore activé l'app."))
+    fun uneReconnexionAuCrmProposeSaConnexion() {
+        val v = Accueil.decrire(accueil(etat = etat(reconnexion = true)))
+        assertEquals(Action.CONNECTER, v.action)
+        assertEquals("Se reconnecter à Twenty", v.libelleAction)
+    }
+
+    @Test
+    fun unCrmQuiNeRepondPasProposeReessayer() {
+        val v = Accueil.decrire(accueil(etat = etat(crmPret = false)))
         assertEquals(Action.REESSAYER, v.action)
-        assertEquals("Twenty n'a pas encore activé l'app.", v.detail)
+        assertEquals("Réessayer", v.libelleAction)
+        assertEquals("Votre CRM ne répond pas", v.cartes[2].texte)
     }
 
     @Test
     fun sansConnexionOnProposeDAbordLaConnexion() {
-        val v = Accueil.decrire(tout(configure = false, enregistreur = false))
+        val v = Accueil.decrire(accueil(etat = etat(configure = false)))
         assertEquals(Action.CONNECTER, v.action)
         assertEquals("Se connecter à Twenty", v.libelleAction)
-        assertEquals(2, v.aRegler)
         assertEquals("Pas encore connecté", v.cartes[2].texte)
     }
 
     @Test
-    fun enregistreurPasEnRouteProposeSaMiseEnRoute() {
-        val v = Accueil.decrire(tout(enregistreur = false))
+    fun enregistreurArreteProposeSaRelance() {
+        val v = Accueil.decrire(accueil(etat = etat(demon = EtatDemon.MORT)))
         assertEquals(Action.MISE_EN_ROUTE, v.action)
-        assertEquals("Mettre en route", v.libelleAction)
-        assertEquals("Pas en route", v.cartes[1].texte)
+        assertEquals("Relancer l'enregistrement", v.libelleAction)
+        assertEquals("Arrêté", v.cartes[1].texte)
         assertEquals(Signe.ATTENTION, v.cartes[1].signe)
     }
 
     @Test
+    fun enregistreurPasEncoreVerifieEstNeutreEtNeFaitPasDeProbleme() {
+        val v = Accueil.decrire(accueil(etat = etat(demon = EtatDemon.INCONNU)))
+        assertEquals(Ton.OK, v.ton)
+        assertEquals("Pas encore vérifié", v.cartes[1].texte)
+        assertEquals(Signe.NEUTRE, v.cartes[1].signe)
+    }
+
+    @Test
     fun batterieProposeLaLevee() {
-        val v = Accueil.decrire(tout(batterie = false))
+        val v = Accueil.decrire(accueil(etat = etat(batterie = false)))
         assertEquals(Action.BATTERIE, v.action)
         assertEquals("Laisser l'app active", v.libelleAction)
     }
 
     @Test
     fun sansEnvoiLaCarteDisAucunEnvoi() {
-        val v = Accueil.decrire(tout(envois = emptyList()))
+        val v = Accueil.decrire(accueil(envois = emptyList()))
         assertEquals("Aucun envoi pour l'instant.", v.cartes[0].texte)
         assertEquals(Signe.NEUTRE, v.cartes[0].signe)
-        assertEquals(Ton.OK, v.ton)
     }
 
     @Test
     fun lesTroisDerniersEnvoisSeulementAvecLaCoche() {
         val envois = (1..5).map { Accueil.Envoi("18:0$it", "Appel") }
-        val texte = Accueil.decrire(tout(envois = envois)).cartes[0].texte
+        val texte = Accueil.decrire(accueil(envois = envois)).cartes[0].texte
         assertEquals(3, texte.lines().size)
         assertTrue(texte.lines().all { it.endsWith("✓") })
     }
@@ -105,9 +121,11 @@ class AccueilTest {
     fun aucunJargonDansLesTextesAffiches() {
         val interdits = Regex("\\b(démon|demon|manifeste|adb|port|file|shell|daemon|socket)\\b", RegexOption.IGNORE_CASE)
         val scenarios = listOf(
-            tout(),
-            tout(autorisations = listOf("SMS"), reconnexion = "x", enregistreur = false, batterie = false),
-            tout(configure = false, preparation = "Twenty n'a pas encore activé l'app."),
+            accueil(),
+            accueil(etat = etat(permissions = false, batterie = false, demon = EtatDemon.MORT, reconnexion = true),
+                manquantes = listOf("SMS et MMS")),
+            accueil(etat = etat(configure = false)),
+            accueil(etat = etat(crmPret = false)),
         )
         for (e in scenarios) {
             val v = Accueil.decrire(e)

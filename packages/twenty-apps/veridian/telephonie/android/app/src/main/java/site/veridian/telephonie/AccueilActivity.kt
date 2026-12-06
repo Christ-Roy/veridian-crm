@@ -10,12 +10,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import site.veridian.telephonie.capture.Appairage
 import site.veridian.telephonie.capture.MiseEnRouteActivity
 import java.io.File
 
@@ -49,20 +47,14 @@ class AccueilActivity : Activity() {
         }
     }
 
+    /** L'état unique (EtatGlobal) plus ce que l'écran affiche en plus : quelles autorisations, quel CRM, les derniers envois. */
     private fun entree(): Accueil.Entree {
-        val s = Synchro.de(this)
-        val r = s.reglages
-        val prep = s.preparation.message()
-        val manquantes = permissionsVoulues().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-            .mapNotNull { LIBELLES[it] }.distinct()
+        val r = Synchro.de(this).reglages
         return Accueil.Entree(
-            autorisationsManquantes = manquantes,
-            crmConfigure = r.configure,
-            crmReconnexion = r.reconnexion,
-            crmPreparation = if (r.configure && r.reconnexion == null && prep.isNotEmpty()) prep else null,
+            etat = lireEtatGlobal(this),
+            autorisationsManquantes = permissionsVoulues().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                .mapNotNull { LIBELLES[it] }.distinct(),
             crmNom = r.url?.let { Uri.parse(it).host?.substringBefore('.') },
-            enregistreurActif = r.jemrecPresent || Appairage.estConnecte(),
-            batterieLibre = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
             derniersEnvois = derniersEnvois(),
         )
     }

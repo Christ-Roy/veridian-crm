@@ -1,9 +1,9 @@
 package site.veridian.telephonie
 
 /**
- * Ce que dit l'écran d'accueil, en logique pure (testée sur le JVM, sans Android) : un seul état, une seule action.
- * Vocabulaire d'artisan : ni « démon », ni « manifeste », ni « port », ni « file », ni « adb ».
- * L'écran lit les états réels (autorisations, CRM, enregistreur, batterie) et ne décide rien d'autre ici.
+ * Ce que dit l'écran d'accueil, en logique pure (testée sur le JVM, sans Android). Tout vient de [EtatGlobal] : chaque
+ * problème y arrive avec sa réparation, et l'écran n'invente rien. Vocabulaire d'artisan : ni « démon », ni
+ * « manifeste », ni « port », ni « file », ni « adb ».
  */
 object Accueil {
     enum class Ton { OK, A_REGLER }
@@ -18,17 +18,13 @@ object Accueil {
     data class Envoi(val heure: String, val quoi: String)
 
     /**
-     * Les faits lus sur le téléphone. `autorisationsManquantes` est déjà en français lisible (« journal d'appels »).
-     * `crmPreparation` : message quand le CRM n'a pas encore activé l'app (appels retenus), sinon null.
+     * [etat] : l'état unique de l'app (EtatGlobal). [autorisationsManquantes] : libellés lisibles (« journal d'appels »),
+     * lus ici puisque EtatGlobal dit seulement « des autorisations manquent ». [crmNom] : « veridian-4 ».
      */
     data class Entree(
+        val etat: EtatGlobal,
         val autorisationsManquantes: List<String>,
-        val crmConfigure: Boolean,
-        val crmReconnexion: String?,
-        val crmPreparation: String?,
         val crmNom: String?,
-        val enregistreurActif: Boolean,
-        val batterieLibre: Boolean,
         val derniersEnvois: List<Envoi>,
     )
 
@@ -48,21 +44,22 @@ object Accueil {
         val cartes: List<Carte>,
     )
 
-    /** Tous les problèmes, dans l'ordre où ils se règlent : sans connexion au CRM, rien ne part, donc d'abord. */
-    fun reglages(e: Entree): List<Reglage> = buildList {
-        when {
-            !e.crmConfigure -> add(Reglage("Connectez l'app à votre Twenty pour que les appels et SMS y arrivent.",
-                "Se connecter à Twenty", Action.CONNECTER))
-            e.crmReconnexion != null -> add(Reglage("Twenty demande une nouvelle connexion. Rien n'est perdu : " +
-                "les appels attendent sur le téléphone.", "Se reconnecter à Twenty", Action.CONNECTER))
-            e.crmPreparation != null -> add(Reglage(e.crmPreparation, "Réessayer", Action.REESSAYER))
+    /** Les problèmes d'EtatGlobal, dans son ordre (le CRM d'abord), traduits en bouton. */
+    fun reglages(e: Entree): List<Reglage> = e.etat.problemes.map { p ->
+        val crm = e.etat.crm
+        when (p.reparation) {
+            Reparation.AUTORISATIONS -> Reglage(
+                if (e.autorisationsManquantes.isEmpty()) p.titre
+                else "${p.titre}. À autoriser : ${e.autorisationsManquantes.joinToString(", ")}.",
+                p.reparation.libelle, Action.AUTORISER)
+            Reparation.DEMON -> Reglage(p.titre, "Relancer l'enregistrement", Action.MISE_EN_ROUTE)
+            Reparation.BATTERIE -> Reglage(p.titre, "Laisser l'app active", Action.BATTERIE)
+            Reparation.CRM -> when (crm) {
+                EtatCrm.INJOIGNABLE -> Reglage(p.titre, "Réessayer", Action.REESSAYER)
+                EtatCrm.NON_CONFIGURE -> Reglage(p.titre, "Se connecter à Twenty", Action.CONNECTER)
+                else -> Reglage(p.titre, "Se reconnecter à Twenty", Action.CONNECTER)
+            }
         }
-        if (e.autorisationsManquantes.isNotEmpty()) add(Reglage(
-            "Autorisez l'accès à : ${e.autorisationsManquantes.joinToString(", ")}.", "Autoriser", Action.AUTORISER))
-        if (!e.enregistreurActif) add(Reglage("L'enregistrement des appels n'est pas en route.",
-            "Mettre en route", Action.MISE_EN_ROUTE))
-        if (!e.batterieLibre) add(Reglage("Android peut arrêter l'app quand l'écran est éteint.",
-            "Laisser l'app active", Action.BATTERIE))
     }
 
     fun decrire(e: Entree): Verdict {
@@ -90,23 +87,16 @@ object Accueil {
             else e.derniersEnvois.take(3).joinToString("\n") { "${it.heure}  ·  ${it.quoi}  ✓" },
             if (e.derniersEnvois.isEmpty()) Signe.NEUTRE else Signe.OK,
         ),
-        Carte(
-            "Enregistrement des appels",
-            if (e.enregistreurActif) "Actif ✓" else "Pas en route",
-            if (e.enregistreurActif) Signe.OK else Signe.ATTENTION,
-        ),
-        Carte(
-            "Connexion au CRM",
-            when {
-                !e.crmConfigure -> "Pas encore connecté"
-                e.crmReconnexion != null -> "Nouvelle connexion nécessaire"
-                e.crmNom != null -> "Connecté à ${e.crmNom} ✓"
-                else -> "Connecté ✓"
-            },
-            when {
-                !e.crmConfigure || e.crmReconnexion != null -> Signe.ATTENTION
-                else -> Signe.OK
-            },
-        ),
+        when (e.etat.demon) {
+            EtatDemon.VIVANT -> Carte("Enregistrement des appels", "Actif ✓", Signe.OK)
+            EtatDemon.MORT -> Carte("Enregistrement des appels", "Arrêté", Signe.ATTENTION)
+            EtatDemon.INCONNU -> Carte("Enregistrement des appels", "Pas encore vérifié", Signe.NEUTRE)
+        },
+        when (e.etat.crm) {
+            EtatCrm.CONNECTE -> Carte("Connexion au CRM", "Connecté à ${e.crmNom ?: "votre CRM"} ✓", Signe.OK)
+            EtatCrm.NON_CONFIGURE -> Carte("Connexion au CRM", "Pas encore connecté", Signe.ATTENTION)
+            EtatCrm.RECONNEXION -> Carte("Connexion au CRM", "Nouvelle connexion nécessaire", Signe.ATTENTION)
+            EtatCrm.INJOIGNABLE -> Carte("Connexion au CRM", "Votre CRM ne répond pas", Signe.ATTENTION)
+        },
     )
 }
