@@ -161,8 +161,9 @@ class MiseEnRouteActivity : Activity() {
                     ?: R.string.mise_appairage_port_absent), petit = true)
                 if (mdnsEchoue && portAppairage == null) texte(getString(R.string.mise_appairage_mdns_echec), gras = true)
                 texte(getString(R.string.mise_appairage_manuel_aide), petit = true)
-                champIp = champ(getString(R.string.mise_appairage_ip_indice), ipTape,
-                    InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+                // Texte normal : le clavier décimal ne laisse pas taper le point de l'adresse (vu sur émulateur, « 10.0216 »).
+                // La validation IPv4 reste faite au moment d'associer (Decisions).
+                champIp = champ(getString(R.string.mise_appairage_ip_indice), ipTape, InputType.TYPE_CLASS_TEXT)
                 champPort = champ(getString(R.string.mise_appairage_port_indice), portTape, InputType.TYPE_CLASS_NUMBER)
                 champCode = champ(getString(R.string.mise_appairage_code), codeTape, InputType.TYPE_CLASS_NUMBER)
                 bouton(getString(R.string.mise_associer)) { associer() }
