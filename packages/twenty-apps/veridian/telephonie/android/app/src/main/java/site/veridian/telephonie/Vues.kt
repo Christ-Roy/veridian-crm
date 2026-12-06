@@ -31,6 +31,8 @@ class Vues(private val ctx: Context) {
         }
         val defilement = ScrollView(ctx).apply {
             setBackgroundColor(FOND)
+            // Android 15 et plus (targetSdk 36) : l'écran passe sous la barre d'état. Cette marge garde le titre visible.
+            fitsSystemWindows = true
             isFillViewport = true
             addView(colonne, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
