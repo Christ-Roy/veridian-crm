@@ -75,7 +75,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         // Le processus de JemRec, par le shell : seulement quand JemRec est l'enregistreur (surveillance de la coexistence).
         val parShell: Boolean? = if (installe && choix == Qui.JEMREC) lireShell() else null
         val notreRepond = DaemonClient.ping() != null
-        val choisi = Coexistence.decider(installe, parPort, notreRepond, parShell == true)
+        val choisi = Coexistence.decider(installe, parPort, notreRepond, parShell == true, appelNotreEnCours = appelNotre)
         choix = choisi.qui
         when (choisi.qui) {
             Qui.JEMREC -> verifierJemrec(parShell, port, origine, choisi)
@@ -119,6 +119,8 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
             // Notre démon a pu être mis en arrêt pendant un enregistrement par JemRec : il reprend.
             if (DaemonClient.mode(ctx, 1) !is Lecture.Ok) Journal.log("enregistrement : notre démon ne confirme pas son mode automatique")
         }
+        // Un appel commencé avec notre démon en marche reste le nôtre jusqu'à sa fin (Coexistence).
+        if (repond && appelEnCours) appelNotre = true
         if (repond) {
             poser(true, "actif (notre démon, port ${Identite.PORT_DEMON})", origine)
         } else {
@@ -180,8 +182,14 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
 
     private var debutAppel = 0L
 
+    /** Un appel est en cours, et notre démon l'enregistre : il n'est jamais coupé ni relancé pour cet appel. */
+    @Volatile private var appelEnCours = false
+    @Volatile private var appelNotre = false
+
     fun appelCommence() {
         debutAppel = System.currentTimeMillis()
+        appelEnCours = true
+        appelNotre = false
         verifier("appel commencé")
     }
 
@@ -189,6 +197,8 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
     fun appelFini() {
         val depuisMs = (if (debutAppel > 0) debutAppel else System.currentTimeMillis()) - 120_000
         debutAppel = 0
+        appelEnCours = false
+        appelNotre = false
         // Rien n'a encore été décidé : pas de contrôle à faire.
         if (choix == null) return
         handler.postDelayed({ fil.execute { controlerFichiers(depuisMs) } }, 150_000)

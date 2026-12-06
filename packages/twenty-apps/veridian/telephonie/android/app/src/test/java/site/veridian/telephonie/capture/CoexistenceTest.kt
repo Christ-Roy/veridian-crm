@@ -84,4 +84,38 @@ class CoexistenceTest {
                 assertFalse("notre démon en marche pendant que JemRec enregistre", jemrec && notre && !x.couperNotre)
             }
     }
+
+    /** Un appel que notre démon enregistre reste le nôtre : JemRec qui démarre en cours d'appel ne nous coupe pas. */
+    @Test
+    fun jemrecDemarrePendantUnAppelQueNousEnregistrons() {
+        assertEquals(Choix(Qui.NOTRE, lancerNotre = false, couperNotre = false),
+            Coexistence.decider(jemrecInstalle = true, jemrecDemonRepond = true, notreDemonRepond = true,
+                jemrecEnregistre = true, appelNotreEnCours = true))
+    }
+
+    /** Notre démon qui ne répond plus pendant notre appel n'est pas relancé au milieu de l'appel. */
+    @Test
+    fun pendantUnAppelQueNousEnregistronsNiLancementNiCoupure() {
+        assertEquals(Choix(Qui.NOTRE, lancerNotre = false, couperNotre = false),
+            Coexistence.decider(jemrecInstalle = false, jemrecDemonRepond = false, notreDemonRepond = false,
+                jemrecEnregistre = false, appelNotreEnCours = true))
+    }
+
+    /** JemRec déjà actif avant l'appel, notre démon qui répond : JemRec enregistre, nous passons en arrêt. */
+    @Test
+    fun jemrecDejaActifAvantLAppelNousCoupons() {
+        assertEquals(Choix(Qui.JEMREC, lancerNotre = false, couperNotre = true),
+            Coexistence.decider(jemrecInstalle = true, jemrecDemonRepond = true, notreDemonRepond = true,
+                jemrecEnregistre = false, appelNotreEnCours = false))
+    }
+
+    /** Sur les seize combinaisons, pendant un appel que nous enregistrons : toujours nous, jamais de coupure. */
+    @Test
+    fun pendantUnAppelQueNousEnregistronsSeizeCombinaisons() {
+        for (installe in listOf(false, true)) for (port in listOf(false, true))
+            for (notre in listOf(false, true)) for (shell in listOf(false, true)) {
+                val x = Coexistence.decider(installe, port, notre, shell, appelNotreEnCours = true)
+                assertEquals(Choix(Qui.NOTRE, lancerNotre = false, couperNotre = false), x)
+            }
+    }
 }

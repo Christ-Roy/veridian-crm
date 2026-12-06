@@ -15,14 +15,11 @@ data class Choix(val qui: Qui, val lancerNotre: Boolean, val couperNotre: Boolea
 /**
  * Règle pure, sans Android ni réseau : testée sur la JVM (CoexistenceTest).
  *
- * Priorité à celui qui enregistre déjà. JemRec, quand il enregistre, ne se laisse pas arrêter par nous (aucune
- * commande vers son démon), donc c'est notre démon qui s'efface. Un démon de JemRec qui répond compte comme « il
- * enregistre » : sans lecture de son mode, on suppose le pire, et on ne fait jamais deux enregistrements.
- *
- *  1. JemRec installé et enregistre (démon qui répond, ou processus vu) : JemRec, pas de lancement ; si notre démon
- *     répond, il passe en mode arrêté.
- *  2. Sinon, notre démon répond : nous, en mode automatique, sans relancer.
- *  3. Sinon, personne ne tient l'enregistrement : nous, on lance notre démon.
+ * Celui qui a commencé l'appel le garde jusqu'à sa fin ; l'autre n'enregistre pas cet appel. Donc :
+ *  - un appel que notre démon enregistre ([appelNotreEnCours]) reste le nôtre : JemRec qui apparaît en cours d'appel
+ *    ne nous arrête pas et ne nous fait pas relancer ; on ne touche pas à notre démon ;
+ *  - hors de cet appel, JemRec présent (port, ou processus vu) l'emporte : notre démon passe en mode arrêté, sans
+ *    relance ; JemRec absent : nous, en lançant notre démon si personne ne répond.
  *
  * [jemrecEnregistre] : le processus de JemRec est vu par le shell de l'app.
  * [jemrecDemonRepond] : le port de JemRec (28472) accepte une connexion.
@@ -33,7 +30,9 @@ object Coexistence {
         jemrecDemonRepond: Boolean,
         notreDemonRepond: Boolean,
         jemrecEnregistre: Boolean,
+        appelNotreEnCours: Boolean = false,
     ): Choix {
+        if (appelNotreEnCours) return Choix(Qui.NOTRE, lancerNotre = false, couperNotre = false)
         val jemrec = jemrecInstalle && (jemrecDemonRepond || jemrecEnregistre)
         return when {
             jemrec -> Choix(Qui.JEMREC, lancerNotre = false, couperNotre = notreDemonRepond)
