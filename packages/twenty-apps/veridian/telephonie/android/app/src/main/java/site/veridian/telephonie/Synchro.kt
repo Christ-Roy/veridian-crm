@@ -130,13 +130,22 @@ class Synchro private constructor(val ctx: Context) {
         var enfiles = 0
         var max = curseur
         val seuil = reglages.historiqueDepuisMs
+        val exclus = NonSuivi.liste(ctx)
+        var ecartes = 0
         for (v in voulus) {
             val ms = Instant.parse((v["debutLe"] ?: v["envoyeLe"]) as String).toEpochMilli()
             if (flux != Flux.MESSAGERIE && ms > max) max = ms
             if (seuil > 0 && ms < seuil) continue
+            // « Ne pas suivre » : avant la file. Rien ne part, et un appel exclu n'évince pas notre enregistrement sans l'effacer.
+            if (NonSuivi.exclu(v["numero"], exclus)) {
+                ecartes++
+                if (flux == Flux.APPELS) NonSuivi.effacerEnregistrements(reglages.dossierEnregistrements, ms)
+                continue
+            }
             val empreinte = Contrat.sha1(VERSION_PLAN + Json.canonique(v))
             if (base.enfiler(flux.pluriel, v["idSource"] as String, flux.nom, Json.texte(v), empreinte, Contrat.dateEvenement(v), d.signale)) enfiles++
         }
+        if (ecartes > 0) Journal.log("${flux.nom} : $ecartes écarté(s), ne pas suivre (rien ne part)")
         if (max > curseur) base.ecrire("curseur.${flux.nom}", max.toString())
         if (enfiles > 0) {
             Journal.log("${flux.nom} : ${voulus.size} lus, $enfiles en file (${System.currentTimeMillis() - debut} ms" +

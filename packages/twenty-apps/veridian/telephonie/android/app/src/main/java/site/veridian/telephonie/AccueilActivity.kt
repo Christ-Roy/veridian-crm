@@ -173,6 +173,7 @@ class AccueilActivity : Activity() {
 
         texte("Numéros inconnus du CRM : ${reglages.inconnus.libelle}. Ce qui ne part pas reste sur ce téléphone et part tout seul quand la personne est ajoutée au CRM.", petit = true)
         bouton("Choisir pour les numéros inconnus") { choisirInconnus() }
+        bouton("Ne pas suivre (contacts exclus)") { startActivity(Intent(this, NonSuiviActivity::class.java)) }
 
         // 3 bis. enregistrement des appels sans JemRec : le démon de capture, lancé par le téléphone lui-même
         section("Enregistrement des appels (sans JemRec)")
