@@ -29,7 +29,7 @@ import java.util.concurrent.Executors
 
 /**
  * Service de premier plan : tout ce qui déclenche une lecture, et rien d'autre. Aucune minuterie ne lit le
- * téléphone à vide : observateurs du journal d'appels, des SMS et des MMS, FileObserver sur JemRec, état d'appel,
+ * téléphone à vide : observateurs du journal d'appels, des SMS et des MMS, FileObserver sur nos enregistrements, état d'appel,
  * SMS reçu ; seule la messagerie vocale, close aux apps, est sondée par le shell (60 s, 5 s pendant 3 min après un
  * appel, un SMS ou une notification du téléphone). Le filet (relecture locale toutes les 30 min, empreintes : rien
  * n'est renvoyé si rien n'a changé) rattrape un observateur qui aurait manqué.
@@ -111,9 +111,10 @@ class ServiceSynchro : Service() {
 
     private fun premierPlan() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CANAL, "État de Téléphonie CRM", NotificationManager.IMPORTANCE_MIN))
+        nm.deleteNotificationChannel(CanalEtat.ID_ANCIEN)
+        nm.createNotificationChannel(NotificationChannel(CanalEtat.ID, "État de Téléphonie CRM", CanalEtat.IMPORTANCE))
         nm.createNotificationChannel(NotificationChannel(CANAL_ALERTE, "Problèmes à régler", NotificationManager.IMPORTANCE_HIGH))
-        startForeground(1, Notification.Builder(this, CANAL).setSmallIcon(android.R.drawable.sym_action_call)
+        startForeground(1, Notification.Builder(this, CanalEtat.ID).setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle("Téléphonie CRM : démarrage").setOngoing(true).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
@@ -130,7 +131,7 @@ class ServiceSynchro : Service() {
         val etat = lireEtatGlobal(this)
         val nm = getSystemService(NotificationManager::class.java)
         val ouvrir = PendingIntent.getActivity(this, 0, Intent(this, AccueilActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(1, Notification.Builder(this, CANAL).setSmallIcon(android.R.drawable.sym_action_call)
+        nm.notify(1, Notification.Builder(this, CanalEtat.ID).setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle(etat.titre()).setContentText(etat.resume())
             .setContentIntent(ouvrir).setOngoing(true).setOnlyAlertOnce(true).build())
         val signature = etat.problemes.joinToString("|") { it.titre }
@@ -171,10 +172,10 @@ class ServiceSynchro : Service() {
         }
     }
 
-    /** Les enregistrements des appels : le dossier de JemRec, et le nôtre (rapatriés du démon de capture). */
+    /** Les enregistrements des appels, rapatriés de notre démon de capture. */
     private fun surveillerEnregistrements() {
-        val dossiers = listOf(synchro.reglages.jemrec, synchro.reglages.dossierEnregistrements.also { it.mkdirs() })
-        for (dossier in dossiers) {
+        val dossier = synchro.reglages.dossierEnregistrements.also { it.mkdirs() }
+        run {
             observateursFichiers += object : FileObserver(dossier, CLOSE_WRITE or MOVED_TO) {
                 override fun onEvent(event: Int, nom: String?) {
                     if (nom == null || !nom.endsWith(".ogg")) return
@@ -185,7 +186,6 @@ class ServiceSynchro : Service() {
                 }
             }.also { it.startWatching() }
         }
-        if (!synchro.reglages.jemrec.canRead()) Journal.log("JemRec : dossier illisible (MANAGE_EXTERNAL_STORAGE à accorder)")
     }
 
     private fun surveillerReseau() {
@@ -337,7 +337,6 @@ class ServiceSynchro : Service() {
     }
 
     companion object {
-        const val CANAL = "synchro"
         const val CANAL_ALERTE = "alerte"
         const val ALERTE_ID = 2
         const val RAFALE = "site.veridian.telephonie.RAFALE"
