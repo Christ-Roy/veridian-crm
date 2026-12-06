@@ -2,7 +2,7 @@ import { setTimeout } from 'node:timers/promises';
 
 import {
   type CoreEntityCacheService,
-  MEMOIZER_TTL_MS,
+  CORE_ENTITY_CACHE_VERSION_WINDOW_MS,
 } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
 import { type CoreEntityCacheKeyName } from 'src/engine/core-entity-cache/types/core-entity-cache-key.type';
 
@@ -21,5 +21,5 @@ export const settleCoreEntityCache = async (
     await coreEntityCacheService.invalidate(cacheKeyName, entityId);
   }
 
-  await setTimeout(MEMOIZER_TTL_MS);
+  await setTimeout(CORE_ENTITY_CACHE_VERSION_WINDOW_MS);
 };

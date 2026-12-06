@@ -16,7 +16,7 @@ jest.mock(
 );
 jest.mock(
   'src/engine/core-entity-cache/services/core-entity-cache.service',
-  () => ({ CoreEntityCacheService: class {}, MEMOIZER_TTL_MS: 500 }),
+  () => ({ CoreEntityCacheService: class {}, CORE_ENTITY_CACHE_VERSION_WINDOW_MS: 100 }),
 );
 jest.mock('src/engine/core-modules/cache-lock/cache-lock.service', () => ({
   CacheLockService: class {},
