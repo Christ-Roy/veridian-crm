@@ -3,26 +3,22 @@ package site.veridian.telephonie
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.Gravity
-import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
+import android.widget.Toast
 import site.veridian.telephonie.capture.Onboarding
 import site.veridian.telephonie.capture.Onboarding.Etape
 
-/** Mise en route au premier lancement : chaque autorisation vérifiée en direct, coche ou bouton « Activer ». */
+/** Mise en route pas à pas : chaque autorisation vérifiée en direct, « Fait » ou « Activer ». Logique inchangée. */
 class OnboardingActivity : Activity() {
+    private lateinit var v: Vues
     private lateinit var racine: LinearLayout
-    private val demandees = mutableMapOf<Int, Boolean>()
 
     private val permissions = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,
         Manifest.permission.RECEIVE_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_CONTACTS,
@@ -31,14 +27,16 @@ class OnboardingActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        racine = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 48, 48, 48) }
-        setContentView(ScrollView(this).apply { addView(racine) })
+        v = Vues(this)
+        val (defilement, colonne) = v.page()
+        racine = colonne
+        setContentView(defilement)
     }
 
     override fun onResume() { super.onResume(); afficher() }
 
     private fun etat() = Onboarding.Etat(
-        permissions = permissions.all { checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED },
+        permissions = permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED },
         fichiers = Environment.isExternalStorageManager(),
         batterie = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
         miseAJour = packageManager.canRequestPackageInstalls(),
@@ -49,13 +47,14 @@ class OnboardingActivity : Activity() {
     private fun afficher() {
         racine.removeAllViews()
         val etat = etat()
-        titre("Mise en route")
-        texte(if (Onboarding.complet(etat)) "Tout est prêt. Les appels et SMS partent au CRM sans rien faire."
-            else "Quelques autorisations restent à donner. Touchez « Activer » : l'écran correspondant s'ouvre.")
-        for (e in Etape.values()) carte(e, etat)
-        if (Onboarding.complet(etat)) {
-            bouton("Tester la connexion au CRM") { tester() }
-            bouton("Terminer") { finish() }
+        val complet = Onboarding.complet(etat)
+        racine.addView(v.ligne(v.titre("Mise en route"), v.petitBouton("Retour") { finish() }))
+        racine.addView(v.texte(if (complet) "Tout est prêt. Les appels et SMS partent au CRM sans rien faire."
+            else "Quelques réglages restent à faire. Touchez « Activer » : l'écran correspondant s'ouvre.", gris = true))
+        for (e in Etape.entries) carte(e, etat)
+        if (complet) {
+            racine.addView(v.bouton("Tester la connexion au CRM") { tester() })
+            racine.addView(v.bouton("Terminer", plein = false) { finish() })
         }
     }
 
@@ -76,29 +75,25 @@ class OnboardingActivity : Activity() {
             Etape.ENREGISTREUR -> "Enregistreur des appels" to "JemRec, ou notre enregistreur après une association (voir la notice)."
             Etape.CRM -> "Connexion à votre Twenty" to "Se connecter avec Twenty, dans le navigateur."
         }
-        val carte = MaterialCardView(this).apply {
-            radius = 24f; cardElevation = 2f; setContentPadding(32, 24, 32, 24)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 24, 0, 0) }
-        }
-        val ligne = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        ligne.addView(TextView(this).apply { text = (if (ok) "✓  " else "○  ") + titre; textSize = 18f })
-        ligne.addView(TextView(this).apply { text = corps; textSize = 14f })
-        if (!ok) ligne.addView(MaterialButton(this).apply { text = "Activer"; setOnClickListener { activer(e) } })
-        carte.addView(ligne)
-        racine.addView(carte)
+        val conteneur = v.carte(racine, fond = if (ok) Vues.VERT_FOND else Vues.BLANC)
+        conteneur.addView(v.ligne(
+            v.texte(titre, gras = true),
+            if (ok) v.puce("Fait", Vues.VERT_FOND, Vues.VERT) else v.puce("À faire", Vues.ORANGE_FOND, Vues.ORANGE)))
+        conteneur.addView(v.texte(corps, petit = true, gris = true))
+        if (!ok) conteneur.addView(v.bouton("Activer") { activer(e) })
     }
 
     private fun activer(e: Etape) {
         when (e) {
             Etape.PERMISSIONS -> {
-                val a = permissions.filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+                val a = permissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
                 requestPermissions(a.toTypedArray(), CODE_PERMISSIONS)
             }
             Etape.FICHIERS -> startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
             Etape.BATTERIE -> startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
             Etape.MISES_A_JOUR -> startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             Etape.ENREGISTREUR -> startActivity(Intent(this, site.veridian.telephonie.capture.MiseEnRouteActivity::class.java))
-            Etape.CRM -> startActivity(Intent(this, AccueilActivity::class.java))
+            Etape.CRM -> startActivity(Intent(this, ConnexionActivity::class.java))
         }
     }
 
@@ -113,15 +108,9 @@ class OnboardingActivity : Activity() {
                 Synchro.de(this).acces.jeton()
                 "Connexion au CRM prouvée : le jeton est valide."
             } catch (e: Exception) { "Connexion non prouvée : ${e.message}" }
-            runOnUiThread { toast(texte) }
+            runOnUiThread { Toast.makeText(this, texte, Toast.LENGTH_LONG).show() }
         }.start()
     }
-
-    private fun toast(t: String) = android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show()
-
-    private fun titre(t: String) = racine.addView(TextView(this).apply { text = t; textSize = 24f; gravity = Gravity.START })
-    private fun texte(t: String) = racine.addView(TextView(this).apply { text = t; textSize = 15f; setPadding(0, 16, 0, 16) })
-    private fun bouton(t: String, action: () -> Unit) = racine.addView(MaterialButton(this).apply { text = t; setOnClickListener { action() } })
 
     companion object { private const val CODE_PERMISSIONS = 77 }
 }

@@ -79,8 +79,14 @@
             android:exported="false"
             android:label="@string/app_name" />
 
+        <!-- Réglages (envoi, personnes, options, mises à jour, connexion, détails techniques) et connexion au CRM. -->
         <activity
-            android:name=".EtatActivity"
+            android:name=".ReglagesActivity"
+            android:exported="false"
+            android:label="@string/app_name" />
+
+        <activity
+            android:name=".ConnexionActivity"
             android:exported="false"
             android:label="@string/app_name" />
 

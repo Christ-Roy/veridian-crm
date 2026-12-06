@@ -5,6 +5,10 @@
         <item name="colorPrimary">#8A5A12</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorSecondary">#B7832F</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#2B1D0A</item>
         <item name="android:colorBackground">#FBF7EE</item>
+        <item name="android:statusBarColor">#FBF7EE</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
