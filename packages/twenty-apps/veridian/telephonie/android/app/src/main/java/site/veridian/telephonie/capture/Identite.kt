@@ -33,6 +33,10 @@ object Identite {
     /** Clé privée et certificat X.509 auto-signé, au format attendu par libadb. */
     class Cle(val prive: PrivateKey, val certificat: X509Certificate)
 
+    /** Port d'association saisi à la main (secours du mDNS), 0 ou absent = aucun. */
+    fun portManuel(ctx: Context): Int? = prefs(ctx).getInt("port_manuel", 0).takeIf { it > 0 }
+    fun posePortManuel(ctx: Context, port: Int) { prefs(ctx).edit().putInt("port_manuel", port).apply() }
+
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** 32 octets aléatoires en hexadécimal (64 caractères), créés une fois. */

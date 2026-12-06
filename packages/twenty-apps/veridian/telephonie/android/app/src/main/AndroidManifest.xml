@@ -99,6 +99,17 @@
                 android:value="Synchronisation continue des appels, SMS, MMS et messages vocaux du téléphone vers le CRM de son propriétaire, dès l'événement." />
         </service>
 
+        <!-- Association par la notification de saisie : le code tapé dans le volet arrive ici (premier plan le temps
+             de l'association, puis fin). specialUse : pas de plafond de durée. -->
+        <service
+            android:name="site.veridian.telephonie.capture.AppairageService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Association du téléphone au débogage sans fil, à la demande de l'utilisateur." />
+        </service>
+
         <!-- Transcription dans son propre processus : le modèle (880 Mo) ne fait jamais tuer la synchronisation. -->
         <service
             android:name=".ServiceTranscription"

@@ -156,6 +156,8 @@ class MiseEnRouteActivity : Activity() {
                 etapeNumero(3)
                 titre(getString(R.string.mise_appairage_titre))
                 texte(getString(R.string.mise_appairage_corps))
+                // Le volet de notifications reçoit le code : le dialogue des réglages reste ouvert dessous.
+                SaisieCodeNotification.afficher(this, getString(R.string.mise_appairage_volet))
                 bouton(getString(R.string.mise_ouvrir_options)) { ouvrirOptions() }
                 vuePort = texte(getString(portAppairage?.let { R.string.mise_appairage_port_trouve }
                     ?: R.string.mise_appairage_port_absent), petit = true)
@@ -233,21 +235,19 @@ class MiseEnRouteActivity : Activity() {
         if (!Decisions.codeValide(code)) {
             erreur = getString(R.string.mise_appairage_format); afficher(); return
         }
-        val manuel = ip.isNotEmpty() || portSaisi.isNotEmpty()
-        val hote: String
-        val port: Int
-        if (manuel) {
-            if (!Decisions.ipv4Valide(ip) || !Decisions.portValide(portSaisi)) {
+        // Toujours ce téléphone (127.0.0.1) : le port d'association est sur l'appareil lui-même. Le port saisi sert de secours
+        // au mDNS ; l'adresse IP affichée n'est plus demandée.
+        val port: Int = if (portSaisi.isNotEmpty()) {
+            if (!Decisions.portValide(portSaisi)) {
                 erreur = getString(R.string.mise_appairage_manuel_format); afficher(); return
             }
-            hote = ip
-            port = portSaisi.toInt()
+            portSaisi.toInt().also { Identite.posePortManuel(this, it) }
         } else {
-            port = portAppairage ?: run {
+            portAppairage ?: run {
                 erreur = getString(R.string.mise_appairage_pas_de_port); afficher(); return
             }
-            hote = Appairage.HOTE
         }
+        val hote = Appairage.HOTE
         enCours = true
         erreur = null
         afficher()

@@ -23,6 +23,7 @@
     <string name="mise_debogage_wifi">Le Wi-Fi n\'est pas allumé. Allumez-le, puis continuez.</string>
     <string name="mise_debogage_pas_encore">Le débogage sans fil n\'est pas encore activé.</string>
 
+    <string name="mise_appairage_volet">Ouvrez « Associer l\'appareil avec un code » dans Débogage sans fil. Puis tirez ce volet par-dessus et tapez le code à 6 chiffres dans « Taper le code ».</string>
     <string name="mise_appairage_titre">Associer le téléphone à lui-même</string>
     <string name="mise_appairage_corps">Dans Débogage sans fil, touchez « Associer l\'appareil avec un code ». Android affiche alors un code à 6 chiffres. Tapez-le ci-dessous : c\'est la seule saisie de l\'installation.</string>
     <string name="mise_appairage_port_trouve">Le dialogue est ouvert, le port est trouvé. Vous pouvez taper le code.</string>
