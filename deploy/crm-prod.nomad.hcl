@@ -18,7 +18,7 @@ variable "noeud_provider" {
 
 variable "image_tag" {
   type    = string
-  default = "staging-4aa7eb7" # 05/12/2026 : sécu VER-266 dompurify 3.5.0 (CVE-2026-144292), CI verte
+  default = "staging-263fbfe" # 06/12/2026 : révocation propagée à toutes les copies (cache de workspace et d'entités, règlement de suspension), A/B latence OK, CI verte
 }
 
 # Adresses fixes. Aucune ne vient d'un nomadService : le gabarit se rend sans attendre l'enregistrement.
