@@ -18,7 +18,7 @@ variable "noeud_provider" {
 
 variable "image_tag" {
   type    = string
-  default = "staging-263fbfe" # 06/12/2026 : révocation propagée à toutes les copies (cache de workspace et d'entités, règlement de suspension), A/B latence OK, CI verte
+  default = "staging-a8be13c" # 07/12/2026 : engine.io 6.6.13 (dépendances), révocation propagée, CI verte, staging OK
 }
 
 # Adresses fixes. Aucune ne vient d'un nomadService : le gabarit se rend sans attendre l'enregistrement.
