@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-a8be13c" # 07/12/2026 : engine.io 6.6.13 (dépendances), révocation propagée, CI verte
+  default = "staging-96eda94" # 09/12/2026 : unzipper 0.12.5 (CVE-2026-59972), CI verte
 }
 
 variable "redis_port" {
