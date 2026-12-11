@@ -1,6 +1,9 @@
-# Copie du modèle ci-commun (modeles/appel-fusion.yml). La logique vit dans le dépôt PUBLIC Christ-Roy/fusion-dependabot
-# via le relais Christ-Roy/ci-commun. Ne rien réécrire ici.
-# workflow_run lit la version de CE fichier sur la branche par défaut (main) : il doit y être pour se déclencher.
+# Fusion automatique des PR Dependabot patch et mineures quand la CI de la PR est entièrement verte (chantier « patch
+# auto », 11/12/2026). La logique vit dans le dépôt PUBLIC Christ-Roy/fusion-dependabot : ne rien recopier ici.
+# Appel DIRECT, comme notifuse-veridian : ce dépôt est public et Christ-Roy/ci-commun privé, GitHub refusait l'appel
+# (runs du 11/12 17:34, 19:05, 19:10 : 0 job, échec immédiat). Après fusion, le relais relance veridian-crm-ci sur
+# staging ; sa fin déclenche deploiement-crm (staging, puis job `promotion` vers la prod si le décideur dit oui).
+# workflow_run lit ce fichier sur la branche par défaut (staging).
 name: fusion-dependances
 on:
   workflow_run:
@@ -15,6 +18,7 @@ permissions:
 jobs:
   fusion:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && startsWith(github.event.workflow_run.head_branch, 'dependabot/')
-    uses: Christ-Roy/ci-commun/.github/workflows/fusion-dependances.yml@main
+    uses: Christ-Roy/fusion-dependabot/.github/workflows/fusion-dependances.yml@main
     with:
       ci_workflow: veridian-crm-ci.yaml   # le fichier de la CI du dépôt
+      runs_on: '["self-hosted", "veridian-jit"]'  # nos runners ; le job ne lit et n'écrit que l'API GitHub
