@@ -27,6 +27,11 @@ variable "image_tag" {
   default = "staging-a8be13c" # 07/12/2026 : engine.io 6.6.13 (dépendances), révocation propagée, CI verte
 }
 
+variable "pg_port" {
+  type    = number
+  default = 15432
+}
+
 variable "redis_port" {
   type    = number
   default = 16382
@@ -122,44 +127,6 @@ job "crm-staging" {
       }
     }
 
-    task "crm-postgres" {
-      driver = "docker"
-      lifecycle {
-        hook    = "prestart"
-        sidecar = true
-      }
-      config {
-        labels = {
-          "site.veridian.job"   = "${NOMAD_JOB_NAME}"
-          "site.veridian.group" = "${NOMAD_GROUP_NAME}"
-          "site.veridian.task"  = "${NOMAD_TASK_NAME}"
-          "site.veridian.node"  = "${node.unique.name}"
-          "site.veridian.tier"  = "saas-staging"
-          "site.veridian.app"   = "crm"
-        }
-        security_opt = ["no-new-privileges:true"]
-        image        = "postgres:16-alpine"
-        volumes      = ["/opt/veridian-staging/crm/db:/var/lib/postgresql/data"]
-      }
-      template {
-        destination = "secrets/pg.env"
-        perms       = "600"
-        env         = true
-        data        = <<EOH
-POSTGRES_USER=twenty
-POSTGRES_DB=twenty
-{{ with nomadVar "nomad/jobs/crm-staging" }}
-POSTGRES_PASSWORD={{ .POSTGRES_PASSWORD }}
-{{ end }}
-EOH
-      }
-      resources {
-        cpu        = 150
-        memory     = 128
-        memory_max = 768
-      }
-    }
-
     # Remplacé par le groupe `redis` (25/11/2026). Gardé à vide : retour arrière immédiat, aucune tâche supprimée.
     task "crm-redis" {
       driver = "docker"
@@ -210,7 +177,7 @@ EOH
         command      = "/bin/sh"
         args = [
           "-ec",
-          "for i in $(seq 1 120); do pg_isready -h 127.0.0.1 -p 5432 -U twenty && nc -z -w 3 $NOMAD_HOST_IP_http ${var.redis_port} && exit 0; sleep 1; done; exit 1",
+          "for i in $(seq 1 600); do pg_isready -h $NOMAD_HOST_IP_http -p ${var.pg_port} -U twenty && nc -z -w 3 $NOMAD_HOST_IP_http ${var.redis_port} && exit 0; sleep 1; done; exit 1",
         ]
       }
       resources {
@@ -301,7 +268,8 @@ CALENDAR_PROVIDER_GOOGLE_ENABLED=false
 EMAIL_DRIVER=logger
 # Lot D (30/11/2026) : fichiers sur Garage (S3, 3 zones), bucket crm-staging ; passerelle saine lue par le service Nomad garage-s3 (une adresse fixe a refusé la connexion le 30/11) ; retour : STORAGE_TYPE=local.
 STORAGE_TYPE=S_3
-PGHOST=127.0.0.1
+PGHOST={{ env "NOMAD_HOST_IP_http" }}
+PGPORT=${var.pg_port}
 PGUSER=twenty
 PGDATABASE=twenty
 {{ with nomadVar "nomad/jobs/crm-staging" }}
@@ -315,7 +283,7 @@ HUB_API_SECRET={{ .HUB_API_SECRET }}
 # VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
 VERIDIAN_HMAC_REQUIRE_V2=true
 PGPASSWORD={{ .POSTGRES_PASSWORD }}
-PG_DATABASE_URL=postgres://twenty:{{ .POSTGRES_PASSWORD }}@127.0.0.1:5432/twenty
+PG_DATABASE_URL=postgres://twenty:{{ .POSTGRES_PASSWORD }}@{{ env "NOMAD_HOST_IP_http" }}:${var.pg_port}/twenty
 REDIS_URL=redis://:{{ sha256Hex (printf "crm-redis-%s" .POSTGRES_PASSWORD) }}@{{ env "NOMAD_HOST_IP_http" }}:${var.redis_port}
 {{ end }}
 {{ with nomadVar "veridian/ia-identite" }}
@@ -398,7 +366,8 @@ EMAIL_DRIVER=logger
 STORAGE_TYPE=S_3
 DISABLE_DB_MIGRATIONS=true
 DISABLE_CRON_JOBS_REGISTRATION=true
-PGHOST=127.0.0.1
+PGHOST={{ env "NOMAD_HOST_IP_http" }}
+PGPORT=${var.pg_port}
 PGUSER=twenty
 PGDATABASE=twenty
 {{ with nomadVar "nomad/jobs/crm-staging" }}
@@ -409,7 +378,7 @@ STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
 STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
 STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 PGPASSWORD={{ .POSTGRES_PASSWORD }}
-PG_DATABASE_URL=postgres://twenty:{{ .POSTGRES_PASSWORD }}@127.0.0.1:5432/twenty
+PG_DATABASE_URL=postgres://twenty:{{ .POSTGRES_PASSWORD }}@{{ env "NOMAD_HOST_IP_http" }}:${var.pg_port}/twenty
 REDIS_URL=redis://:{{ sha256Hex (printf "crm-redis-%s" .POSTGRES_PASSWORD) }}@{{ env "NOMAD_HOST_IP_http" }}:${var.redis_port}
 {{ end }}
 {{ with nomadVar "veridian/ia-identite" }}
@@ -424,6 +393,71 @@ EOH
         memory_max = 1536
       }
     }
+  }
+
+  # Base dans son PROPRE groupe (11/12/2026, arbitrage coordinateur) : un déploiement de l'image ne doit plus remplacer
+  # la base. Même volume hôte qu'avant ; le serveur la joint par l'adresse du nœud (port statique var.pg_port), comme redis.
+  group "db" {
+    count = 1
+
+    constraint {
+      attribute = "${meta.provider}"
+      value     = "dragonair"
+    }
+
+    reschedule {
+      attempts  = 0
+      unlimited = false
+    }
+
+    restart {
+      attempts = 10
+      interval = "15m"
+      delay    = "2s"
+      mode     = "delay"
+    }
+
+    network {
+      mode = "bridge"
+      port "pg" {
+        static = var.pg_port
+        to     = 5432
+      }
+    }
+
+        task "crm-postgres" {
+        driver = "docker"
+        config {
+          labels = {
+            "site.veridian.job"   = "${NOMAD_JOB_NAME}"
+            "site.veridian.group" = "${NOMAD_GROUP_NAME}"
+            "site.veridian.task"  = "${NOMAD_TASK_NAME}"
+            "site.veridian.node"  = "${node.unique.name}"
+            "site.veridian.tier"  = "saas-staging"
+            "site.veridian.app"   = "crm"
+          }
+          security_opt = ["no-new-privileges:true"]
+          image        = "postgres:16-alpine"
+          volumes      = ["/opt/veridian-staging/crm/db:/var/lib/postgresql/data"]
+        }
+        template {
+          destination = "secrets/pg.env"
+          perms       = "600"
+          env         = true
+          data        = <<EOH
+  POSTGRES_USER=twenty
+  POSTGRES_DB=twenty
+  {{ with nomadVar "nomad/jobs/crm-staging" }}
+  POSTGRES_PASSWORD={{ .POSTGRES_PASSWORD }}
+  {{ end }}
+  EOH
+        }
+        resources {
+          cpu        = 150
+          memory     = 128
+          memory_max = 768
+        }
+      }
   }
 
   # Redis à la forme exacte de la prod (groupe à part, sans canari) : une répétition en staging mesure ce que la prod vivra.
