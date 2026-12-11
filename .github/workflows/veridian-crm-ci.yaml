@@ -208,8 +208,12 @@ jobs:
         run: |
           set -euo pipefail
           SHA="$(git rev-parse --short=7 HEAD)"
+          # Une PR a pour ref « <n>/merge » : la barre oblique rend le tag invalide (11/12, PR Dependabot #72 et #73,
+          # job image rouge, aucune fusion automatique possible). Une PR s'appelle donc pr-<n> ; rien n'est publié.
+          if [ "${{ github.event_name }}" = pull_request ]; then BR="pr-${{ github.event.pull_request.number }}"; else BR="${{ github.ref_name }}"; fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "tag=${{ github.ref_name }}-$SHA" >> "$GITHUB_OUTPUT"
+          echo "branche=$BR" >> "$GITHUB_OUTPUT"
+          echo "tag=$BR-$SHA" >> "$GITHUB_OUTPUT"
       - run: bash scripts/ci/poser-marque.sh
       # Pas de cache GitHub : son export coûte plus que ce qu'il rend (essayé le 24/11, Hub : 8 min).
       - name: Construire et pousser
@@ -226,7 +230,7 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ${{ env.IMAGE }}:${{ steps.nom.outputs.tag }}
-            ${{ env.IMAGE }}:${{ github.ref_name }}
+            ${{ env.IMAGE }}:${{ steps.nom.outputs.branche }}
       - if: github.event_name != 'pull_request'
         run: echo "$IMAGE:${{ steps.nom.outputs.tag }}@${{ steps.image.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
       - if: github.event_name != 'pull_request'
