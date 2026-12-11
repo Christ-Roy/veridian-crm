@@ -23,7 +23,9 @@ permissions:
 # GitHub ne garde que le plus récent en attente. Runs courts : image et sabotages partent en parallèle.
 concurrency:
   group: veridian-crm-ci-${{ github.ref }}
-  cancel-in-progress: false
+  # Une CI de PR dépassée par un nouveau push de la même PR est annulée (file des runners, 11/12/2026) ; staging et main
+  # ne sont jamais annulés.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGE: ghcr.io/christ-roy/veridian-crm

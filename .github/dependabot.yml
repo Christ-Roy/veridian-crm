@@ -1,4 +1,7 @@
-# Mises à jour Dependabot du fork, ciblées sur la branche qui déploie en premier (staging).
+# Mises à jour Dependabot du fork, sur la branche par défaut (staging depuis le 11/12/2026), celle qui déploie en premier.
+# Aucun `target-branch` : GitHub ignore toute la configuration d'une entrée qui en porte un pour les mises à jour de
+# SÉCURITÉ (groupes compris). Le 11/12, chaque alerte ouvrait sa propre PR (#72, #73, #74…) et saturait les runners.
+# Groupes : une PR « securite » et une PR « mineures-et-correctifs » par dossier et par semaine.
 # Périmètre = ce qui est SERVI : la racine (serveur, front, UI, partagé) et les trois lockfiles embarqués du serveur,
 # installés à l'exécution (applications et fonctions). packages/twenty-apps n'est ni dans l'image ni servi : exclu.
 # Fusion automatique (patch et mineure, contrôles verts) : .github/workflows/fusion-dependances.yml
@@ -8,7 +11,6 @@ updates:
   # Racine : yarn.lock partagé par le serveur, le front et les paquets voisins.
   - package-ecosystem: npm
     directory: /
-    target-branch: staging
     schedule:
       interval: weekly
       day: monday
@@ -35,7 +37,6 @@ updates:
   # Lockfile embarqué : dépendances des applications installées à l'exécution (standard).
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/application/application-package/constants/standard-application-dependencies
-    target-branch: staging
     schedule:
       interval: weekly
       day: monday
@@ -53,7 +54,6 @@ updates:
   # Lockfile embarqué : dépendances des applications sur mesure de l'espace (workspace custom).
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/application/application-package/constants/workspace-custom-application-dependencies
-    target-branch: staging
     schedule:
       interval: weekly
       day: monday
@@ -71,7 +71,6 @@ updates:
   # Lockfile embarqué : couche commune des fonctions logiques (drivers locaux).
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/logic-function/logic-function-drivers/constants/common-layer-dependencies
-    target-branch: staging
     schedule:
       interval: weekly
       day: monday
