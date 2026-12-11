@@ -2,5 +2,8 @@
   "dependencies": {
     "archiver": "^7.0.1",
     "esbuild": "^0.28.1"
+  },
+  "resolutions": {
+    "cross-spawn": "^7.1.2"
   }
 }
