@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-a8be13c" # 07/12/2026 : engine.io 6.6.13 (dépendances), révocation propagée, CI verte
+  default = "staging-4707d0c" # 11/12/2026 : tar 8 et cross-spawn 7.1.2, empreintes à jour, CI verte en entier
 }
 
 variable "pg_port" {
