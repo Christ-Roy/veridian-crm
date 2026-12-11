@@ -346,6 +346,14 @@ EOH
       value     = "app"
     }
 
+    # Préférence, pas épinglage : ovh-prod en temps normal (app-01 porte le Hub et passait PLEIN au scheduler avec le
+    # worker, 11/12 20:11), app-01 seulement si ovh-prod manque.
+    affinity {
+      attribute = "${meta.provider}"
+      value     = var.noeud_provider
+      weight    = 100
+    }
+
     reschedule {
       attempts  = 0
       unlimited = false
