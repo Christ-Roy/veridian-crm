@@ -5,7 +5,7 @@
 # (deploy/, docs/, scripts/ racine, .github/, .githooks/, *.md : rien de tout ça n'entre dans l'image, le Dockerfile
 # ne copie que packages/), et il a une CI verte sur staging (donc une image staging-<sha7>).
 # Sans demande : le plus récent commit de la branche qui remplit les deux conditions.
-# Sortie : lignes tag=, sha7=, tete= sur stdout. Codes : 0 résolu, 1 refusé (recul ou pas d'image), 2 mesure non aboutie.
+# Sortie : lignes tag=, sha7=, tete=, sha= (commit déployé, complet) sur stdout. Codes : 0 résolu, 1 refusé (recul ou pas d'image), 2 mesure non aboutie.
 set -uo pipefail
 BR=${1:?branche}; DEMANDE=${2:-}; RUN=${3:-}
 : "${DEPOT:?DEPOT}"
@@ -56,3 +56,4 @@ ci_verte "$cand"; rc=$?
 echo "tag=staging-${cand:0:7}"
 echo "sha7=${cand:0:7}"
 echo "tete=$tete"
+echo "sha=$cand"

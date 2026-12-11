@@ -1,8 +1,8 @@
 # Déploiement de la production CRM depuis la CI, par la commande forcée `veridian-ci-deploy` du bastion (verbes plan, deploy).
 # Garde-fous, dans l'ordre : tag = tête de main ou ancêtre suivi seulement de hors produit (.github/scripts/resoudre-deploiement.sh) ;
-# publication AGPL du commit présente ; dépôt du jobspec (put-job) ; plan ; deploy ;
+# publication AGPL (faite ici si absente) ; dépôt du jobspec (put-job) ; plan ; deploy ;
 # lecture de /client-config qui doit porter le SHA déployé. Jamais --remplace-base (refusé par le bastion en automatique).
-# Ce fichier doit être sur main pour être lancé (workflow_run et workflow_dispatch lisent la branche par défaut).
+# workflow_run et workflow_dispatch lisent ce fichier sur la branche par défaut du dépôt (staging depuis le 11/12/2026).
 name: deploiement-crm
 
 on:
@@ -40,12 +40,15 @@ jobs:
     name: Déployer crm en production
     runs-on: [self-hosted, veridian-jit]
     timeout-minutes: 60
+    needs: [promotion]
     if: >-
+      !cancelled() && (
       (github.event_name == 'workflow_dispatch' && inputs.environnement == 'prod') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.event == 'push')
+       github.event.workflow_run.event == 'push') ||
+      needs.promotion.outputs.ok == 'true')
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       DEPOT: ${{ github.repository }}
@@ -62,16 +65,49 @@ jobs:
           gh api "repos/$DEPOT/contents/.github/scripts/resoudre-deploiement.sh?ref=$REF_WF" -q .content | base64 -d > /tmp/resoudre.sh
           bash /tmp/resoudre.sh main "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
 
+      - name: AGPL déjà publiée ?
+        id: agpl
+        env:
+          SHA7: ${{ steps.tag.outputs.sha7 }}
+        run: |
+          set -euo pipefail
+          readme=$(gh api repos/Christ-Roy/veridian-crm-source/contents/README.md -q .content | base64 -d) \
+            || { echo "::error::dépôt source illisible : MESURE NON ABOUTIE"; exit 2; }
+          if printf '%s' "$readme" | grep -q "$SHA7"; then echo "AGPL : $SHA7 déjà publiée"; echo "absente=false" >> "$GITHUB_OUTPUT"
+          else echo "AGPL : $SHA7 à publier"; echo "absente=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.agpl.outputs.absente == 'true'
+        with:
+          ref: ${{ steps.tag.outputs.sha }}
+          fetch-depth: 1
+
+      - name: Publier la source AGPL (scripts/agpl/publier-source.sh, clé de déploiement du seul dépôt source)
+        if: steps.agpl.outputs.absente == 'true'
+        env:
+          CLE_AGPL: ${{ secrets.AGPL_SOURCE_DEPLOY_KEY }}
+          SHA: ${{ steps.tag.outputs.sha }}
+          GIT_AUTHOR_NAME: veridian-crm-ci
+          GIT_AUTHOR_EMAIL: veridian-crm-ci@users.noreply.github.com
+          GIT_COMMITTER_NAME: veridian-crm-ci
+          GIT_COMMITTER_EMAIL: veridian-crm-ci@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          [ -n "$CLE_AGPL" ] || { echo "::error::secret AGPL_SOURCE_DEPLOY_KEY absent : MESURE NON ABOUTIE"; exit 2; }
+          umask 077; printf '%s\n' "$CLE_AGPL" > "$RUNNER_TEMP/cle-agpl"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/cle-agpl -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          AGPL_DEPOT=git@github.com:Christ-Roy/veridian-crm-source.git bash scripts/agpl/publier-source.sh "$SHA"
+          rm -f "$RUNNER_TEMP/cle-agpl"
+
       - name: Publication AGPL du commit présente
         env:
           SHA7: ${{ steps.tag.outputs.sha7 }}
         run: |
           set -euo pipefail
-          # Publiée par scripts/agpl/publier-source.sh avant le déploiement : le README du dépôt source porte le SHA.
           readme=$(gh api repos/Christ-Roy/veridian-crm-source/contents/README.md -q .content | base64 -d) \
             || { echo "::error::dépôt source illisible : MESURE NON ABOUTIE"; exit 2; }
           printf '%s' "$readme" | grep -q "$SHA7" \
-            || { echo "::error::AGPL : $SHA7 n'est pas publiée sur veridian-crm-source. Publier avant (scripts/agpl/publier-source.sh)."; exit 1; }
+            || { echo "::error::AGPL : $SHA7 n'est pas publiée sur veridian-crm-source"; exit 1; }
           echo "AGPL : $SHA7 publiée"
 
       - name: Clé de déploiement et hôte du bastion
@@ -141,6 +177,54 @@ jobs:
         if: always()
         run: rm -f ~/.ssh/id_ed25519
 
+  # PROMOTION AUTOMATIQUE d'une mise à jour Dependabot (chantier « patch auto », 11/12/2026), même modèle que
+  # notifuse-veridian : la fusion automatique relance la CI de staging ; staging déployé et servi, le décideur
+  # (.github/scripts/promotion-dependances.py, éprouvé avant chaque décision) dit si tout ce qui sépare la prod servie
+  # de la tête peut partir seul (Dependabot ou hors produit). Oui : main avance sur la tête (avance rapide seulement),
+  # puis le job `deployer` publie l'AGPL et déploie la prod. Mesure ratée = NON ABOUTI = pas de promotion.
+  promotion:
+    name: Promotion d'une mise à jour Dependabot vers la prod
+    needs: [staging]
+    if: >-
+      needs.staging.result == 'success' && needs.staging.outputs.servi == 'success' &&
+      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'workflow_dispatch'
+    runs-on: [self-hosted, veridian-jit]
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      ok: ${{ steps.decision.outputs.ok }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DEPOT: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Éprouver le décideur
+        run: python3 .github/scripts/test_promotion_dependances.py
+      - name: Décider
+        id: decision
+        env:
+          TETE: ${{ needs.staging.outputs.sha }}
+          ACTEUR: ${{ github.event.workflow_run.triggering_actor.login }}
+        run: |
+          rc=0; python3 .github/scripts/promotion-dependances.py > decision.txt || rc=$?
+          cat decision.txt; grep -E '^(ok|raison)=' decision.txt >> "$GITHUB_OUTPUT"
+          { echo "### Promotion Dependabot"; cat decision.txt; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$rc" = 2 ] && echo "::warning::$(grep '^raison=' decision.txt)" || true
+      - name: Avancer main sur la tête (avance rapide seulement)
+        if: steps.decision.outputs.ok == 'true'
+        env:
+          TETE: ${{ needs.staging.outputs.sha }}
+        run: |
+          set -euo pipefail
+          st=$(gh api "repos/$DEPOT/compare/main...$TETE" -q .status)
+          case "$st" in ahead|identical) : ;; *) echo "::error::main n'est pas un ancêtre de ${TETE:0:7} ($st) : pas d'avance rapide"; exit 1 ;; esac
+          gh api -X PATCH "repos/$DEPOT/git/refs/heads/main" -f sha="$TETE" -F force=false -q .object.sha
+          echo "main avancé sur ${TETE:0:7}"
+
   # STAGING, automatique : une CI verte sur staging fait partir l'image en staging, sans --remplace-base.
   # Garde anti-recul : le commit doit être la tête de origin/staging. Vérification : le tag de l'image en service
   # (verbe status du bastion) doit porter le SHA déployé. Le runner n'atteint pas le tailnet : pas de curl ici.
@@ -151,7 +235,11 @@ jobs:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.environnement == 'staging') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'staging' && github.event.workflow_run.event == 'push')
+       github.event.workflow_run.head_branch == 'staging' &&
+       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))
+    outputs:
+      sha: ${{ steps.tag.outputs.sha }}
+      servi: ${{ steps.servi.outcome }}
     concurrency:
       group: crm-staging
       cancel-in-progress: false
@@ -219,6 +307,21 @@ jobs:
             echo "essai $i : $TAG absent du statut"; sleep 30
           done
           echo "::error::$TAG non vu en service après 10 min"; exit 1
+
+      - name: "Servi en staging : appVersion lue par le bastion (smoke) porte le SHA déployé"
+        id: servi
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
+        env:
+          SHA7: ${{ steps.tag.outputs.sha7 }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            sortie=$(ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "smoke staging" 2>&1 || true)
+            if printf '%s' "$sortie" | grep -q -- "-veridian-$SHA7\""; then echo "SERVI en staging : $SHA7"; exit 0; fi
+            echo "essai $i : staging ne sert pas encore $SHA7"; sleep 30
+          done
+          echo "::error::staging ne sert pas $SHA7 après 10 min"; exit 1
 
       - name: Retirer le jobspec déposé
         if: always()

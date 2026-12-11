@@ -109,21 +109,23 @@ done
 # Dérogation journalisée (27/11/2026, lourd en file sur rise) : MOTIFS_VERIFIES=<sha> ne vaut que pour CE commit, déjà vérifié
 # par motifs-sabotages.sh (MOTIFS_OK) ; la trace part dans ~/.claude/releves/derogations-pre-push.log.
 # Le commit vérifié est celui qui part (27/11 : pousser main depuis un autre HEAD vérifiait le mauvais arbre).
-# Plage sans code produit (11/12/2026) : si tous les fichiers de la plage sont dans deploy/, docs/, *.md, .github/ ou
-# .githooks/ (hors du périmètre des motifs), les motifs de sabotage ne peuvent rien attraper : ils sont sautés.
+# Plage hors périmètre (11/12/2026) : si aucun fichier de la plage n'est dans le périmètre des motifs (le code qu'ils
+# sabotent et les specs qui doivent les attraper), ils ne peuvent rien attraper : ils sont sautés. Une seule source, le
+# tableau `perimetre`, au lieu d'une liste de chemins hors produit tenue à part (deploy/, docs/, .github/, scripts/agpl…).
+perimetre=(scripts/ci packages/twenty-server/src/engine packages/twenty-server/src/modules packages/twenty-front/src packages/twenty-shared/src)
 hors_produit_pour() {
-  local f plage="$1"
+  local f p plage="$1"
   [ -n "$plage" ] || return 1
   [ -n "$(git -C "$repo_root" log --format= --name-only $plage | sort -u)" ] || return 1
   while IFS= read -r f; do
-    case "$f" in deploy/*|docs/*|*.md|.github/*|.githooks/*) ;; *) return 1 ;; esac
+    for p in "${perimetre[@]}"; do case "$f" in "$p"/*) return 1 ;; esac; done
   done < <(git -C "$repo_root" log --format= --name-only $plage | sort -u)
   return 0
 }
 
 cible="${pousse:-$(git -C "$repo_root" rev-parse HEAD)}"
 if hors_produit_pour "${range:-}"; then
-  echo "pre-push : motifs de sabotage sautés, commits limités à deploy/, docs/, *.md, .github/, .githooks/ (aucun code produit)"
+  echo "pre-push : motifs de sabotage sautés, aucun fichier de la plage dans leur périmètre"
 elif [ -n "${MOTIFS_VERIFIES:-}" ] && [ "$MOTIFS_VERIFIES" = "$cible" ]; then
   echo "$(date -Is) $(git -C "$repo_root" rev-parse --short "$cible") motifs vérifiés hors hook : ${MOTIFS_RAISON:-sans raison}" >> "$HOME/.claude/releves/derogations-pre-push.log"
   echo "pre-push : motifs déjà vérifiés pour ce commit (dérogation journalisée)"
@@ -135,7 +137,6 @@ else
 arbre="$repo_root/motifs-pousse.courant"
 exec 9>"$repo_root/.git/motifs-pousse.lock"
 flock -w 900 9 || fail "motifs : arbre partagé verrouillé depuis plus de 15 min (un autre push le tient)"
-perimetre=(scripts/ci packages/twenty-server/src/engine packages/twenty-server/src/modules packages/twenty-front/src packages/twenty-shared/src)
 stage=$(mktemp -d "$repo_root/motifs-stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 git -C "$repo_root" archive "$cible" "${perimetre[@]}" | tar -x -C "$stage" || fail "motifs : extraction du code commité impossible"

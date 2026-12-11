@@ -14,15 +14,16 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 COMMIT=HEAD; ESSAI=0
 for a in "$@"; do case "$a" in --essai) ESSAI=1 ;; *) COMMIT="$a" ;; esac; done
 SHA=$(git rev-parse --short=10 "$COMMIT^{commit}") || exit 2
-DEPOT=https://github.com/Christ-Roy/veridian-crm-source.git
+# AGPL_DEPOT : adresse SSH en CI (clé de déploiement en écriture sur le seul dépôt source), https ailleurs.
+DEPOT=${AGPL_DEPOT:-https://github.com/Christ-Roy/veridian-crm-source.git}
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$TMP/arbre" && git archive "$SHA" | tar -x -C "$TMP/arbre" || exit 2
 cd "$TMP/arbre"
 rm -rf .claude .githooks .github .mcp.json AGENTS.md CLAUDE-TWENTY.md CLAUDE.md deploy docs scripts todo \
   packages/twenty-docker/k8s packages/twenty-server/.env.test packages/twenty-server/.env.e2e-testing-server
-patch -p1 --quiet --forward < "$OLDPWD/scripts/agpl/publication.patch" || { echo "ECHEC : publication.patch ne s'applique plus sur $SHA"; exit 1; }
-find . -name '*.orig' -delete
+# git apply plutôt que patch, rsync remplacé par cp : seuls git et coreutils sont requis (runner CI compris).
+git apply -p1 "$OLDPWD/scripts/agpl/publication.patch" || { echo "ECHEC : publication.patch ne s'applique plus sur $SHA"; exit 1; }
 DATE_FR=$(LC_ALL=fr_FR.UTF-8 date -d "@$(git -C "$OLDPWD" log -1 --format=%ct "$SHA")" '+%-d %B %Y' 2>/dev/null)
 DATE_EN=$(LC_ALL=C date -d "@$(git -C "$OLDPWD" log -1 --format=%ct "$SHA")" '+%-d %B %Y')
 sed "s/@COMMIT@/$SHA/g; s/@DATE_FR@/${DATE_FR:-$DATE_EN}/; s/@DATE_EN@/$DATE_EN/" "$OLDPWD/scripts/agpl/README.modele.md" > README.md
@@ -34,7 +35,8 @@ if [ "$ESSAI" = 1 ]; then
 fi
 
 git clone -q --depth 1 "$DEPOT" "$TMP/publie" || exit 2
-rsync -a --delete --exclude=.git ./ "$TMP/publie/" || exit 2
+find "$TMP/publie" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} + || exit 2
+cp -a ./. "$TMP/publie/" || exit 2
 cd "$TMP/publie"
 git add -A
 if git diff --cached --quiet; then echo "déjà à jour : $SHA"; exit 0; fi
