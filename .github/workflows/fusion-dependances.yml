@@ -9,6 +9,11 @@ on:
   workflow_run:
     workflows: [veridian-crm-ci]   # le « name: » de la CI du dépôt
     types: [completed]
+# Une fusion à la fois (11/12/2026, #77 et #79 fusionnées dans la même seconde : la seconde échouait, « Base branch was
+# modified »). En série, la seconde voit le lockfile commun et laisse la PR au rebase de Dependabot.
+concurrency:
+  group: fusion-dependances
+  cancel-in-progress: false
 permissions:
   contents: write
   pull-requests: write
