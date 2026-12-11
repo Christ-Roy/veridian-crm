@@ -47,7 +47,7 @@ class Epreuve:
     def compte(self):
         b64 = base64.b64encode(COMPTE.encode()).decode()
         for _ in range(4):
-            r = subprocess.run(["nomad-v", "raw", "alloc", "exec", "-task", "crm-server", self.alloc, "sh", "-c",
+            r = subprocess.run(["nomad-v", "raw", "alloc", "exec", "-task", "crm-staging-server", self.alloc, "sh", "-c",
                                 f"echo {b64} | base64 -d > /tmp/pm.js; timeout 30 node /tmp/pm.js {self.espace}; rm -f /tmp/pm.js"],
                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
             ligne = next((l[7:] for l in r.stdout.splitlines() if l.startswith("COMPTE ")), None)

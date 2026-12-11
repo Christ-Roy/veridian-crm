@@ -7,7 +7,7 @@ JS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fiches-repointees.js
 A=$(nomad-v raw job status "$JOB" 2>/dev/null | awk '/^Allocations/{f=1;next} f&&/stack/&&/ run +running/{print $1; exit}')
 [ -n "$A" ] || { echo "FICHES_NON_ABOUTI aucune allocation $JOB en service"; exit 2; }
 B64=$(base64 -w0 "$JS")
-sortie=$(timeout 90 nomad-v raw alloc exec -task crm-server "$A" sh -c \
+sortie=$(timeout 90 nomad-v raw alloc exec -task "$JOB-server" "$A" sh -c \
   "echo $B64 | base64 -d > /tmp/fiches-repointees.js; timeout 60 node /tmp/fiches-repointees.js; rm -f /tmp/fiches-repointees.js" </dev/null 2>&1)
 lignes=$(echo "$sortie" | grep -E '^(FICHES_|  )')
 [ -n "$lignes" ] || { echo "FICHES_NON_ABOUTI exec sans réponse"; exit 2; }

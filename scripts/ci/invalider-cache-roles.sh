@@ -7,7 +7,8 @@
 # Sortie : 0 invalidé · 2 non abouti
 set -uo pipefail
 JOB=${1:?job crm ou crm-staging}
-case "$JOB" in crm) TACHE=crm-redis ;; crm-staging) TACHE=crm-redis ;; *) echo "NON ABOUTI : job inconnu $JOB"; exit 2 ;; esac
+# Tâche = <job>-redis (règle de nommage GitOps : crm-redis en prod, crm-staging-redis en staging).
+case "$JOB" in crm|crm-staging) TACHE="$JOB-redis" ;; *) echo "NON ABOUTI : job inconnu $JOB"; exit 2 ;; esac
 GROUPE=$([ "$JOB" = crm ] && echo redis || echo stack)
 A=$(nomad job status "$JOB" 2>/dev/null | awk -v g="$GROUPE" '/^Allocations/{f=1;next} f && $3==g && / run +running/{print $1; exit}')
 [ -n "$A" ] || { echo "NON ABOUTI : aucune allocation $GROUPE en service pour $JOB"; exit 2; }
