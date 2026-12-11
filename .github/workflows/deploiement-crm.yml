@@ -1,0 +1,126 @@
+# Déploiement de la production CRM depuis la CI, par la commande forcée `veridian-ci-deploy` du bastion (verbes plan, deploy).
+# Garde-fous, dans l'ordre : tag = tête de main (anti-recul) ; publication AGPL du commit présente ; plan ; deploy ;
+# lecture de /client-config qui doit porter le SHA déployé. Jamais --remplace-base (refusé par le bastion en automatique).
+# Ce fichier doit être sur main pour être lancé (workflow_run et workflow_dispatch lisent la branche par défaut).
+name: deploiement-crm
+
+on:
+  workflow_run:
+    workflows: [veridian-crm-ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      a_blanc:
+        description: "À blanc : garde et plan seulement, rien n'est déployé"
+        type: boolean
+        default: true
+      tag:
+        description: "Tag à déployer (vide = tête de main, format staging-<sha7>)"
+        type: string
+        default: ""
+
+# La production ne s'interrompt jamais en cours de déploiement.
+concurrency:
+  group: crm-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deployer:
+    name: Déployer crm en production
+    runs-on: [self-hosted, veridian-jit]
+    timeout-minutes: 60
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event == 'push')
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DEPOT: ${{ github.repository }}
+    steps:
+      - name: Résoudre le commit et le tag, garde anti-recul
+        id: tag
+        env:
+          TAG_DEMANDE: ${{ inputs.tag }}
+          SHA_RUN: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          tete=$(gh api "repos/$DEPOT/commits/main" -q .sha)
+          [ "${#tete}" -eq 40 ] || { echo "::error::tête de main illisible : MESURE NON ABOUTIE"; exit 2; }
+          if [ -n "${TAG_DEMANDE:-}" ]; then
+            sha7="${TAG_DEMANDE#staging-}"; sha7="${sha7#main-}"
+          elif [ -n "${SHA_RUN:-}" ]; then
+            sha7="${SHA_RUN:0:7}"
+          else
+            sha7="${tete:0:7}"
+          fi
+          case "$sha7" in ???????) : ;; *) echo "::error::sha7 mal formé : « $sha7 »"; exit 1 ;; esac
+          # Anti-recul : seul le commit de tête de main peut partir en production.
+          case "$tete" in "$sha7"*) : ;; *) echo "::error::RECUL REFUSÉ : main est à ${tete:0:7}, le tag demandé vise $sha7"; exit 1 ;; esac
+          echo "tag=staging-$sha7" >> "$GITHUB_OUTPUT"
+          echo "sha7=$sha7" >> "$GITHUB_OUTPUT"
+          echo "Tag à déployer : staging-$sha7 (tête de main, contrôle passé)"
+
+      - name: Publication AGPL du commit présente
+        env:
+          SHA7: ${{ steps.tag.outputs.sha7 }}
+        run: |
+          set -euo pipefail
+          # Publiée par scripts/agpl/publier-source.sh avant le déploiement : le README du dépôt source porte le SHA.
+          readme=$(gh api repos/Christ-Roy/veridian-crm-source/contents/README.md -q .content | base64 -d) \
+            || { echo "::error::dépôt source illisible : MESURE NON ABOUTIE"; exit 2; }
+          printf '%s' "$readme" | grep -q "$SHA7" \
+            || { echo "::error::AGPL : $SHA7 n'est pas publiée sur veridian-crm-source. Publier avant (scripts/agpl/publier-source.sh)."; exit 1; }
+          echo "AGPL : $SHA7 publiée"
+
+      - name: Clé de déploiement et hôte du bastion
+        env:
+          CLE: ${{ secrets.NOMAD_DEPLOY_SSH_KEY }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          set -euo pipefail
+          [ -n "$CLE" ] && [ -n "$HOTE" ] || { echo "::error::secret absent (NOMAD_DEPLOY_SSH_KEY ou NOMAD_BASTION_HOST) : MESURE NON ABOUTIE"; exit 2; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$HOTE" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Plan (verbe plan du bastion)
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ServerAliveInterval=30 \
+            "brunon5@$HOTE" "plan prod $TAG"
+
+      - name: Deploy (verbe deploy du bastion)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ServerAliveInterval=30 \
+            "brunon5@$HOTE" "deploy prod $TAG"
+
+      - name: "Servi : appVersion de /client-config doit porter le SHA déployé"
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
+        env:
+          SHA7: ${{ steps.tag.outputs.sha7 }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            servi=$(curl -fsS --max-time 20 https://crm.app.veridian.site/client-config | python3 -c 'import sys,json; print(json.load(sys.stdin).get("appVersion",""))' || true)
+            case "$servi" in *-veridian-"$SHA7") echo "SERVI : $servi"; exit 0 ;; esac
+            echo "essai $i : sert « $servi », attendu ${SHA7}"; sleep 30
+          done
+          echo "::error::prod ne sert pas $SHA7 après 10 min : déploiement non vérifié"; exit 1
+
+      - name: Nettoyer la clé
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519
