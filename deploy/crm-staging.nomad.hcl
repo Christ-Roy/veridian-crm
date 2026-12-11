@@ -420,8 +420,9 @@ EOH
     network {
       mode = "bridge"
       port "pg" {
-        static = var.pg_port
-        to     = 5432
+        static       = var.pg_port
+        to           = 5432
+        host_network = "tailscale" # tailnet seul, comme le port HTTP (garde PORT-PUBLIC)
       }
     }
 

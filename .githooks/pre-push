@@ -41,6 +41,10 @@ if [ -x "$repo_root/scripts/ci/patch-survival.sh" ]; then
   bash "$repo_root/scripts/ci/patch-survival.sh" --statique || fail "patch-survival : un patch Veridian a disparu"
 fi
 
+# Étage 0 quater (11/12/2026) : un port statique d'un job de deploy/ sans host_network s'ouvre sur toutes les adresses
+# (76548e1 : crm-staging/db). Contrôle statique, une seconde.
+python3 "$repo_root/scripts/ci/garde-ports-statiques.py" >/dev/null || fail "garde-ports-statiques : un port statique de deploy/ n'a pas host_network (python3 scripts/ci/garde-ports-statiques.py)"
+
 # Étage 0 ter : dépôt public, aucune adresse de personne (0 conforme, 1 trouvée, 2 non abouti : rouge aussi).
 bash "$repo_root/scripts/ci/adresses-personnes.sh" || fail "adresses-personnes : adresse de personne dans le dépôt ou contrôle non abouti"
 
