@@ -2,13 +2,14 @@
 # Résout le commit à déployer pour une branche (main = prod, staging = staging), garde anti-recul comprise.
 # Usage : resoudre-deploiement.sh <main|staging> [tag demandé] [sha du run CI]   (GH_TOKEN et DEPOT dans l'environnement)
 # Règle : le commit déployé est la tête de la branche, ou un ancêtre suivi UNIQUEMENT de commits hors produit
-# (deploy/, docs/, scripts/ racine, .github/, .githooks/, *.md : rien de tout ça n'entre dans l'image, le Dockerfile
-# ne copie que packages/), et il a une CI verte sur staging (donc une image staging-<sha7>).
+# (.github/scripts/hors-produit.regex : rien de tout ça n'entre dans l'image), et il a une CI verte sur staging (donc une image staging-<sha7>).
 # Sans demande : le plus récent commit de la branche qui remplit les deux conditions.
 # Sortie : lignes tag=, sha7=, tete=, sha= (commit déployé, complet) sur stdout. Codes : 0 résolu, 1 refusé (recul ou pas d'image), 2 mesure non aboutie.
 set -uo pipefail
 BR=${1:?branche}; DEMANDE=${2:-}; RUN=${3:-}
 : "${DEPOT:?DEPOT}"
+# Chemins hors produit : une seule source, partagée avec promotion-dependances.py (rien de tout ça n'entre dans l'image).
+MOTIF=$(tr -d '\n' < "${HORS_PRODUIT_REGEX:-$(dirname "$0")/hors-produit.regex}") || { echo "motif hors produit illisible : MESURE NON ABOUTIE" >&2; exit 2; }
 tete=$(gh api "repos/$DEPOT/commits/$BR" -q .sha) || { echo "tête de $BR illisible : MESURE NON ABOUTIE" >&2; exit 2; }
 [ "${#tete}" -eq 40 ] || { echo "tête de $BR illisible : MESURE NON ABOUTIE" >&2; exit 2; }
 
@@ -18,7 +19,7 @@ complet() { gh api "repos/$DEPOT/commits/$1" -q .sha 2>/dev/null; }
 hors_produit() {
   [ "$1" = "$tete" ] && return 0
   local r st n prod
-  r=$(gh api "repos/$DEPOT/compare/$1...$tete" --jq '[.status, (.files|length), ([.files[].filename|select(test("^(deploy/|docs/|scripts/|\\.github/|\\.githooks/)|\\.md$")|not)]|length)]|@tsv') || return 2
+  r=$(gh api "repos/$DEPOT/compare/$1...$tete" --jq "[.status, (.files|length), ([.files[].filename|select(test(\"${MOTIF//\\/\\\\}\")|not)]|length)]|@tsv") || return 2
   read -r st n prod <<<"$r"
   [ "$st" = ahead ] || [ "$st" = identical ] || return 1
   [ "$n" -lt 300 ] || return 2

@@ -1,0 +1,1 @@
+^(deploy/|docs/|scripts/|packages/twenty-apps/|\.github/|\.githooks/)|\.md$

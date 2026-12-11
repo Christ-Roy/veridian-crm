@@ -63,6 +63,7 @@ jobs:
           set -euo pipefail
           # Une source pour prod et staging : tête de main, ou ancêtre suivi seulement de hors produit, avec CI verte.
           gh api "repos/$DEPOT/contents/.github/scripts/resoudre-deploiement.sh?ref=$REF_WF" -q .content | base64 -d > /tmp/resoudre.sh
+          gh api "repos/$DEPOT/contents/.github/scripts/hors-produit.regex?ref=$REF_WF" -q .content | base64 -d > /tmp/hors-produit.regex
           bash /tmp/resoudre.sh main "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
 
       - name: AGPL déjà publiée ?
@@ -256,6 +257,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$DEPOT/contents/.github/scripts/resoudre-deploiement.sh?ref=$REF_WF" -q .content | base64 -d > /tmp/resoudre.sh
+          gh api "repos/$DEPOT/contents/.github/scripts/hors-produit.regex?ref=$REF_WF" -q .content | base64 -d > /tmp/hors-produit.regex
           bash /tmp/resoudre.sh staging "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
 
       - name: Clé de déploiement et hôte du bastion

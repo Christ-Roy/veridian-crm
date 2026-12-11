@@ -7,8 +7,8 @@ Oui seulement si :
   1. la CI qui a déployé staging a été lancée par la fusion automatique (github-actions[bot]) ;
   2. le commit de tête est un commit Dependabot ;
   3. chaque commit entre ce que la prod SERT (appVersion 2.56.1-veridian-<sha7>) et la tête pourrait partir seul :
-     commit Dependabot, ou commit hors produit (deploy/, docs/, scripts/ racine, .github/, .githooks/, *.md : rien de
-     tout ça n'entre dans l'image).
+     commit Dependabot, ou commit hors produit (motif partagé .github/scripts/hors-produit.regex : rien de tout ça
+     n'entre dans l'image).
 Sinon un changement de code en attente partirait en prod caché derrière une mise à jour de dépendance.
 
 Entrées (environnement) : DEPOT, TETE (sha complet), ACTEUR (qui a lancé la CI), URL_CONFIG (défaut : prod).
@@ -24,7 +24,7 @@ import urllib.request
 
 DEPENDABOT = "dependabot[bot]"
 FUSION = "github-actions[bot]"
-HORS_PRODUIT = re.compile(r"^(deploy/|docs/|scripts/|\.github/|\.githooks/)|\.md$")
+HORS_PRODUIT = re.compile(open(os.environ.get("HORS_PRODUIT_REGEX") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "hors-produit.regex")).read().strip())
 
 
 def hors_produit(fichiers):
