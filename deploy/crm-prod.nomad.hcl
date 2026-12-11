@@ -6,8 +6,7 @@
 # l'entrypoint de l'image : sinon /app/entrypoint.sh lancerait les migrations en parallèle du serveur.
 #
 # Secrets (Nomad var nomad/jobs/crm) : APP_SECRET, HUB_API_SECRET, PG_SAAS_PASSWORD, REDIS_PASSWORD.
-# Volumes à créer une fois sur le nœud :
-#   sudo install -d -o 1000 -g 1000 /opt/veridian-prod/crm/storage
+# Volume à créer une fois sur le nœud du groupe redis (les fichiers sont sur Garage depuis le 30/11/2026) :
 #   sudo install -d -o 999 -g 999 /opt/veridian-prod/crm/redis
 
 variable "noeud_provider" {
@@ -339,9 +338,12 @@ EOH
       auto_revert       = true
     }
 
+    # 11/12/2026 : plus de volume local (fichiers sur Garage depuis le 30/11, dernier fichier local écrit le 30/11 01:03,
+    # aucun depuis) : le worker suit la règle des nœuds d'application, comme le stack. Redis joint par le tailnet.
     constraint {
-      attribute = "${meta.provider}"
-      value     = var.noeud_provider
+      attribute = "${meta.role}"
+      operator  = "set_contains"
+      value     = "app"
     }
 
     reschedule {
@@ -413,7 +415,6 @@ EOH
         image        = "ghcr.io/christ-roy/veridian-crm:${var.image_tag}"
         command      = "yarn"
         args         = ["worker:prod"]
-        volumes      = ["/opt/veridian-prod/crm/storage:/app/packages/twenty-server/.local-storage"]
       }
       template {
         destination = "secrets/worker.env"
