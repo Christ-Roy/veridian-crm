@@ -6,6 +6,13 @@
 # Codes : celui du parcours (0 vrai, 1 faux, 2 non abouti) ; 2 aussi si node02 est injoignable.
 set -u
 D=${1:?dossier de sortie}; ARRET=${2:-0}
+# Cible (11/12/2026) : prod par défaut (comportement d'origine), ou staging. Staging : IA coupée, secret de staging.
+CIBLE=${PARCOURS_CIBLE:-prod}; NB=${PARCOURS_NB:-1}
+case "$CIBLE" in
+  prod)    URL=https://crm.app.veridian.site;     SECRET_VAR=CRM_HUB_API_SECRET_PROD;    ETAT=allumee ;;
+  staging) URL=https://crm.staging.veridian.site; SECRET_VAR=CRM_HUB_API_SECRET_STAGING; ETAT=coupee ;;
+  *) echo "cible inconnue « $CIBLE » (prod|staging)"; exit 2 ;;
+esac
 mkdir -p "$D"
 PLAYWRIGHT_VERSION=1.62.0
 VENV='$HOME/.cache/veridian-parcours-venv'
@@ -17,10 +24,10 @@ ssh -o ConnectTimeout=10 node02 "
 scp -q "$(dirname "$0")/parcours-staging.py" node02:/tmp/parcours-staging.py || exit 2
 
 set -a; source ~/credentials/.all-creds.env >/dev/null 2>&1; set +a
-printf '%s\n' "$CRM_HUB_API_SECRET_PROD" | ssh -o ConnectTimeout=10 node02 "
+printf '%s\n' "${!SECRET_VAR}" | ssh -o ConnectTimeout=10 node02 "
   IFS= read -r HUB_API_SECRET; export HUB_API_SECRET
   rm -rf /tmp/parcours-out; mkdir -p /tmp/parcours-out
-  nice -n 10 $VENV/bin/python -u /tmp/parcours-staging.py https://crm.app.veridian.site /tmp/parcours-out 1 allumee &
+  nice -n 10 $VENV/bin/python -u /tmp/parcours-staging.py $URL /tmp/parcours-out $NB $ETAT &
   P=\$!
   if [ $ARRET -gt 0 ]; then sleep $ARRET; kill -TERM \$P; fi
   wait \$P; echo code=\$?" > "$D/sortie.txt" 2>&1
