@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-4707d0c" # 11/12/2026 : tar 8 et cross-spawn 7.1.2, empreintes à jour, CI verte en entier
+  default = "staging-fbe93bb" # 11/12/2026 : tar 8 et cross-spawn 7.1.2, empreintes à jour, CI verte en entier
 }
 
 variable "pg_port" {
