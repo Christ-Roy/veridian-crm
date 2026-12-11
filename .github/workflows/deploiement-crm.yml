@@ -226,8 +226,8 @@ jobs:
           echo "main avancé sur ${TETE:0:7}"
 
   # STAGING, automatique : une CI verte sur staging fait partir l'image en staging, sans --remplace-base.
-  # Garde anti-recul : le commit doit être la tête de origin/staging. Vérification : le tag de l'image en service
-  # (verbe status du bastion) doit porter le SHA déployé. Le runner n'atteint pas le tailnet : pas de curl ici.
+  # Garde anti-recul : .github/scripts/resoudre-deploiement.sh. Vérification : l'appVersion de /client-config, lue par le
+  # bastion (verbe smoke), doit porter le SHA déployé. Le runner n'atteint pas le tailnet : pas de curl ici.
   staging:
     name: Déployer crm en staging
     runs-on: [self-hosted, veridian-jit]
@@ -292,21 +292,6 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
         run: ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ServerAliveInterval=30 "brunon5@$HOTE" "deploy staging $TAG"
-
-      - name: "Vérifier : le tag de l'image en service porte le SHA déployé"
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-          SHA7: ${{ steps.tag.outputs.sha7 }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: |
-          set -euo pipefail
-          for i in $(seq 1 20); do
-            etat=$(ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "status staging" 2>&1 || true)
-            if printf '%s' "$etat" | grep -q "$TAG"; then echo "SERVI : $TAG en service"; exit 0; fi
-            echo "essai $i : $TAG absent du statut"; sleep 30
-          done
-          echo "::error::$TAG non vu en service après 10 min"; exit 1
 
       - name: "Servi en staging : appVersion lue par le bastion (smoke) porte le SHA déployé"
         id: servi
