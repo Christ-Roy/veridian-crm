@@ -1,5 +1,6 @@
 # Déploiement de la production CRM depuis la CI, par la commande forcée `veridian-ci-deploy` du bastion (verbes plan, deploy).
-# Garde-fous, dans l'ordre : tag = tête de main (anti-recul) ; publication AGPL du commit présente ; plan ; deploy ;
+# Garde-fous, dans l'ordre : tag = tête de main ou ancêtre suivi seulement de hors produit (.github/scripts/resoudre-deploiement.sh) ;
+# publication AGPL du commit présente ; dépôt du jobspec (put-job) ; plan ; deploy ;
 # lecture de /client-config qui doit porter le SHA déployé. Jamais --remplace-base (refusé par le bastion en automatique).
 # Ce fichier doit être sur main pour être lancé (workflow_run et workflow_dispatch lisent la branche par défaut).
 name: deploiement-crm
@@ -54,23 +55,12 @@ jobs:
         env:
           TAG_DEMANDE: ${{ inputs.tag }}
           SHA_RUN: ${{ github.event.workflow_run.head_sha }}
+          REF_WF: ${{ github.sha }}
         run: |
           set -euo pipefail
-          tete=$(gh api "repos/$DEPOT/commits/main" -q .sha)
-          [ "${#tete}" -eq 40 ] || { echo "::error::tête de main illisible : MESURE NON ABOUTIE"; exit 2; }
-          if [ -n "${TAG_DEMANDE:-}" ]; then
-            sha7="${TAG_DEMANDE#staging-}"; sha7="${sha7#main-}"
-          elif [ -n "${SHA_RUN:-}" ]; then
-            sha7="${SHA_RUN:0:7}"
-          else
-            sha7="${tete:0:7}"
-          fi
-          case "$sha7" in ???????) : ;; *) echo "::error::sha7 mal formé : « $sha7 »"; exit 1 ;; esac
-          # Anti-recul : seul le commit de tête de main peut partir en production.
-          case "$tete" in "$sha7"*) : ;; *) echo "::error::RECUL REFUSÉ : main est à ${tete:0:7}, le tag demandé vise $sha7"; exit 1 ;; esac
-          echo "tag=staging-$sha7" >> "$GITHUB_OUTPUT"
-          echo "sha7=$sha7" >> "$GITHUB_OUTPUT"
-          echo "Tag à déployer : staging-$sha7 (tête de main, contrôle passé)"
+          # Une source pour prod et staging : tête de main, ou ancêtre suivi seulement de hors produit, avec CI verte.
+          gh api "repos/$DEPOT/contents/.github/scripts/resoudre-deploiement.sh?ref=$REF_WF" -q .content | base64 -d > /tmp/resoudre.sh
+          bash /tmp/resoudre.sh main "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
 
       - name: Publication AGPL du commit présente
         env:
@@ -94,6 +84,17 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$CLE" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "$HOTE" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Déposer le jobspec (deploy/crm-prod.nomad.hcl, tête de la branche)
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          TETE: ${{ steps.tag.outputs.tete }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$DEPOT/contents/deploy/crm-prod.nomad.hcl?ref=$TETE" -q .content | base64 -d > /tmp/job.nomad.hcl
+          [ -s /tmp/job.nomad.hcl ] || { echo "::error::jobspec illisible : MESURE NON ABOUTIE"; exit 2; }
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "put-job prod $TAG" < /tmp/job.nomad.hcl
 
       - name: Plan (verbe plan du bastion)
         env:
@@ -127,6 +128,15 @@ jobs:
           done
           echo "::error::prod ne sert pas $SHA7 après 10 min : déploiement non vérifié"; exit 1
 
+      - name: Retirer le jobspec déposé
+        if: always()
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          [ -n "$TAG" ] && [ -f ~/.ssh/id_ed25519 ] || exit 0
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "cleanup prod $TAG" || true
+
       - name: Nettoyer la clé
         if: always()
         run: rm -f ~/.ssh/id_ed25519
@@ -154,15 +164,11 @@ jobs:
         env:
           TAG_DEMANDE: ${{ inputs.tag }}
           SHA_RUN: ${{ github.event.workflow_run.head_sha }}
+          REF_WF: ${{ github.sha }}
         run: |
           set -euo pipefail
-          tete=$(gh api "repos/$DEPOT/commits/staging" -q .sha)
-          [ "${#tete}" -eq 40 ] || { echo "::error::tête de staging illisible : MESURE NON ABOUTIE"; exit 2; }
-          if [ -n "${TAG_DEMANDE:-}" ]; then sha7="${TAG_DEMANDE#staging-}"; elif [ -n "${SHA_RUN:-}" ]; then sha7="${SHA_RUN:0:7}"; else sha7="${tete:0:7}"; fi
-          case "$sha7" in ???????) : ;; *) echo "::error::sha7 mal formé : « $sha7 »"; exit 1 ;; esac
-          case "$tete" in "$sha7"*) : ;; *) echo "::error::RECUL REFUSÉ : staging est à ${tete:0:7}, le tag demandé vise $sha7"; exit 1 ;; esac
-          echo "tag=staging-$sha7" >> "$GITHUB_OUTPUT"
-          echo "sha7=$sha7" >> "$GITHUB_OUTPUT"
+          gh api "repos/$DEPOT/contents/.github/scripts/resoudre-deploiement.sh?ref=$REF_WF" -q .content | base64 -d > /tmp/resoudre.sh
+          bash /tmp/resoudre.sh staging "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
 
       - name: Clé de déploiement et hôte du bastion
         env:
@@ -174,6 +180,17 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$CLE" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "$HOTE" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Déposer le jobspec (deploy/crm-staging.nomad.hcl, tête de la branche)
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          TETE: ${{ steps.tag.outputs.tete }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$DEPOT/contents/deploy/crm-staging.nomad.hcl?ref=$TETE" -q .content | base64 -d > /tmp/job.nomad.hcl
+          [ -s /tmp/job.nomad.hcl ] || { echo "::error::jobspec illisible : MESURE NON ABOUTIE"; exit 2; }
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "put-job staging $TAG" < /tmp/job.nomad.hcl
 
       - name: Plan staging
         env:
@@ -202,6 +219,15 @@ jobs:
             echo "essai $i : $TAG absent du statut"; sleep 30
           done
           echo "::error::$TAG non vu en service après 10 min"; exit 1
+
+      - name: Retirer le jobspec déposé
+        if: always()
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          [ -n "$TAG" ] && [ -f ~/.ssh/id_ed25519 ] || exit 0
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "cleanup staging $TAG" || true
 
       - name: Nettoyer la clé
         if: always()
