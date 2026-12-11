@@ -95,8 +95,8 @@ jobs:
           set -euo pipefail
           [ -n "$CLE_AGPL" ] || { echo "::error::secret AGPL_SOURCE_DEPLOY_KEY absent : MESURE NON ABOUTIE"; exit 2; }
           umask 077; printf '%s\n' "$CLE_AGPL" > "$RUNNER_TEMP/cle-agpl"
-          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/cle-agpl -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          AGPL_DEPOT=git@github.com:Christ-Roy/veridian-crm-source.git bash scripts/agpl/publier-source.sh "$SHA"
+          export GIT_SSH_COMMAND="ssh -l git -i $RUNNER_TEMP/cle-agpl -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          AGPL_DEPOT=ssh://github.com/Christ-Roy/veridian-crm-source.git bash scripts/agpl/publier-source.sh "$SHA"
           rm -f "$RUNNER_TEMP/cle-agpl"
 
       - name: Publication AGPL du commit présente
