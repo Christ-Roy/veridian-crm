@@ -14,7 +14,7 @@
 # le garde HubOnlyIdentityGuard ; les créations passent par /api/tenants/provision.
 #
 # Coupures réseau : TELEMETRY_ENABLED et MARKETPLACE_CATALOG_SYNC_CRON_ENABLED.
-# Contrôle : scripts/ci/capture-sortante.sh, sur le conteneur crm-postgres.
+# Contrôle : scripts/ci/capture-sortante.sh, sur le conteneur crm-staging-postgres.
 #
 # Secrets (Nomad var nomad/jobs/crm-staging) : APP_SECRET, POSTGRES_PASSWORD,
 # HUB_API_SECRET. Volumes à créer une fois :
@@ -128,7 +128,7 @@ job "crm-staging" {
     }
 
     # Remplacé par le groupe `redis` (25/11/2026). Gardé à vide : retour arrière immédiat, aucune tâche supprimée.
-    task "crm-redis" {
+    task "crm-staging-redis" {
       driver = "docker"
       lifecycle {
         hook    = "prestart"
@@ -157,7 +157,7 @@ job "crm-staging" {
 
     # Les tâches d'un groupe démarrent en parallèle : on attend Postgres avant les
     # migrations du serveur plutôt que de compter sur un crash puis un redémarrage.
-    task "crm-wait-postgres" {
+    task "crm-staging-wait-postgres" {
       lifecycle {
         hook    = "prestart"
         sidecar = false
@@ -193,7 +193,7 @@ job "crm-staging" {
       }
     }
 
-    task "crm-server" {
+    task "crm-staging-server" {
       driver = "docker"
       user   = "1000"
       config {
@@ -305,7 +305,7 @@ EOH
       }
     }
 
-    task "crm-worker" {
+    task "crm-staging-worker" {
       driver = "docker"
       user   = "1000"
       config {
@@ -432,7 +432,7 @@ EOH
       }
     }
 
-        task "crm-postgres" {
+        task "crm-staging-postgres" {
         driver = "docker"
         config {
           labels = {
@@ -499,7 +499,7 @@ EOH
       }
     }
 
-    task "crm-redis" {
+    task "crm-staging-redis" {
       driver         = "docker"
       shutdown_delay = "5s"
       config {
