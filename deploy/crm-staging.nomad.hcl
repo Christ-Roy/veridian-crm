@@ -173,12 +173,18 @@ job "crm-staging" {
           "site.veridian.app"   = "crm"
         }
         security_opt = ["no-new-privileges:true"]
-        image        = "postgres:16-alpine"
-        command      = "/bin/sh"
+        # Attente seule (TCP vers la base et redis) : image du serveur, sans moteur SQL. Une image postgres ici
+        # faisait classer le groupe stack comme groupe à base par le garde de remplacement.
+        image        = "ghcr.io/christ-roy/veridian-crm:${var.image_tag}"
+        entrypoint   = ["/bin/sh", "-ec"]
         args = [
-          "-ec",
-          "for i in $(seq 1 600); do pg_isready -h $NOMAD_HOST_IP_http -p ${var.pg_port} -U twenty && nc -z -w 3 $NOMAD_HOST_IP_http ${var.redis_port} && exit 0; sleep 1; done; exit 1",
+          "for i in $(seq 1 600); do node -e 'const n=require(\"net\");const t=(p,h)=>new Promise(r=>{const s=n.connect(p,h);s.on(\"connect\",()=>{s.destroy();r(true)});s.on(\"error\",()=>r(false))});Promise.all([t(+process.env.PGP,process.env.H),t(+process.env.RP,process.env.H)]).then(v=>process.exit(v.every(Boolean)?0:1))' && exit 0; sleep 1; done; exit 1",
         ]
+      }
+      env {
+        H   = "${NOMAD_HOST_IP_http}"
+        PGP = "${var.pg_port}"
+        RP  = "${var.redis_port}"
       }
       resources {
         cpu        = 20
