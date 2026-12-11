@@ -10,7 +10,7 @@ const escapeHtml = (value: string) =>
 export const SIGN_IN_PAGE_CONTENT_SECURITY_POLICY =
   "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-export const buildSignInPage = (bounceUrl: string) => `<!doctype html>
+export const buildSignInPage = (bounceUrl: string, label = 'Continuer') => `<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -26,7 +26,7 @@ a{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:8px;backg
 <main>
 <h1>Connexion</h1>
 <p>Connectez-vous avec votre compte Veridian.</p>
-<a href="${escapeHtml(bounceUrl)}">Continuer</a>
+<a href="${escapeHtml(bounceUrl)}">${escapeHtml(label)}</a>
 </main>
 </body>
 </html>

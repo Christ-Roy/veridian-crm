@@ -18,6 +18,6 @@ import { WorkspaceCacheStorageModule } from 'src/engine/workspace-cache-storage/
   ],
   controllers: [VeridianDelegationController],
   providers: [VeridianDelegationService, VeridianGrantService],
-  exports: [VeridianGrantService],
+  exports: [VeridianGrantService, VeridianDelegationService],
 })
 export class VeridianDelegationModule {}

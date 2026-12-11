@@ -78,5 +78,7 @@ import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-
     { provide: APP_GUARD, useClass: HubOnlyIdentityGuard },
     { provide: APP_GUARD, useClass: ClosedWhenSuspendedGuard },
   ],
+  // Le fournisseur OIDC (veridian-hub-oidc) réutilise les mêmes services que le rebond : aucune règle recopiée.
+  exports: [VeridianHubSsoService, VeridianHubRoleService],
 })
 export class VeridianHubSsoModule {}

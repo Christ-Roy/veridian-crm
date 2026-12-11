@@ -298,6 +298,11 @@ STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
 STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
 STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 HUB_API_SECRET={{ .HUB_API_SECRET }}
+# VER-275 (11/12/2026) : fournisseur OIDC du Hub. Posées dans nomad/jobs/crm (client prod crm-MIptM8xJVYFa). Absentes,
+# le bouton retombe sur le rebond HMAC (CONTRAT-HUB §6bis.8) : aucune coupure. Pas de client staging.
+{{ if .HUB_OIDC_CLIENT_ID }}HUB_OIDC_CLIENT_ID={{ .HUB_OIDC_CLIENT_ID }}{{ end }}
+{{ if .HUB_OIDC_CLIENT_SECRET }}HUB_OIDC_CLIENT_SECRET={{ .HUB_OIDC_CLIENT_SECRET }}{{ end }}
+{{ if .HUB_OIDC_ISSUER }}HUB_OIDC_ISSUER={{ .HUB_OIDC_ISSUER }}{{ end }}
 # VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
 VERIDIAN_HMAC_REQUIRE_V2=true
 PGPASSWORD={{ .PG_SAAS_PASSWORD }}

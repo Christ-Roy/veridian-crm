@@ -90,15 +90,16 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation (VER-173), 3 apps de base et drapeaux natifs à la naissance | jetable, prod (26/11) |
 | `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur publie | sabotages (30/11) |
 | `preuve-stockage-s3.py` | fichier relu à l'identique sur Garage | ECONNREFUSED (30/11) |
-| `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, panneau Liaisons, `onerror` | spec avec `'unsafe-inline'` |
+| `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
 | `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub | sabotage |
 | `initiative-ia.veridian.spec.ts`, `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages (29/11) |
 | `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh` | « Connecter Claude » | 5 sabotages (30/11) |
-| `mutations-libelle-mcp.sh` | « MCP et intégrations », libellé unique | 3 sabotages (30/11) |
-| `parcours-staging.py` « domaine nu » | intermittent, préexistant (rouge 30/11 04:32 et 16:20) : rejouer | rejeu |
-| `naissance-natif.veridian.spec.ts`, `mutations-naissance.sh` | drapeaux natifs à la naissance | 4 sabotages (27/11) |
-| `scripts/ci/capture-sortante.sh <c> <s>` (nœud) | silence réseau, témoin | IP directe, code 1 |
-| `workspace-cache-revocation.veridian.spec.ts`, `scripts/ci/preuve-revocation-cle.py <espace> --email <membre>` | révocation propagée à toutes les copies (clé API refusée dès la réponse, 20 appels) | prod (06/12), avant correctif : appels 200 mêlés, code 1 |
+| `mutations-libelle-mcp.sh` | libellé MCP unique | 3 sabotages (30/11) |
+| `parcours-staging.py` « domaine nu » | intermittent, préexistant | rejeu |
+| `naissance-natif.veridian.spec.ts`, `mutations-naissance.sh` | drapeaux natifs | 4 sabotages (27/11) |
+| `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub : state, nonce, PKCE, signature, logout_token, rejeu (VER-275) | 14 sabotages (11/12) |
+| `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
+| `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12), code 1 avant correctif |
 
 Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `scripts/ci/parcours-node02.sh <dossier>` (Chromium sur node02, secret par stdin).
 

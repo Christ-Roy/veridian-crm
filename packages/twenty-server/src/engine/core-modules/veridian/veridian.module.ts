@@ -1,3 +1,4 @@
+import { VeridianHubOidcModule } from 'src/engine/core-modules/veridian-hub-oidc/veridian-hub-oidc.module';
 import { Module } from '@nestjs/common';
 
 import { VeridianCspModule } from 'src/engine/core-modules/veridian-csp/veridian-csp.module';
@@ -11,6 +12,7 @@ import { VeridianPgModule } from 'src/engine/core-modules/veridian-pg/veridian-p
 @Module({
   imports: [
     VeridianHubSsoModule,
+    VeridianHubOidcModule,
     VeridianHubMcpModule,
     VeridianPgModule,
     VeridianIaModule,

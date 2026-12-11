@@ -207,3 +207,17 @@ Le cache de workspace (`workspace-cache.service.ts`) gardait en mémoire de chaq
 Même correctif dans le cache d'entités du cœur (`core-entity-cache.service.ts`, clés `workspaceEntity` pour la suspension et `userWorkspaceEntity` pour le retrait de membre) : version relue au plus toutes les 100 ms (valeur d'origine du 25/11), mémoire résolue à 0 (au lieu de 500 ms). Le module de règlement de suspension (`settle-core-entity-cache.util.ts`) reste nécessaire : une lecture en vol peut réécrire une ancienne valeur après l'écriture, que la vérification de version ne couvre pas.
 
 Épreuves : `packages/twenty-server/src/engine/workspace-cache/services/__tests__/workspace-cache-revocation.veridian.spec.ts` (clés `apiKeyMap`, `flatWorkspaceMemberMaps`, `rolesPermissions`, attente de la fenêtre de 1 s) et `packages/twenty-server/src/engine/core-entity-cache/services/__tests__/core-entity-cache-revocation.veridian.spec.ts` (`workspaceEntity`, `userWorkspaceEntity`, attente de 150 ms) : deux copies sur un Redis commun, lecture après l'attente de la fenêtre ; sabotage (mémoire résolue d'origine : 10 s et 500 ms), 10 cas sur 10 rouges. `scripts/ci/preuve-revocation-cle.py` (prod, codes 0/1/2).
+
+## Connexion par le fournisseur OIDC du Hub (VER-275, 11/12/2026)
+
+Décision de Robert (29/11) : une seule porte, l'OIDC standard du Hub ; le rebond HMAC est coupé plus tard, après preuve.
+
+Code neuf : `packages/twenty-server/src/engine/core-modules/veridian-hub-oidc/` (départ `/auth/hub/connexion`, retour `/auth/hub/retour`, déconnexion `/auth/hub/deconnexion`, back-channel `/auth/hub/deconnexion-canal`). Bibliothèque : `openid-client` 5.7, déjà en dépendance du serveur (découverte, code + PKCE, vérification de l'id_token) ; le logout_token est vérifié par `crypto` (ES256 seul). Clean-room : rien de `core-modules/sso` (Enterprise) n'est lu ni repris.
+
+Patchs inline, chacun couvert par la CI :
+- `veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` (`welcome`) : connexion automatique en `prompt=none` (une tentative, mêmes gardes du §6bis.8.0), bouton « Se connecter », déconnexion par le Hub quand une session OIDC existe ; sans les trois variables, comportement du rebond inchangé.
+- `veridian-hub-sso/utils/build-sign-in-page.util.ts` : libellé du bouton paramétrable.
+- `veridian-hub-sso/services/veridian-hub-sso.service.ts` : `revokeSessionsOfHubUser` (révocation par hub_user_id, même appel que `revoke_sessions`) ; le module exporte les services réutilisés.
+- `veridian-delegation` : `poigneesAtSignIn` (POST `/api/delegation/poignees`, signé comme `paires`) ; un échec ne bloque jamais la connexion.
+
+Configuration : `HUB_OIDC_ISSUER`, `HUB_OIDC_CLIENT_ID`, `HUB_OIDC_CLIENT_SECRET` (job `crm`, prod seulement ; pas de client staging). Preuves : `veridian-hub-oidc/__tests__/*.veridian.spec.ts` contre un faux Hub local (state, nonce, PKCE, signature, audience, expiration, émetteur, logout_token : alg, signature, émetteur, audience, fenêtre, événement, nonce, jti, rejeu) ; sabotages dans `scripts/ci/mutations-oidc-hub.sh`.

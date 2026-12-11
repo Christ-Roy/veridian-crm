@@ -171,6 +171,22 @@ export class VeridianDelegationService {
     );
   }
 
+  // Poignées d'une connexion OIDC (VER-275) : l'id_token prouve la personne et ses organisations. Liste vide si le Hub
+  // refuse ou ne répond pas ; l'appelant ne bloque jamais la connexion pour cela.
+  async poigneesAtSignIn(idToken: string): Promise<unknown> {
+    const { status, body } = await this.askHub('/api/delegation/poignees', {
+      id_token: idToken,
+    });
+
+    if (status !== 200) {
+      this.logger.warn(`poignees_non_recues status=${status} error=${String(body.error ?? '')}`);
+
+      return [];
+    }
+
+    return body.delegations;
+  }
+
   private async askHub(
     path: string,
     content: Record<string, unknown>,

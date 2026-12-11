@@ -38,6 +38,8 @@ jobs:
     steps:
       # Pas d'historique complet (2,6 Go, plus de 10 min) : le script récupère le marqueur seul.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Cohérence manifestes / yarn.lock (VER-dépendances) : un lock faux rend la PR rouge, la plus tôt possible.
+      - run: python3 .github/scripts/lock-coherent.py
       - run: bash scripts/ci/check-ee-integrity.sh
       - run: bash scripts/ci/adresses-personnes.sh
       - run: bash scripts/ci/poser-marque.sh --verifier
@@ -66,6 +68,7 @@ jobs:
           - mutations-identite-ia
           - mutations-initiative-ia
           - mutations-connecter-claude
+          - mutations-oidc-hub
           - mutations-libelle-mcp
           - mutations-jeton-action
           - mutations-catalogue
