@@ -247,6 +247,29 @@ jobs:
           exit-code: '0'
           format: table
 
+  # Déploiement staging déclenché PAR LA CI (11/12/2026). Une CI relancée par le jeton du bot (fusion automatique d'une PR
+  # Dependabot) n'émet aucun événement workflow_run à sa fin (mesuré : CI 715e73c finie à 20:37:09, aucun workflow_run
+  # après) : deploiement-crm ne partait donc jamais seul. workflow_dispatch, lui, est créé même par le jeton du bot.
+  # Seulement sur staging et seulement si tout est vert ; l'acteur de cette CI sert au décideur de promotion.
+  declencher-deploiement:
+    name: Déclencher le déploiement staging
+    needs: [garde-legale, patch-survival, tests-amont, image]
+    if: github.ref == 'refs/heads/staging' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, veridian-jit]
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTEUR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          gh workflow run deploiement-crm.yml -R "$GITHUB_REPOSITORY" --ref staging \
+            -f environnement=staging -f a_blanc=false -f tag="staging-${GITHUB_SHA:0:7}" -f acteur_ci="$ACTEUR"
+          echo "deploiement-crm lancé : staging-${GITHUB_SHA:0:7} (CI lancée par $ACTEUR)"
+
   # Ce qui est SERVI, lu sur l'URL publique (Robert, 11/12 : une CI verte ne prouve pas la mise en ligne).
   # Lancé à la main sur main : /client-config expose appVersion = « <version>-veridian-<sha7> » du build servi.
   # Pas de nouvelle tentative : un SHA différent est un VERDICT (rouge), pas une attente.

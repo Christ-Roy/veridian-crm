@@ -9,7 +9,7 @@ on:
   workflow_run:
     workflows: [veridian-crm-ci]
     types: [completed]
-    branches: [main, staging]
+    branches: [main]   # staging : lancé par veridian-crm-ci (workflow_dispatch)
   workflow_dispatch:
     inputs:
       a_blanc:
@@ -25,6 +25,10 @@ on:
         type: choice
         options: [prod, staging]
         default: prod
+      acteur_ci:
+        description: "Qui a lancé la CI qui déclenche ce déploiement (posé par veridian-crm-ci) ; github-actions[bot] = fusion automatique"
+        type: string
+        default: ""
 
 # La production ne s'interrompt jamais en cours de déploiement.
 concurrency:
@@ -188,7 +192,7 @@ jobs:
     needs: [staging]
     if: >-
       needs.staging.result == 'success' && needs.staging.outputs.servi == 'success' &&
-      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'workflow_dispatch'
+      github.event_name == 'workflow_dispatch' && inputs.acteur_ci == 'github-actions[bot]'
     runs-on: [self-hosted, veridian-jit]
     timeout-minutes: 15
     permissions:
@@ -209,7 +213,7 @@ jobs:
         id: decision
         env:
           TETE: ${{ needs.staging.outputs.sha }}
-          ACTEUR: ${{ github.event.workflow_run.triggering_actor.login }}
+          ACTEUR: ${{ inputs.acteur_ci }}
         run: |
           rc=0; python3 .github/scripts/promotion-dependances.py > decision.txt || rc=$?
           cat decision.txt; grep -E '^(ok|raison)=' decision.txt >> "$GITHUB_OUTPUT"
@@ -226,7 +230,8 @@ jobs:
           gh api -X PATCH "repos/$DEPOT/git/refs/heads/main" -f sha="$TETE" -F force=false -q .object.sha
           echo "main avancé sur ${TETE:0:7}"
 
-  # STAGING, automatique : une CI verte sur staging fait partir l'image en staging, sans --remplace-base.
+  # STAGING, automatique : une CI verte sur staging lance ce workflow (job declencher-deploiement de veridian-crm-ci,
+  # workflow_dispatch : une CI du bot n'émet pas de workflow_run), sans --remplace-base.
   # Garde anti-recul : .github/scripts/resoudre-deploiement.sh. Vérification : l'appVersion de /client-config, lue par le
   # bastion (verbe smoke), doit porter le SHA déployé. Le runner n'atteint pas le tailnet : pas de curl ici.
   staging:
@@ -234,10 +239,7 @@ jobs:
     runs-on: [self-hosted, veridian-jit]
     timeout-minutes: 45
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.environnement == 'staging') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'staging' &&
-       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))
+      github.event_name == 'workflow_dispatch' && inputs.environnement == 'staging'
     outputs:
       sha: ${{ steps.tag.outputs.sha }}
       servi: ${{ steps.servi.outcome }}
