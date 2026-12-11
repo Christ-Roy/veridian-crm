@@ -444,7 +444,9 @@ EOH
             "site.veridian.app"   = "crm"
           }
           security_opt = ["no-new-privileges:true"]
-          image        = "postgres:16-alpine"
+          # 11/12/2026 (coordinateur infra) : image figée par digest à la place de postgres:16-alpine flottant (1 CRITICAL
+          # gosu). PostgreSQL 16.16 comme le binaire mesuré sur ce PGDATA (PG_VERSION 16), uid 70 comme avant.
+          image        = "ghcr.io/christ-roy/veridian-postgres-pgbackrest:16.16-alpine-r20261211@sha256:b0e5657db9f69533526e29123910cd64cf7f829eaa314c9575a07984837f8f74"
           volumes      = ["/opt/veridian-staging/crm/db:/var/lib/postgresql/data"]
         }
         template {
