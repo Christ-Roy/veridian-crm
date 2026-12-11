@@ -111,10 +111,21 @@ if [ -n "${MOTIFS_VERIFIES:-}" ] && [ "$MOTIFS_VERIFIES" = "$cible" ]; then
   echo "pre-push : motifs déjà vérifiés pour ce commit (dérogation journalisée)"
 else
 # lourd exclut .motifs-arbre.* de sa copie (203ecbda) : l arbre vérifié porte un autre nom, sinon le nœud ne le voit pas (code 127).
-arbre=$(mktemp -d "$repo_root/motifs-pousse.XXXXXX")
-trap 'rm -rf "$arbre"' EXIT
-git -C "$repo_root" archive "$cible" scripts/ci packages/twenty-server/src/engine packages/twenty-server/src/modules \
-  packages/twenty-front/src packages/twenty-shared/src | tar -x -C "$arbre" || fail "motifs : extraction du code commité impossible"
+# Arbre à NOM STABLE (11/12/2026) : mktemp en créait un neuf à chaque push, lourd le recopiait donc en entier vers rise
+# (rsync --delete). Ici l'arbre garde son nom ; le commit est extrait dans un dossier de transit, puis synchronisé
+# par rsync --checksum (fichiers disparus retirés). Un verrou sérialise deux pushs simultanés sur le même arbre.
+arbre="$repo_root/motifs-pousse.courant"
+exec 9>"$repo_root/.git/motifs-pousse.lock"
+flock -w 900 9 || fail "motifs : arbre partagé verrouillé depuis plus de 15 min (un autre push le tient)"
+perimetre=(scripts/ci packages/twenty-server/src/engine packages/twenty-server/src/modules packages/twenty-front/src packages/twenty-shared/src)
+stage=$(mktemp -d "$repo_root/motifs-stage.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+git -C "$repo_root" archive "$cible" "${perimetre[@]}" | tar -x -C "$stage" || fail "motifs : extraction du code commité impossible"
+mkdir -p "$arbre"
+# Synchronisation : seuls les fichiers dont le contenu change sont réécrits (mtime conservé pour les autres), les
+# fichiers disparus du commit sont retirés. Le rsync vers le nœud reste donc incrémental.
+rsync -a --delete --checksum "$stage/" "$arbre/" || fail "motifs : synchronisation de l'arbre impossible"
+rm -rf "$stage"
 rel="${arbre#"$repo_root"/}"
 journal=$(mktemp)
 rc=0

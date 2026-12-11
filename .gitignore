@@ -77,3 +77,4 @@ motifs-pousse.*/
 
 # caches Python des scripts de preuve
 __pycache__/
+motifs-stage.*/
