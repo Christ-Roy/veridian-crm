@@ -8,7 +8,7 @@ on:
   workflow_run:
     workflows: [veridian-crm-ci]
     types: [completed]
-    branches: [main]
+    branches: [main, staging]
   workflow_dispatch:
     inputs:
       a_blanc:
@@ -16,9 +16,14 @@ on:
         type: boolean
         default: true
       tag:
-        description: "Tag à déployer (vide = tête de main, format staging-<sha7>)"
+        description: "Tag à déployer (vide = tête de la branche, format staging-<sha7>)"
         type: string
         default: ""
+      environnement:
+        description: "prod (tête de main) ou staging (tête de staging)"
+        type: choice
+        options: [prod, staging]
+        default: prod
 
 # La production ne s'interrompt jamais en cours de déploiement.
 concurrency:
@@ -35,8 +40,9 @@ jobs:
     runs-on: [self-hosted, veridian-jit]
     timeout-minutes: 60
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event_name == 'workflow_dispatch' && inputs.environnement == 'prod') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.event == 'push')
     env:
@@ -124,3 +130,80 @@ jobs:
       - name: Nettoyer la clé
         if: always()
         run: rm -f ~/.ssh/id_ed25519
+
+  # STAGING, automatique : une CI verte sur staging fait partir l'image en staging, sans --remplace-base.
+  # Garde anti-recul : le commit doit être la tête de origin/staging. Vérification : le tag de l'image en service
+  # (verbe status du bastion) doit porter le SHA déployé. Le runner n'atteint pas le tailnet : pas de curl ici.
+  staging:
+    name: Déployer crm en staging
+    runs-on: [self-hosted, veridian-jit]
+    timeout-minutes: 45
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.environnement == 'staging') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'staging' && github.event.workflow_run.event == 'push')
+    concurrency:
+      group: crm-staging
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DEPOT: ${{ github.repository }}
+    steps:
+      - name: Résoudre le commit, garde anti-recul (tête de origin/staging)
+        id: tag
+        env:
+          TAG_DEMANDE: ${{ inputs.tag }}
+          SHA_RUN: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          tete=$(gh api "repos/$DEPOT/commits/staging" -q .sha)
+          [ "${#tete}" -eq 40 ] || { echo "::error::tête de staging illisible : MESURE NON ABOUTIE"; exit 2; }
+          if [ -n "${TAG_DEMANDE:-}" ]; then sha7="${TAG_DEMANDE#staging-}"; elif [ -n "${SHA_RUN:-}" ]; then sha7="${SHA_RUN:0:7}"; else sha7="${tete:0:7}"; fi
+          case "$sha7" in ???????) : ;; *) echo "::error::sha7 mal formé : « $sha7 »"; exit 1 ;; esac
+          case "$tete" in "$sha7"*) : ;; *) echo "::error::RECUL REFUSÉ : staging est à ${tete:0:7}, le tag demandé vise $sha7"; exit 1 ;; esac
+          echo "tag=staging-$sha7" >> "$GITHUB_OUTPUT"
+          echo "sha7=$sha7" >> "$GITHUB_OUTPUT"
+
+      - name: Clé de déploiement et hôte du bastion
+        env:
+          CLE: ${{ secrets.NOMAD_DEPLOY_SSH_KEY }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          set -euo pipefail
+          [ -n "$CLE" ] && [ -n "$HOTE" ] || { echo "::error::secret absent : MESURE NON ABOUTIE"; exit 2; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$HOTE" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Plan staging
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "plan staging $TAG"
+
+      - name: Deploy staging
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ServerAliveInterval=30 "brunon5@$HOTE" "deploy staging $TAG"
+
+      - name: "Vérifier : le tag de l'image en service porte le SHA déployé"
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          SHA7: ${{ steps.tag.outputs.sha7 }}
+          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            etat=$(ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "status staging" 2>&1 || true)
+            if printf '%s' "$etat" | grep -q "$TAG"; then echo "SERVI : $TAG en service"; exit 0; fi
+            echo "essai $i : $TAG absent du statut"; sleep 30
+          done
+          echo "::error::$TAG non vu en service après 10 min"; exit 1
+
+      - name: Nettoyer la clé
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519
+
