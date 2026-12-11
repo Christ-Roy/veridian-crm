@@ -1,47 +1,87 @@
+# Mises à jour Dependabot du fork, ciblées sur la branche qui déploie en premier (staging).
+# Périmètre = ce qui est SERVI : la racine (serveur, front, UI, partagé) et les trois lockfiles embarqués du serveur,
+# installés à l'exécution (applications et fonctions). packages/twenty-apps n'est ni dans l'image ni servi : exclu.
+# Fusion automatique (patch et mineure, contrôles verts) : .github/workflows/fusion-dependances.yml
+# Règle de dépôt : VERIDIAN-PATCHES.md, CLAUDE.md §5. Chantier du 11/12/2026.
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
+  # Racine : yarn.lock partagé par le serveur, le front et les paquets voisins.
+  - package-ecosystem: npm
+    directory: /
+    target-branch: staging
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    versioning-strategy: lockfile-only
     exclude-paths:
       - "packages/twenty-apps/**"
-    schedule:
-      interval: "weekly"
-    # Version-update PRs disabled (limit 0). Security advisory updates are a
-    # separate channel and still open automatically — only routine version
-    # bumps are turned off to stop the constant PR churn.
-    open-pull-requests-limit: 0
-    versioning-strategy: "lockfile-only"
-    assignees:
-      - "mabdullahabaid"
+    groups:
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      securite:
+        applies-to: security-updates
+        patterns: ["*"]
     ignore:
+      # Gardés de l'amont : montées majeures couplées au noyau Nest, à traiter à la main (VERIDIAN-PATCHES.md, sync amont).
       - dependency-name: "@graphql-yoga/nestjs"
       - dependency-name: "@nestjs/graphql"
       - dependency-name: "typeorm"
-      # chokidar is pinned to v3 via a resolution: v4+ dropped native macOS
-      # FSEvents and hits EMFILE on a repo this size (see #20316)
+      # chokidar est épinglé en v3 par une resolution : v4+ perd FSEvents macOS et provoque EMFILE sur ce dépôt (amont #20316).
       - dependency-name: "chokidar"
-  # Public Twenty apps are standalone packages (own lockfiles) excluded from the
-  # root entry above. Each app folder is updated weekly, grouped into a single PR.
-  - package-ecosystem: "npm"
-    directories:
-      - "/packages/twenty-apps/public/*"
+
+  # Lockfile embarqué : dépendances des applications installées à l'exécution (standard).
+  - package-ecosystem: npm
+    directory: /packages/twenty-server/src/engine/core-modules/application/application-package/constants/standard-application-dependencies
+    target-branch: staging
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 0
-    versioning-strategy: "lockfile-only"
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    versioning-strategy: lockfile-only
     groups:
-      twenty-apps-public:
-        patterns:
-          - "*"
-  # Internal Twenty apps, same treatment as the public apps above.
-  - package-ecosystem: "npm"
-    directories:
-      - "/packages/twenty-apps/internal/*"
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      securite:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Lockfile embarqué : dépendances des applications sur mesure de l'espace (workspace custom).
+  - package-ecosystem: npm
+    directory: /packages/twenty-server/src/engine/core-modules/application/application-package/constants/workspace-custom-application-dependencies
+    target-branch: staging
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 0
-    versioning-strategy: "lockfile-only"
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    versioning-strategy: lockfile-only
     groups:
-      twenty-apps-internal:
-        patterns:
-          - "*"
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      securite:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Lockfile embarqué : couche commune des fonctions logiques (drivers locaux).
+  - package-ecosystem: npm
+    directory: /packages/twenty-server/src/engine/core-modules/logic-function/logic-function-drivers/constants/common-layer-dependencies
+    target-branch: staging
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    versioning-strategy: lockfile-only
+    groups:
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      securite:
+        applies-to: security-updates
+        patterns: ["*"]

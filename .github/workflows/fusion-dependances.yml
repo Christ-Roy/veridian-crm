@@ -1,0 +1,20 @@
+# Copie du modèle ci-commun (modeles/appel-fusion.yml). La logique vit dans le dépôt PUBLIC Christ-Roy/fusion-dependabot
+# via le relais Christ-Roy/ci-commun. Ne rien réécrire ici.
+# workflow_run lit la version de CE fichier sur la branche par défaut (main) : il doit y être pour se déclencher.
+name: fusion-dependances
+on:
+  workflow_run:
+    workflows: [veridian-crm-ci]   # le « name: » de la CI du dépôt
+    types: [completed]
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+  statuses: read
+jobs:
+  fusion:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    uses: Christ-Roy/ci-commun/.github/workflows/fusion-dependances.yml@main
+    with:
+      ci_workflow: veridian-crm-ci.yaml   # le fichier de la CI du dépôt
