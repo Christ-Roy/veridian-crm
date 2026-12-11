@@ -36,5 +36,8 @@
   },
   "dependencies": {
     "@sniptt/guards": "^0.2.0"
+  },
+  "resolutions": {
+    "node-gyp": "^13.2.0"
   }
 }

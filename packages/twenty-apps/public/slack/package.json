@@ -48,5 +48,8 @@
     "vite-tsconfig-paths": "^4.2.1",
     "vitest": "^4.1.12",
     "zod": "^4.6.6"
+  },
+  "resolutions": {
+    "node-gyp": "^13.2.0"
   }
 }

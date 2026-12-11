@@ -23,7 +23,7 @@
     "test:unit": "vitest run --config vitest.unit.config.ts"
   },
   "dependencies": {
-    "exa-js": "^2.12.1"
+    "exa-js": "^2.30.0"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",
@@ -34,5 +34,8 @@
     "typescript": "^5.9.3",
     "vite-tsconfig-paths": "^4.2.1",
     "vitest": "^4.1.12"
+  },
+  "resolutions": {
+    "node-gyp": "^13.2.0"
   }
 }

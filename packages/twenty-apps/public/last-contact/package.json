@@ -38,5 +38,8 @@
   },
   "dependencies": {
     "semver": "^7.8.5"
+  },
+  "resolutions": {
+    "node-gyp": "^13.2.0"
   }
 }

@@ -52,5 +52,8 @@
     "typescript": "^5.9.3",
     "vite-tsconfig-paths": "^4.2.1",
     "vitest": "^4.1.12"
+  },
+  "resolutions": {
+    "node-gyp": "^13.2.0"
   }
 }
