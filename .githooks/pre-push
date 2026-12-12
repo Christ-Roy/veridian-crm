@@ -26,7 +26,7 @@ fail() { echo "❌ pre-push: $1" >&2; exit 1; }
 if [ -x "$repo_root/scripts/ci/check-ee-integrity.sh" ]; then
   # Veridian (26/11/2026) : « if ! cmd; then rc=$? » lisait le code de la négation (0) : la garde ne bloquait jamais.
   rc=0
-  nice -n 19 bash "$repo_root/scripts/ci/check-ee-integrity.sh" || rc=$?   # lecture git et grep, ~6 s
+  nice -n 19 bash "$repo_root/scripts/ci/check-ee-integrity.sh" || rc=$?   # crochet-leger: lecture git et grep, ~6 s
   [ "$rc" -eq 1 ] && fail "check-ee-integrity : un fichier Enterprise a été modifié (contrefaçon) ou dépendance toxique"
 fi
 
@@ -38,7 +38,7 @@ bash "$repo_root/scripts/ci/poser-marque.sh" --verifier >/dev/null || rc=$?
 
 # Étage 0 bis : un patch Veridian disparu (limite, canaux sortants, rebond Hub) bloque le push.
 if [ -x "$repo_root/scripts/ci/patch-survival.sh" ]; then
-  nice -n 19 bash "$repo_root/scripts/ci/patch-survival.sh" --statique || fail "patch-survival : un patch Veridian a disparu"   # grep, ~7 s
+  nice -n 19 bash "$repo_root/scripts/ci/patch-survival.sh" --statique || fail "patch-survival : un patch Veridian a disparu"   # crochet-leger: grep, ~7 s
 fi
 
 # Étage 0 quater (11/12/2026) : un port statique d'un job de deploy/ sans host_network s'ouvre sur toutes les adresses
