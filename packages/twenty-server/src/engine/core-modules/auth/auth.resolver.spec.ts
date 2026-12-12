@@ -49,6 +49,7 @@ import { EmailVerificationTokenService } from './token/services/email-verificati
 import { LoginTokenService } from './token/services/login-token.service';
 import { RenewTokenService } from './token/services/renew-token.service';
 import { TransientTokenService } from './token/services/transient-token.service';
+import { VeridianEmpruntService } from 'src/engine/core-modules/veridian-emprunt/services/veridian-emprunt.service';
 
 describe('AuthResolver', () => {
   let resolver: AuthResolver;
@@ -145,6 +146,15 @@ describe('AuthResolver', () => {
           provide: UserSessionService,
           useValue: {
             issueSessionForTokenPair: jest.fn(),
+          },
+        },
+        // Veridian (VER-263) : marque d'emprunt lue à l'échange ; aucune ici.
+        {
+          provide: VeridianEmpruntService,
+          useValue: {
+            lireMarqueLoginToken: jest.fn().mockResolvedValue(null),
+            verifierMarque: jest.fn(),
+            attacherTokenPair: jest.fn(),
           },
         },
         {
