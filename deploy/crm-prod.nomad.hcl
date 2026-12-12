@@ -298,6 +298,8 @@ STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
 STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
 STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 HUB_API_SECRET={{ .HUB_API_SECRET }}
+# Rotation de la clé Hub <-> CRM (12/12/2026) : pendant la bascule, le CRM accepte aussi HUB_API_SECRET_NEXT. Absente : rien.
+{{ if .HUB_API_SECRET_NEXT }}HUB_API_SECRET_NEXT={{ .HUB_API_SECRET_NEXT }}{{ end }}
 # VER-275 (11/12/2026) : fournisseur OIDC du Hub. Posées dans nomad/jobs/crm (client prod crm-MIptM8xJVYFa). Absentes,
 # le bouton retombe sur le rebond HMAC (CONTRAT-HUB §6bis.8) : aucune coupure. Pas de client staging.
 {{ if .HUB_OIDC_CLIENT_ID }}HUB_OIDC_CLIENT_ID={{ .HUB_OIDC_CLIENT_ID }}{{ end }}
