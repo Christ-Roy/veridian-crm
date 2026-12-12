@@ -61,6 +61,8 @@ job "crm" {
     # entrerait dans l'environnement de redis et du worker et les recréerait.
     meta {
       veridian_tags_canari_annonce = "50b69623bc3cd7dd"
+      # Rotation de la clé Hub <-> CRM (12/12/2026, étape c) : recrée les serveurs pour qu'ils lisent la nouvelle clé.
+      veridian_rotation_hmac = "2026-12-12-c"
     }
     shutdown_delay = "30s" # plus haut que 5-10 s demandé par l'infra : Traefik doit retirer l'exemplaire avant qu'il tombe
 
