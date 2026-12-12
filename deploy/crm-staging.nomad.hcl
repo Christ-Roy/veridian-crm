@@ -286,6 +286,11 @@ STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
 STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
 STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 HUB_API_SECRET={{ .HUB_API_SECRET }}
+# VER-275 (12/12/2026) : OIDC du Hub de staging (client crm-utOXpNFNzlVL, émetteur hub.staging.veridian.site/oidc). Absentes,
+# le CRM retombe sur le rebond. Le rebond reste ouvert en staging (pas de VERIDIAN_REBOND_COUPE).
+{{ if .HUB_OIDC_CLIENT_ID }}HUB_OIDC_CLIENT_ID={{ .HUB_OIDC_CLIENT_ID }}{{ end }}
+{{ if .HUB_OIDC_CLIENT_SECRET }}HUB_OIDC_CLIENT_SECRET={{ .HUB_OIDC_CLIENT_SECRET }}{{ end }}
+{{ if .HUB_OIDC_ISSUER }}HUB_OIDC_ISSUER={{ .HUB_OIDC_ISSUER }}{{ end }}
 # VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
 VERIDIAN_HMAC_REQUIRE_V2=true
 # VER-283 (12/12/2026) : porte FERMÉE en staging. Le Hub de staging n'est pas servi (app.staging.veridian.site répond 404) et un
