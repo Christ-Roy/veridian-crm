@@ -41,6 +41,10 @@ import {
   parseHubOrganisations,
 } from 'src/engine/core-modules/veridian-hub-sso/utils/parse-hub-organisations.util';
 import { parseHubOrganisation } from 'src/engine/core-modules/veridian-hub-sso/utils/parse-hub-organisation.util';
+import {
+  isRebondCoupe,
+  parseHubEmprunt,
+} from 'src/engine/core-modules/veridian-hub-sso/utils/parse-hub-emprunt.util';
 import { parseOwnUrl } from 'src/engine/core-modules/veridian-hub-sso/utils/parse-own-url.util';
 import { isHubOidcConfigured } from 'src/engine/core-modules/veridian-hub-oidc/utils/is-hub-oidc-configured.util';
 import { isHubSignatureValid } from 'src/engine/core-modules/veridian-hub-sso/utils/is-hub-signature-valid.util';
@@ -103,6 +107,7 @@ export class VeridianHubSsoController {
   ) {}
 
   private readonly signatureLogger = new Logger('VeridianHubSignature');
+  private readonly logger = new Logger(VeridianHubSsoController.name);
 
   // Returns false once it has answered: the caller stops there.
   private async isAuthenticHubCall(
@@ -187,10 +192,27 @@ export class VeridianHubSsoController {
       return this.rejectInvalidBody(response);
     }
 
-    await this.veridianHubRoleService.applyRolesAtSignIn(
-      hubUserId,
-      parseHubOrganisations(request.body?.organisations),
-    );
+    const emprunt = parseHubEmprunt(request.body?.emprunt);
+
+    if (emprunt === 'invalide') {
+      return response.status(400).json({ error: 'emprunt_expire' });
+    }
+
+    if (emprunt === 'absent' && isRebondCoupe(process.env)) {
+      return response.status(410).json({ error: 'rebond_coupe' });
+    }
+
+    if (emprunt !== 'absent') {
+      // Trace de l'entrée par emprunt (§6bis.8.3) : rien d'autre ne change pour le client, ni rôle ni délégation.
+      this.logger.log(
+        `emprunt_entree id=${emprunt.id} par=${emprunt.par} hub_user_id=${hubUserId} expire_le=${emprunt.expireLe.toISOString()}`,
+      );
+    } else {
+      await this.veridianHubRoleService.applyRolesAtSignIn(
+        hubUserId,
+        parseHubOrganisations(request.body?.organisations),
+      );
+    }
 
     try {
       const magicLinkUrl = await this.veridianHubSsoService.issueMagicLinkUrl(
@@ -211,10 +233,12 @@ export class VeridianHubSsoController {
         });
       }
 
-      await this.veridianGrantService.storeAtSignIn(
-        hubUserId,
-        parseHubGrants(request.body?.delegations),
-      );
+      if (emprunt === 'absent') {
+        await this.veridianGrantService.storeAtSignIn(
+          hubUserId,
+          parseHubGrants(request.body?.delegations),
+        );
+      }
 
       return response.status(200).json({ magic_link_url: magicLinkUrl });
     } catch (error) {

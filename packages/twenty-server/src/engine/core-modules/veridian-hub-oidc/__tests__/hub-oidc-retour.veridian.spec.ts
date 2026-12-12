@@ -81,11 +81,11 @@ describe('retour OIDC du CRM contre le faux Hub (VER-275)', () => {
       get: (key: string) => (key === 'SERVER_URL' ? SERVER : key === 'APP_SECRET' ? 'secret-appli-test' : ''),
     };
     const cacheStorage = {
-      setIfAbsent: async (key: string) => {
-        if (cache.has(key)) {
+      consumeHubLogoutJti: async (jti: string) => {
+        if (cache.has(jti)) {
           return false;
         }
-        cache.set(key, true);
+        cache.set(jti, true);
 
         return true;
       },
@@ -95,8 +95,7 @@ describe('retour OIDC du CRM contre le faux Hub (VER-275)', () => {
       config as never,
       new VeridianHubOidcClientService(),
       { openSession } as never,
-      { revokeSessionsOfHubUser } as never,
-      cacheStorage as never,
+      { revokeSessionsOfHubUser, consumeHubLogoutJti: cacheStorage.consumeHubLogoutJti } as never,
       { poigneesAtSignIn: jest.fn(async () => []) } as never,
       { storeAtSignIn: jest.fn(async () => undefined) } as never,
     );
@@ -148,6 +147,21 @@ describe('retour OIDC du CRM contre le faux Hub (VER-275)', () => {
     expect(openSession).toHaveBeenCalledWith(expect.objectContaining({ email: 'compte-test@example.com', emailProven: true }));
     expect(response.cookies.veridian_hub_oidc_idt).toBeDefined();
     expect(hub.tokenCalls).toBe(1);
+  });
+
+  it('organisation sans role (simple membre, Hub ab211c7) : session ouverte, aucun rôle inventé', async () => {
+    const { state, cookie } = await depart();
+
+    hub.idClaims = { veridian_orgs: [{ id: 'org-membre' }, { id: 'org-admin', role: 'admin' }] };
+    const response = await retour(state, cookie);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.redirectedTo).toBe(`${SERVER}/auth/token?t=jeton`);
+    expect(openSession).toHaveBeenCalledTimes(1);
+    const appel = (openSession.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+
+    expect(appel.orgsCount).toBe(2);
+    expect(Object.keys(appel).some((cle) => /role/i.test(cle))).toBe(false);
   });
 
   it('state faux : refus local, aucun échange de code', async () => {

@@ -2,7 +2,6 @@ import { Body, Controller, Get, Logger, Post, Query, Req, Res, UseGuards } from 
 
 import { type CookieOptions, type Request, type Response } from 'express';
 
-import { CacheStorageService } from 'src/engine/core-modules/cache-storage/services/cache-storage.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import {
   HUB_OIDC_BACKCHANNEL_PATH,
@@ -74,7 +73,6 @@ export class VeridianHubOidcController {
     private readonly clientService: VeridianHubOidcClientService,
     private readonly sessionService: VeridianHubOidcSessionService,
     private readonly veridianHubSsoService: VeridianHubSsoService,
-    private readonly cacheStorageService: CacheStorageService,
     private readonly veridianDelegationService: VeridianDelegationService,
     private readonly veridianGrantService: VeridianGrantService,
   ) {}
@@ -355,9 +353,8 @@ export class VeridianHubOidcController {
       return response.status(400).json({ error: 'sid_only_not_supported' });
     }
 
-    const firstUse = await this.cacheStorageService.setIfAbsent(
-      `veridian-hub-oidc:logout-jti:${target.jti}`,
-      true,
+    const firstUse = await this.veridianHubSsoService.consumeHubLogoutJti(
+      target.jti,
       HUB_OIDC_LOGOUT_JTI_TTL_MS,
     );
 

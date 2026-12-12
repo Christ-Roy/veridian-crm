@@ -375,6 +375,15 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     });
   }
 
+  // VER-275 : un logout_token ne sert qu'une fois (jti mémorisé le temps de sa validité, comme la signature du rebond).
+  async consumeHubLogoutJti(jti: string, ttlMs: number): Promise<boolean> {
+    return this.cacheStorage.setIfAbsent(
+      `veridian-hub-oidc:logout-jti:${createHash('sha256').update(jti).digest('hex')}`,
+      true,
+      ttlMs,
+    );
+  }
+
   // The token stays unconsumed here: /verify on the workspace domain consumes it.
   async resolveRedirectUrl(
     token: string,
