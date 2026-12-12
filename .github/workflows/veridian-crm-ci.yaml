@@ -104,6 +104,8 @@ jobs:
       - run: |
           node "$(sed -n 's/^yarnPath: //p' .yarnrc.yml)" workspaces focus twenty-monorepo twenty-server twenty-emails twenty-shared twenty-client-sdk
           npx nx run twenty-shared:build
+          # Les specs qui importent un contrôleur (ex. veridian-hub-oidc) chargent twenty-emails : sans lui, « Cannot find module ».
+          npx nx run-many -t build -p twenty-emails twenty-client-sdk
         env:
           YARN_ENABLE_SCRIPTS: 'false'
       # La spec « Connecter Claude » est une suite du front (jest, jsdom, setupTests) : ce seul job installe le front et twenty-ui.
