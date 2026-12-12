@@ -142,6 +142,7 @@ export const SettingsAdminUserDetail = () => {
             userId={user.id}
             workspace={activeWorkspace}
             memberName={displayName}
+            userEmail={user.email}
           />
         )
       }

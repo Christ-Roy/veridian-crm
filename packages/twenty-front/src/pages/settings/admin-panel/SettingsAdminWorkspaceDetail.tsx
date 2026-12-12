@@ -416,7 +416,9 @@ export const SettingsAdminWorkspaceDetail = () => {
                               )}
                             </TableCell>
                             <TableCell align="right">
-                              {workspace.allowImpersonation &&
+                              {/* Veridian : un autre espace passe par l'emprunt du Hub, quel que soit allowImpersonation. */}
+                              {(workspace.allowImpersonation ||
+                                workspaceId !== currentWorkspace?.id) &&
                                 isDefined(currentUser?.id) &&
                                 userId !== currentUser.id && (
                                   <Button
@@ -425,7 +427,11 @@ export const SettingsAdminWorkspaceDetail = () => {
                                     onClick={(e) => {
                                       e.preventDefault();
                                       e.stopPropagation();
-                                      handleImpersonate(userId, workspaceId!);
+                                      handleImpersonate(
+                                        userId,
+                                        workspaceId!,
+                                        user.email,
+                                      );
                                     }}
                                     disabled={impersonatingUserId === userId}
                                     variant="outline"

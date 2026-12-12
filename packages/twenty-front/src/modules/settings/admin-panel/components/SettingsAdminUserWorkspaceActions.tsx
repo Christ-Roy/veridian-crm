@@ -1,6 +1,8 @@
 import { currentUserState } from '@/auth/states/currentUserState';
 import { SettingsAdminTwoFactorAuthenticationRecoveryCode } from '@/settings/admin-panel/components/SettingsAdminTwoFactorAuthenticationRecoveryCode';
 import { useHandleImpersonate } from '@/settings/admin-panel/hooks/useHandleImpersonate';
+import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
+import { shouldImpersonateThroughHub } from '@/veridian-emprunt/utils/buildHubEmpruntUrl';
 import { type WorkspaceInfo } from '@/settings/admin-panel/types/WorkspaceInfo';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { styled } from '@linaria/react';
@@ -21,16 +23,24 @@ type SettingsAdminUserWorkspaceActionsProps = {
   userId: string;
   workspace: Pick<WorkspaceInfo, 'id' | 'allowImpersonation'>;
   memberName: string;
+  // Veridian : l'adresse ouvre l'emprunt du Hub pour un autre espace.
+  userEmail?: string | null;
 };
 
 export const SettingsAdminUserWorkspaceActions = ({
   userId,
   workspace,
   memberName,
+  userEmail,
 }: SettingsAdminUserWorkspaceActionsProps) => {
   const { t } = useLingui();
   const currentUser = useAtomStateValue(currentUserState);
   const { handleImpersonate, impersonatingUserId } = useHandleImpersonate();
+  const currentWorkspace = useAtomStateValue(currentWorkspaceState);
+  const parLeHub = shouldImpersonateThroughHub({
+    currentWorkspaceId: currentWorkspace?.id,
+    targetWorkspaceId: workspace.id,
+  });
 
   if (!isDefined(currentUser) || currentUser.id === userId) {
     return null;
@@ -41,14 +51,14 @@ export const SettingsAdminUserWorkspaceActions = ({
       {currentUser.canImpersonate && (
         <Button
           startIcon={<IconEyeShare />}
-          onClick={() => handleImpersonate(userId, workspace.id)}
+          onClick={() => handleImpersonate(userId, workspace.id, userEmail)}
           disabled={
             impersonatingUserId !== null ||
-            workspace.allowImpersonation === false
+            (workspace.allowImpersonation === false && !parLeHub)
           }
           variant="outline"
         >
-          {workspace.allowImpersonation === false
+          {workspace.allowImpersonation === false && !parLeHub
             ? t`Impersonation is disabled for this workspace`
             : t`Impersonate`}
         </Button>
