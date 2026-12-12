@@ -229,6 +229,9 @@ IS_WORKSPACE_CREATION_LIMITED_TO_SERVER_ADMINS=false
 AUTH_PASSWORD_ENABLED=false
 AUTH_MICROSOFT_ENABLED=false
 HUB_URL=https://hub.staging.veridian.site
+# 12/12/2026 : le Hub de staging n'est joignable que par Tailscale (100.64.0.0/10) ; la garde anti-SSRF de Twenty refusait la
+# découverte OIDC (« Request to internal IP address … is not allowed »). Seul cet hôte est permis, nommé exactement.
+OUTBOUND_HTTP_ALLOWED_INTERNAL_HOSTS=hub.staging.veridian.site
 # Administrateurs d'instance par identité du Hub (25/11/2026) : jamais d'adresse dans ce dépôt public.
 # Avant de changer l'une des deux listes : scripts/ci/admins-instance.py staging
 HUB_SERVER_ADMIN_HUB_USER_IDS=03edb21f-4560-4698-987b-37b5f4d230d1,f4c4ed75-5103-4494-a58d-27f207529fb5
