@@ -26,7 +26,7 @@ fail() { echo "❌ pre-push: $1" >&2; exit 1; }
 if [ -x "$repo_root/scripts/ci/check-ee-integrity.sh" ]; then
   # Veridian (26/11/2026) : « if ! cmd; then rc=$? » lisait le code de la négation (0) : la garde ne bloquait jamais.
   rc=0
-  bash "$repo_root/scripts/ci/check-ee-integrity.sh" || rc=$?
+  nice -n 19 bash "$repo_root/scripts/ci/check-ee-integrity.sh" || rc=$?   # lecture git et grep, ~6 s
   [ "$rc" -eq 1 ] && fail "check-ee-integrity : un fichier Enterprise a été modifié (contrefaçon) ou dépendance toxique"
 fi
 
@@ -38,7 +38,7 @@ bash "$repo_root/scripts/ci/poser-marque.sh" --verifier >/dev/null || rc=$?
 
 # Étage 0 bis : un patch Veridian disparu (limite, canaux sortants, rebond Hub) bloque le push.
 if [ -x "$repo_root/scripts/ci/patch-survival.sh" ]; then
-  bash "$repo_root/scripts/ci/patch-survival.sh" --statique || fail "patch-survival : un patch Veridian a disparu"
+  nice -n 19 bash "$repo_root/scripts/ci/patch-survival.sh" --statique || fail "patch-survival : un patch Veridian a disparu"   # grep, ~7 s
 fi
 
 # Étage 0 quater (11/12/2026) : un port statique d'un job de deploy/ sans host_network s'ouvre sur toutes les adresses
@@ -137,26 +137,44 @@ else
 arbre="$repo_root/motifs-pousse.courant"
 exec 9>"$repo_root/.git/motifs-pousse.lock"
 flock -w 900 9 || fail "motifs : arbre partagé verrouillé depuis plus de 15 min (un autre push le tient)"
-stage=$(mktemp -d "$repo_root/motifs-stage.XXXXXX")
-trap 'rm -rf "$stage"' EXIT
-git -C "$repo_root" archive "$cible" "${perimetre[@]}" | tar -x -C "$stage" || fail "motifs : extraction du code commité impossible"
+# Mise à jour INCRÉMENTALE (12/12/2026) : l'arbre garde dans .motifs-commit le commit qu'il reflète ; un push ne réécrit
+# que les fichiers du périmètre changés depuis (git diff), au lieu de tout réextraire et tout recomparer (rsync --checksum
+# de milliers de fichiers : ~320 s de calcul sur le bastion saturé, mesuré). Marque absente ou commit inconnu : extraction
+# complète, une fois. Les mtimes des fichiers inchangés restent, la copie de lourd vers le nœud reste incrémentale.
 mkdir -p "$arbre"
-# Synchronisation : seuls les fichiers dont le contenu change sont réécrits (mtime conservé pour les autres), les
-# fichiers disparus du commit sont retirés. Le rsync vers le nœud reste donc incrémental.
-rsync -a --delete --checksum "$stage/" "$arbre/" || fail "motifs : synchronisation de l'arbre impossible"
-rm -rf "$stage"
+marque="$arbre/.motifs-commit"
+ancien=$(cat "$marque" 2>/dev/null || true)
+if [ -n "$ancien" ] && git -C "$repo_root" cat-file -e "${ancien}^{commit}" 2>/dev/null; then
+  git -C "$repo_root" diff --name-status --no-renames "$ancien" "$cible" -- "${perimetre[@]}" | while IFS=$'\t' read -r etat f; do
+    case "$etat" in
+      D) rm -f "$arbre/$f" ;;
+      *) mkdir -p "$arbre/$(dirname "$f")"
+         git -C "$repo_root" show "$cible:$f" > "$arbre/$f" || exit 1
+         [ "$(git -C "$repo_root" ls-tree "$cible" -- "$f" | cut -c1-6)" = 100755 ] && chmod +x "$arbre/$f" ;;
+    esac
+  done || fail "motifs : mise à jour incrémentale de l'arbre impossible"
+else
+  stage=$(mktemp -d "$repo_root/motifs-stage.XXXXXX")
+  trap 'rm -rf "$stage"' EXIT
+  git -C "$repo_root" archive "$cible" "${perimetre[@]}" | tar -x -C "$stage" || fail "motifs : extraction du code commité impossible"
+  rsync -a --delete --checksum "$stage/" "$arbre/" || fail "motifs : synchronisation de l'arbre impossible"
+  rm -rf "$stage"
+fi
+echo "$cible" > "$marque"
 rel="${arbre#"$repo_root"/}"
 journal=$(mktemp)
 rc=0
 (cd "$repo_root" && lourd-si-bastion bash "$rel/scripts/ci/motifs-sabotages.sh" --arbre "$rel") >"$journal" 2>&1 || rc=$?
-# Code 2 ou 255 = rien n'a abouti ailleurs (27/11 : installation yarn en échec sur le nœud).
-if [ "$rc" = 2 ] || [ "$rc" = 255 ]; then
-  echo "pre-push : lourd non abouti, motifs rejoués sur place (nice 19)"
-  rc=0
-  nice -n 19 bash "$arbre/scripts/ci/motifs-sabotages.sh" --arbre "$arbre" >"$journal" 2>&1 || rc=$?
-fi
+# Où ça a tourné : la ligne de placement de lourd, pour que la sortie du push prouve que le bastion n'a pas calculé.
+grep -m 3 -i -E "lourd|nœud|noeud|dispatch|rise|node02" "$journal" | sed 's/^/pre-push (motifs) : /' || true
 grep -E "MOTIF|NON ABOUTI" "$journal" | tail -5 || true
 rm -f "$journal"
+# Code 2 ou 255 = rien n'a abouti ailleurs (27/11 : installation yarn en échec sur le nœud). Plus de repli sur place
+# (12/12/2026) : le rejouer ICI faisait calculer le bastion (règle « le bastion ne calcule pas », charge 32 pour 6 cœurs).
+# Relancer le push ; commit déjà vérifié : MOTIFS_VERIFIES=<sha> (dérogation journalisée, plus haut).
+if [ "$rc" = 2 ] || [ "$rc" = 255 ]; then
+  fail "motifs : lourd n'a rien fait tourner (code $rc) ; relancer le push, le bastion ne rejoue pas les motifs sur place"
+fi
 [ "$rc" = 0 ] || fail "motif de sabotage périmé ou vérification non aboutie (scripts/ci/motifs-sabotages.sh)"
 fi
 
