@@ -38,6 +38,7 @@ import { extractCloudflareGeolocationFromRequest } from 'src/engine/core-modules
 import { isRequestOriginAllowed } from 'src/engine/core-modules/user-session/utils/is-request-origin-allowed.util';
 import { generateUserSessionToken } from 'src/engine/core-modules/user-session/utils/generate-user-session-token.util';
 import { hashUserSessionToken } from 'src/engine/core-modules/user-session/utils/hash-user-session-token.util';
+import { VeridianEmpruntService } from 'src/engine/core-modules/veridian-emprunt/services/veridian-emprunt.service';
 
 const USER_SESSION_CACHE_TTL_MS = 60 * 1000;
 const USER_SESSION_MAX_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
@@ -75,6 +76,7 @@ export class UserSessionService {
     private readonly jwtWrapperService: JwtWrapperService,
     private readonly eventLogEmitterService: EventLogEmitterService,
     private readonly userSessionCookieService: UserSessionCookieService,
+    private readonly veridianEmpruntService: VeridianEmpruntService,
   ) {}
 
   async issueSessionForTokenPair({
@@ -144,7 +146,11 @@ export class UserSessionService {
       }
 
       // Create the replacement first so a failed insert leaves the browser its working credential.
-      const { sessionToken, session } = await this.createSession(sessionInput);
+      // VER-263 : une session ouverte par emprunt reçoit la marque de sa paire (plafond à expire_le, journal).
+      const { sessionToken, session } = await this.createSession({
+        ...sessionInput,
+        emprunt: await this.veridianEmpruntService.marqueDuTokenPair(tokenPair),
+      });
 
       this.userSessionCookieService.attachSessionTokenToResponse(
         response,
@@ -338,10 +344,21 @@ export class UserSessionService {
         country: input.country ?? null,
         region: input.region ?? null,
         city: input.city ?? null,
-        expiresAt: addMilliseconds(now, ms(lifetime)),
+        expiresAt: this.veridianEmpruntService.plafonner(
+          addMilliseconds(now, ms(lifetime)),
+          input.emprunt,
+        ),
         lastActiveAt: now,
       }),
     );
+
+    if (isDefined(input.emprunt)) {
+      this.veridianEmpruntService.journaliserSession(
+        input.emprunt,
+        session.id,
+        input.origin,
+      );
+    }
 
     if (input.origin === 'sign_in' && isDefined(session.workspaceId)) {
       this.emitAuthSessionEvent(session, 'user_signed_in');

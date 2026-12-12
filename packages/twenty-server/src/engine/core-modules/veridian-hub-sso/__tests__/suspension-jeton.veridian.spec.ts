@@ -39,6 +39,8 @@ const construire = (activationStatus: WorkspaceActivationStatus | null) => {
       }),
     },
     { get: jest.fn(async () => ({ activationStatus, deletedAt: null })) },
+    // VER-263 : sans emprunt, la marque ne change rien au renouvellement.
+    { verifierRenouvellement: jest.fn(), propagerRotation: jest.fn() },
   );
 
   return { service, transaction };

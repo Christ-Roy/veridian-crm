@@ -2,6 +2,7 @@ import { VeridianHubOidcModule } from 'src/engine/core-modules/veridian-hub-oidc
 import { Module } from '@nestjs/common';
 
 import { VeridianCspModule } from 'src/engine/core-modules/veridian-csp/veridian-csp.module';
+import { VeridianEmpruntModule } from 'src/engine/core-modules/veridian-emprunt/veridian-emprunt.module';
 import { VeridianDelegationModule } from 'src/engine/core-modules/veridian-delegation/veridian-delegation.module';
 import { VeridianHubMcpModule } from 'src/engine/core-modules/veridian-hub-mcp/veridian-hub-mcp.module';
 import { VeridianHubSsoModule } from 'src/engine/core-modules/veridian-hub-sso/veridian-hub-sso.module';
@@ -19,6 +20,7 @@ import { VeridianPgModule } from 'src/engine/core-modules/veridian-pg/veridian-p
     VeridianDelegationModule,
     VeridianOauthModule,
     VeridianCspModule,
+    VeridianEmpruntModule,
   ],
 })
 export class VeridianModule {}

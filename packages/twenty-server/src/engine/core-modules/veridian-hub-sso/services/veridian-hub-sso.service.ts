@@ -24,6 +24,8 @@ import { In, IsNull, Like, Repository } from 'typeorm';
 import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
 import { SignInUpService } from 'src/engine/core-modules/auth/services/sign-in-up.service';
 import { LoginTokenService } from 'src/engine/core-modules/auth/token/services/login-token.service';
+import { VeridianEmpruntService } from 'src/engine/core-modules/veridian-emprunt/services/veridian-emprunt.service';
+import { type VeridianEmpruntMarque } from 'src/engine/core-modules/veridian-emprunt/types/veridian-emprunt-marque.type';
 import { ApplicationLifecycleJobService } from 'src/engine/core-modules/application/application-install/services/application-lifecycle-job.service';
 import { veridianBaseApplicationIdentifiers } from 'src/engine/core-modules/veridian-coupures/is-application-install-allowed-by-veridian.util';
 import { InjectCacheStorage } from 'src/engine/core-modules/cache-storage/decorators/cache-storage.decorator';
@@ -134,6 +136,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     private readonly veridianHubMemberAccessService: VeridianHubMemberAccessService,
     private readonly applicationLifecycleJobService: ApplicationLifecycleJobService,
     private readonly featureFlagService: FeatureFlagService,
+    private readonly veridianEmpruntService: VeridianEmpruntService,
   ) {}
 
   // CONTRAT-HUB §5.19.7: an owner recorded by email is converted once, by the linked local copy. A row with no match is
@@ -228,12 +231,18 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     email: string,
     workspaceId: string,
     nextPath?: string,
+    emprunt?: VeridianEmpruntMarque,
   ) {
     const { token } = await this.loginTokenService.generateLoginToken(
       email,
       workspaceId,
       AuthProviderEnum.Password,
     );
+
+    // VER-263 : le lien d'emprunt porte sa marque jusqu'à l'échange (plafond à expire_le, journal).
+    if (emprunt) {
+      await this.veridianEmpruntService.marquerLoginToken(token, emprunt);
+    }
 
     const url = new URL(
       '/auth/token',
@@ -297,6 +306,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     rawEmail: string,
     next?: unknown,
     emailProven = false,
+    emprunt?: VeridianEmpruntMarque,
   ): Promise<string | null | typeof WORKSPACE_SUSPENDED_LINK> {
     await this.throttlerService.tokenBucketThrottleOrThrow(
       `veridian-hub-sso:issue-magic-link:${hubUserId}`,
@@ -356,6 +366,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
           user.email,
           lastActiveMembership.workspaceId,
           ownNext?.path,
+          emprunt,
         )
       : null;
   }

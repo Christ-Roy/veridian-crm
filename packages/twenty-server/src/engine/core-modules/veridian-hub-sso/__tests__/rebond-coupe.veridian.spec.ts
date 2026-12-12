@@ -174,7 +174,11 @@ describe('Veridian : rebond coupé après la bascule OIDC, emprunt gardé (§6bi
     const response = await appeler({ emprunt: { id: 'journal-1', par: 'cle:ADMIN_SECRET', expire_le: futur() } });
 
     expect(response.statut).toBe(200);
-    expect(response.corps).toEqual({ magic_link_url: 'https://crm.test/auth/token?t=jeton' });
+    // VER-263 : une entrée par emprunt annonce la trace (CONTRAT-HUB §6bis.8.3, emprunt_journalise).
+    expect(response.corps).toEqual({
+      magic_link_url: 'https://crm.test/auth/token?t=jeton',
+      emprunt_journalise: true,
+    });
     expect(sso.issueMagicLinkUrl).toHaveBeenCalledTimes(1);
     expect(roles.applyRolesAtSignIn).not.toHaveBeenCalled();
     expect(grants.storeAtSignIn).not.toHaveBeenCalled();

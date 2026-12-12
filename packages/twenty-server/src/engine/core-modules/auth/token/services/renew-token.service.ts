@@ -12,6 +12,7 @@ import {
 } from 'src/engine/core-modules/auth/auth.exception';
 import { type AuthToken } from 'src/engine/core-modules/auth/dto/auth-token.dto';
 import { AccessTokenService } from 'src/engine/core-modules/auth/token/services/access-token.service';
+import { VeridianEmpruntService } from 'src/engine/core-modules/veridian-emprunt/services/veridian-emprunt.service';
 import { RefreshTokenService } from 'src/engine/core-modules/auth/token/services/refresh-token.service';
 import { WorkspaceAgnosticTokenService } from 'src/engine/core-modules/auth/token/services/workspace-agnostic-token.service';
 import { JwtTokenTypeEnum } from 'src/engine/core-modules/auth/types/jwt-token-type.enum';
@@ -28,6 +29,7 @@ export class RenewTokenService {
     private readonly workspaceAgnosticTokenService: WorkspaceAgnosticTokenService,
     private readonly refreshTokenService: RefreshTokenService,
     private readonly coreEntityCacheService: CoreEntityCacheService,
+    private readonly veridianEmpruntService: VeridianEmpruntService,
   ) {}
 
   async generateTokensFromRefreshToken(token: string): Promise<{
@@ -69,6 +71,9 @@ export class RenewTokenService {
       targetedTokenTypeFromPayload ?? JwtTokenTypeEnum.ACCESS;
 
     const resolvedAuthProvider = authProvider ?? AuthProviderEnum.Password;
+
+    // VER-263 : un emprunt expiré ne se renouvelle plus, avant que le jeton soit consommé.
+    await this.veridianEmpruntService.verifierRenouvellement(id);
 
     const refreshToken = await this.appTokenRepository.manager.transaction(
       async (entityManager) => {
@@ -142,9 +147,14 @@ export class RenewTokenService {
             impersonatedUserWorkspaceId,
           });
 
-    return {
+    const tokenPair = {
       accessOrWorkspaceAgnosticToken: accessToken,
       refreshToken,
     };
+
+    // VER-263 : la nouvelle paire hérite de la marque d'emprunt de l'ancienne (rotation, renouvellement).
+    await this.veridianEmpruntService.propagerRotation(id, tokenPair);
+
+    return tokenPair;
   }
 }

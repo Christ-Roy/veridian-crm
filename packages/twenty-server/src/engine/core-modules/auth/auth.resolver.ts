@@ -91,6 +91,7 @@ import { TwoFactorAuthenticationExceptionFilter } from 'src/engine/core-modules/
 import { TwoFactorAuthenticationService } from 'src/engine/core-modules/two-factor-authentication/two-factor-authentication.service';
 import { UserSessionCookieService } from 'src/engine/core-modules/user-session/services/user-session-cookie.service';
 import { UserSessionService } from 'src/engine/core-modules/user-session/services/user-session.service';
+import { VeridianEmpruntService } from 'src/engine/core-modules/veridian-emprunt/services/veridian-emprunt.service';
 import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
 import { UserWorkspaceService } from 'src/engine/core-modules/user-workspace/user-workspace.service';
 import { UserService } from 'src/engine/core-modules/user/services/user.service';
@@ -194,6 +195,7 @@ export class AuthResolver {
     private readonly fileCorePictureService: FileCorePictureService,
     private readonly fileUploadService: FileUploadService,
     private readonly userSessionService: UserSessionService,
+    private readonly veridianEmpruntService: VeridianEmpruntService,
     private readonly userSessionCookieService: UserSessionCookieService,
   ) {}
 
@@ -851,6 +853,16 @@ export class AuthResolver {
       getAuthTokensFromLoginTokenInput.loginToken,
     );
 
+    // VER-263 (CONTRAT-HUB §6bis.8.3) : un lien d'emprunt porte une marque, refusée une fois expire_le passé.
+    const empruntMarque =
+      await this.veridianEmpruntService.lireMarqueLoginToken(
+        getAuthTokensFromLoginTokenInput.loginToken,
+      );
+
+    if (empruntMarque) {
+      this.veridianEmpruntService.verifierMarque(empruntMarque, 'echange');
+    }
+
     const workspace = await this.validateWorkspaceAccess(
       origin,
       tokenPayload.workspaceId,
@@ -895,6 +907,13 @@ export class AuthResolver {
         user.email,
         workspace.id,
         tokenPayload.authProvider,
+      );
+    }
+
+    if (empruntMarque) {
+      await this.veridianEmpruntService.attacherTokenPair(
+        authTokens.tokens,
+        empruntMarque,
       );
     }
 

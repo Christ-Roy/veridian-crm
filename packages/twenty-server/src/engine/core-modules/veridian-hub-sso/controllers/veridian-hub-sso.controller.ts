@@ -215,11 +215,23 @@ export class VeridianHubSsoController {
     }
 
     try {
+      // VER-263 : la marque borne le lien d'emprunt à expire_le, jusqu'à l'échange (CONTRAT-HUB §6bis.8.3).
+      const marqueEmprunt =
+        emprunt === 'absent'
+          ? undefined
+          : {
+              empruntId: emprunt.id,
+              par: emprunt.par,
+              hubUserId,
+              expireLe: emprunt.expireLe.toISOString(),
+            };
+
       const magicLinkUrl = await this.veridianHubSsoService.issueMagicLinkUrl(
         hubUserId,
         email,
         next,
         request.body?.email_proven === true,
+        marqueEmprunt,
       );
 
       if (magicLinkUrl === WORKSPACE_SUSPENDED_LINK) {
@@ -240,7 +252,11 @@ export class VeridianHubSsoController {
         );
       }
 
-      return response.status(200).json({ magic_link_url: magicLinkUrl });
+      // emprunt_journalise : la marque est posée et l'entrée tracée (le Hub ne suppose rien sans ce champ).
+      return response.status(200).json({
+        magic_link_url: magicLinkUrl,
+        ...(emprunt === 'absent' ? {} : { emprunt_journalise: true }),
+      });
     } catch (error) {
       if (error instanceof ThrottlerException) {
         return response.status(429).json({ error: 'rate_limited' });

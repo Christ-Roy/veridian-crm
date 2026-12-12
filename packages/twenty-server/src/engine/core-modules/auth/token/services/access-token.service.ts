@@ -20,6 +20,7 @@ import { type AccessTokenJwtPayload } from 'src/engine/core-modules/auth/types/a
 import { JwtTokenTypeEnum } from 'src/engine/core-modules/auth/types/jwt-token-type.enum';
 import { type PlaygroundTokenJwtPayload } from 'src/engine/core-modules/auth/types/playground-token-jwt-payload.type';
 import { JwtWrapperService } from 'src/engine/core-modules/jwt/services/jwt-wrapper.service';
+import { VeridianEmpruntService } from 'src/engine/core-modules/veridian-emprunt/services/veridian-emprunt.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import { UserSessionService } from 'src/engine/core-modules/user-session/services/user-session.service';
 import { UserSessionCookieService } from 'src/engine/core-modules/user-session/services/user-session-cookie.service';
@@ -39,6 +40,7 @@ export class AccessTokenService {
   constructor(
     private readonly jwtWrapperService: JwtWrapperService,
     private readonly jwtStrategy: JwtAuthStrategy,
+    private readonly veridianEmpruntService: VeridianEmpruntService,
     private readonly twentyConfigService: TwentyConfigService,
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
@@ -183,6 +185,8 @@ export class AccessTokenService {
 
   async validateToken(token: string): Promise<RawAuthContext> {
     await this.jwtWrapperService.verifyJwtToken(token);
+    // VER-263 : un jeton d'accès d'emprunt ne sert plus après expire_le (sans session à relire).
+    await this.veridianEmpruntService.verifierJetonAcces(token);
 
     const decoded = this.jwtWrapperService.decode<AccessTokenJwtPayload>(token);
 
