@@ -305,6 +305,9 @@ HUB_API_SECRET={{ .HUB_API_SECRET }}
 {{ if .HUB_OIDC_ISSUER }}HUB_OIDC_ISSUER={{ .HUB_OIDC_ISSUER }}{{ end }}
 # VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
 VERIDIAN_HMAC_REQUIRE_V2=true
+# VER-275 (12/12/2026) : le CRM entre par l'OIDC du Hub (APPS_OIDC) ; issue-magic-link ne sert plus que l'emprunt
+# (CONTRAT-HUB §6bis.8.3), l'entrée ordinaire reçoit 410 rebond_coupe. Retour : retirer cette ligne et redéployer.
+VERIDIAN_REBOND_COUPE=true
 PGPASSWORD={{ .PG_SAAS_PASSWORD }}
 PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}
 REDIS_URL=redis://:{{ .REDIS_PASSWORD }}@${var.redis_hote}:${var.redis_port}
