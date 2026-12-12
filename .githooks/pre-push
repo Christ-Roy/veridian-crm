@@ -150,7 +150,8 @@ if [ -n "$ancien" ] && git -C "$repo_root" cat-file -e "${ancien}^{commit}" 2>/d
       D) rm -f "$arbre/$f" ;;
       *) mkdir -p "$arbre/$(dirname "$f")"
          git -C "$repo_root" show "$cible:$f" > "$arbre/$f" || exit 1
-         [ "$(git -C "$repo_root" ls-tree "$cible" -- "$f" | cut -c1-6)" = 100755 ] && chmod +x "$arbre/$f" ;;
+         # Un `[ … ] && chmod` en dernière commande rendait 1 pour un fichier non exécutable : la boucle passait pour un échec.
+         if [ "$(git -C "$repo_root" ls-tree "$cible" -- "$f" | cut -c1-6)" = 100755 ]; then chmod +x "$arbre/$f"; fi ;;
     esac
   done || fail "motifs : mise à jour incrémentale de l'arbre impossible"
 else
