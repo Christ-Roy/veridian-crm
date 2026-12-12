@@ -57,6 +57,20 @@ saboter "8. jeton d'accès non contrôlé à validateToken" "$ACC" \
   "await this.veridianEmpruntService.verifierJetonAcces(token);" "void token;"
 saboter "9. session créée sans le plafond (createSession)" "$USESS" \
   "          input.emprunt," "          undefined,"
+# VER-283 : refus de session cookie à l'échéance, journalisé une fois par session et par minute.
+saboter "10. marque jamais lue au refus (journaliserRefusSession)" "$SERV" \
+  "    const marque = await this.lire(this.cleSession(sessionId));" "    const marque = undefined as VeridianEmpruntMarque | undefined;"
+saboter "14. marque non posée à la création de session (createSession)" "$USESS" \
+  "      await this.veridianEmpruntService.marquerSession(" "      if (false) await this.veridianEmpruntService.marquerSession("
+saboter "11. plusieurs lignes par minute (dédoublonnage retiré)" "$SERV" \
+  "    if (isDefined(await this.cacheStorage.get(cle))) {" "    if (false) {"
+saboter "12. refus de session du cache non journalisé (resolveSession)" "$USESS" \
+  "        await this.cacheStorageService.del(tokenHash);
+        await this.veridianEmpruntService.journaliserRefusSession(" \
+  "        await this.cacheStorageService.del(tokenHash);
+        if (false) await this.veridianEmpruntService.journaliserRefusSession("
+saboter "13. refus de session de la base non journalisé (resolveSession)" "$USESS" \
+  "      if (isDefined(session) && !isDefined(session.revokedAt)) {" "      if (false) {"
 
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque borne d'emprunt est vue échouer"; exit 0; }
 exit 1

@@ -353,6 +353,10 @@ export class UserSessionService {
     );
 
     if (isDefined(input.emprunt)) {
+      await this.veridianEmpruntService.marquerSession(
+        session.id,
+        input.emprunt,
+      );
       this.veridianEmpruntService.journaliserSession(
         input.emprunt,
         session.id,
@@ -380,6 +384,9 @@ export class UserSessionService {
     if (isDefined(cachedSession)) {
       if (!this.isCachedSessionActive(cachedSession)) {
         await this.cacheStorageService.del(tokenHash);
+        await this.veridianEmpruntService.journaliserRefusSession(
+          cachedSession.sessionId,
+        );
 
         throw buildInvalidSessionException();
       }
@@ -392,6 +399,11 @@ export class UserSessionService {
     const session = await this.userSessionRepository.findOneBy({ tokenHash });
 
     if (!isDefined(session) || !this.isSessionActive(session)) {
+      // Refus à l'échéance seulement : une session révoquée reste refusée sans ligne d'emprunt.
+      if (isDefined(session) && !isDefined(session.revokedAt)) {
+        await this.veridianEmpruntService.journaliserRefusSession(session.id);
+      }
+
       throw buildRevokedSessionException(session?.revokedReason);
     }
 

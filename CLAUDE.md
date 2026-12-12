@@ -97,7 +97,8 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `mutations-libelle-mcp.sh` | libellé MCP unique | 3 sabotages (30/11) |
 | `parcours-staging.py` « domaine nu » | intermittent, préexistant | rejeu |
 | `naissance-natif.veridian.spec.ts`, `mutations-naissance.sh` | drapeaux natifs | 4 sabotages (27/11) |
-| `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub : state, nonce, PKCE, signature, logout_token, rejeu (VER-275) | 14 sabotages (11/12) |
+| `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
+| `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
 | `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12), code 1 avant correctif |
 

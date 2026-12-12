@@ -136,6 +136,43 @@ export class VeridianEmpruntService {
     );
   }
 
+  // VER-283 : la marque d'une session d'emprunt est gardée en Redis sous sa session, à la création (TTL de la marque).
+  async marquerSession(
+    sessionId: string,
+    marque: VeridianEmpruntMarque,
+  ): Promise<void> {
+    await this.ecrire(this.cleSession(sessionId), marque);
+  }
+
+  // VER-283 : appelé seulement au refus d'une session cookie (aucune lecture sur le chemin heureux).
+  // Une ligne par session et par minute : l'anti-répétition tient 60 s, le front réessaie.
+  async journaliserRefusSession(
+    sessionId: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    const marque = await this.lire(this.cleSession(sessionId));
+
+    if (!isDefined(marque)) {
+      return;
+    }
+
+    const cle = `${CLE_PREFIXE}:refus-session:${sessionId}:${Math.floor(now.getTime() / 60000)}`;
+
+    if (isDefined(await this.cacheStorage.get(cle))) {
+      return;
+    }
+
+    await this.cacheStorage.set(cle, true, 60000);
+
+    this.logger.warn(
+      `emprunt_refuse point=session_cookie id=${marque.empruntId} par=${marque.par} hub_user_id=${marque.hubUserId} expire_le=${marque.expireLe}`,
+    );
+  }
+
+  private cleSession(sessionId: string): string {
+    return `session:${sessionId}`;
+  }
+
   journaliserSession(
     marque: VeridianEmpruntMarque,
     sessionId: string,

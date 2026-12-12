@@ -288,6 +288,9 @@ STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 HUB_API_SECRET={{ .HUB_API_SECRET }}
 # VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
 VERIDIAN_HMAC_REQUIRE_V2=true
+# VER-283 (12/12/2026) : porte FERMÉE en staging. Le Hub de staging n'est pas servi (app.staging.veridian.site répond 404) et un
+# compte de la prod n'a aucun droit en staging (CONTRAT-CLI §6.5). Le ménage de staging garde son secret HMAC.
+HUB_SERVICE_ENABLED=false
 PGPASSWORD={{ .POSTGRES_PASSWORD }}
 PG_DATABASE_URL=postgres://twenty:{{ .POSTGRES_PASSWORD }}@{{ env "NOMAD_HOST_IP_http" }}:${var.pg_port}/twenty
 REDIS_URL=redis://:{{ sha256Hex (printf "crm-redis-%s" .POSTGRES_PASSWORD) }}@{{ env "NOMAD_HOST_IP_http" }}:${var.redis_port}

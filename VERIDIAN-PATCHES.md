@@ -230,3 +230,21 @@ Patchs inline, chacun couvert par la CI :
   - Non couvert par une spec unitaire : le câblage de l'échange dans `auth.resolver.ts` et l'émission dans le contrôleur (preuve à faire par parcours staging avec emprunt). Le refus d'une session (cookie) à l'échéance n'est pas journalisé : seul le refus au renouvellement et au jeton porteur l'est.
 
 Configuration : `HUB_OIDC_ISSUER`, `HUB_OIDC_CLIENT_ID`, `HUB_OIDC_CLIENT_SECRET` (job `crm`, prod seulement ; pas de client staging). Preuves : `veridian-hub-oidc/__tests__/*.veridian.spec.ts` contre un faux Hub local (state, nonce, PKCE, signature, audience, expiration, émetteur, logout_token : alg, signature, émetteur, audience, fenêtre, événement, nonce, jti, rejeu) ; sabotages dans `scripts/ci/mutations-oidc-hub.sh`.
+
+## Compte de service du Hub (VER-283, 12/12/2026)
+
+Mission : les agents du bastion administrent le CRM avec un jeton de compte de service du Hub (CONTRAT-CLI §6.5) au lieu de la super-clé HMAC partagée. La super-clé reste en service : le Hub s'en sert encore, et `issue-magic-link` reste HMAC seul.
+
+Code neuf : `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/utils/verify-hub-service-call.util.ts`. Vérification ES256 faite par `crypto` seul (signature, `alg`, `iss`, `aud` = `crm`, `exp`, tolérance 30 s), puis contrôle des claims : `veridian_sujet` = `service`, pas d'`email`, pas de `veridian_org` (compte plateforme seulement), `veridian_compte` = `sub`, durée ≤ 15 min, portée `apps:ecriture:crm` (ou `apps:lecture:crm` sur les GET). Clés du Hub lues sur `HUB_SERVICE_JWKS_URL`, cache par URL, relecture au plus une fois par minute sur clé inconnue (rotation).
+
+Patch inline : `veridian-hub-sso/controllers/veridian-hub-sso.controller.ts`. `isAuthenticHubCall` accepte un `Authorization: Bearer` avant le contrôle HMAC ; un en-tête Bearer mal formé est refusé, sans repli sur HMAC. `issue-magic-link` passe `allowServiceToken: false` et répond 403 `service_token_not_allowed`. Journal : `service_call` (veridian_compte, jti, méthode, route) à chaque appel accepté, `service_refused` (motif) à chaque refus.
+
+Routes ouvertes au jeton : toutes les routes `isAuthenticHubCall` sauf `issue-magic-link`. Jamais les données d'un espace client.
+
+Configuration : `HUB_SERVICE_ENABLED` (porte fermée par défaut, `true` en prod seulement), `HUB_SERVICE_ISSUER` (défaut `https://app.veridian.site`), `HUB_SERVICE_JWKS_URL` (défaut `https://app.veridian.site/.well-known/jwks.json`). Staging : porte fermée, le Hub de staging n'étant pas servi.
+
+Pas de nouvelle dépendance. Pas de provider Nest ajouté : le contrôleur garde son constructeur, donc aucune spec amont ne change de bouchon.
+
+Refus d'une session cookie d'emprunt à l'échéance : `veridian-emprunt/services/veridian-emprunt.service.ts` (`marquerSession`, `journaliserRefusSession`). À la création d'une session d'emprunt (`createSession`), la marque est gardée en Redis sous `veridian-emprunt:session:<id>` avec le TTL de la marque. Elle n'est lue qu'au refus (`resolveSession`, cache ou base, session non révoquée) : une ligne `emprunt_refuse point=session_cookie id=… par=… hub_user_id=… expire_le=…`, une par session et par minute (anti-répétition à TTL 60 s). Aucune colonne ni migration sur la table des sessions.
+
+Preuves : `veridian-hub-sso/__tests__/compte-service.veridian.spec.ts` (clé ES256 générée dans le test, JWKS simulé par `fetch`) ; `veridian-emprunt/__tests__/emprunt-refus-session.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-compte-service.sh` (14), `scripts/ci/mutations-emprunt-borne.sh` (14, dont 10 à 14 ajoutés pour le refus de session). Matrice : `.github/workflows/veridian-crm-ci.yaml` (`mutations-compte-service`).

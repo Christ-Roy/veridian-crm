@@ -48,6 +48,10 @@ import {
 import { parseOwnUrl } from 'src/engine/core-modules/veridian-hub-sso/utils/parse-own-url.util';
 import { isHubOidcConfigured } from 'src/engine/core-modules/veridian-hub-oidc/utils/is-hub-oidc-configured.util';
 import { isHubSignatureValid } from 'src/engine/core-modules/veridian-hub-sso/utils/is-hub-signature-valid.util';
+import {
+  readHubServiceConfig,
+  verifyHubServiceCall,
+} from 'src/engine/core-modules/veridian-hub-sso/utils/verify-hub-service-call.util';
 import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 import { PublicEndpointGuard } from 'src/engine/guards/public-endpoint.guard';
 
@@ -92,6 +96,19 @@ const readHeader = (request: Request, name: string): string | undefined => {
   return Array.isArray(value) ? value[0] : value;
 };
 
+// undefined : pas de Bearer. '' : un en-tête Authorization présent mais mal formé (refusé, jamais repassé en HMAC).
+const readBearerToken = (request: Request): string | undefined => {
+  const value = readHeader(request, 'authorization');
+
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+
+  const match = /^Bearer\s+(\S+)$/i.exec(value.trim());
+
+  return match ? match[1] : '';
+};
+
 // Hub to Twenty, CONTRAT-HUB §5 and §6bis.8. Authentication is the HMAC, hence the public guards.
 @Controller()
 @UseGuards(PublicEndpointGuard, NoPermissionGuard)
@@ -107,14 +124,28 @@ export class VeridianHubSsoController {
   ) {}
 
   private readonly signatureLogger = new Logger('VeridianHubSignature');
+  private readonly serviceLogger = new Logger('VeridianHubService');
   private readonly logger = new Logger(VeridianHubSsoController.name);
 
   // Returns false once it has answered: the caller stops there.
+  // VER-283: un Bearer (jeton de compte de service du Hub) passe par la porte de service, jamais par le HMAC.
   private async isAuthenticHubCall(
     request: RawBodyRequest<Request>,
     response: Response,
     signedPayload: Buffer | undefined = request.rawBody,
+    options: { allowServiceToken: boolean } = { allowServiceToken: true },
   ): Promise<boolean> {
+    const bearer = readBearerToken(request);
+
+    if (bearer !== undefined) {
+      return this.isAuthenticServiceCall(
+        request,
+        response,
+        bearer,
+        options.allowServiceToken,
+      );
+    }
+
     const secrets = [
       process.env.HUB_API_SECRET,
       process.env.HUB_API_SECRET_NEXT,
@@ -168,6 +199,68 @@ export class VeridianHubSsoController {
     return true;
   }
 
+  // VER-283, CONTRAT-CLI §6.5 : compte de service plateforme, portée apps:ecriture:crm (lecture sur les GET).
+  // Journalise veridian_compte et jti à chaque appel accepté, et le motif à chaque refus.
+  private async isAuthenticServiceCall(
+    request: RawBodyRequest<Request>,
+    response: Response,
+    token: string,
+    allowServiceToken: boolean,
+  ): Promise<boolean> {
+    const route = (request.originalUrl ?? '')
+      .split('?')[0]
+      .replace(/[0-9a-f-]{36}/gi, ':id');
+
+    if (!allowServiceToken) {
+      this.serviceLogger.warn(
+        `service_refused ${JSON.stringify({ reason: 'route_hmac_seul', method: request.method, route })}`,
+      );
+
+      response.status(403).json({ error: 'service_token_not_allowed' });
+
+      return false;
+    }
+
+    const config = readHubServiceConfig();
+
+    if (!config.enabled) {
+      this.serviceLogger.warn(
+        `service_refused ${JSON.stringify({ reason: 'porte_fermee', method: request.method, route })}`,
+      );
+
+      response.status(401).json({ error: 'service_token_disabled' });
+
+      return false;
+    }
+
+    const check = await verifyHubServiceCall({
+      token,
+      method: request.method,
+      issuer: config.issuer,
+      jwksUrl: config.jwksUrl,
+    });
+
+    if (!check.ok) {
+      this.serviceLogger.warn(
+        `service_refused ${JSON.stringify({ reason: check.reason, method: request.method, route })}`,
+      );
+
+      if (check.unavailable) {
+        response.status(503).json({ error: 'hub_jwks_unavailable' });
+      } else {
+        response.status(401).json({ error: 'invalid_service_token' });
+      }
+
+      return false;
+    }
+
+    this.serviceLogger.log(
+      `service_call ${JSON.stringify({ veridian_compte: check.compte, jti: check.jti, method: request.method, route })}`,
+    );
+
+    return true;
+  }
+
   private rejectInvalidBody(response: Response) {
     return response.status(400).json({ error: 'invalid_body' });
   }
@@ -182,7 +275,12 @@ export class VeridianHubSsoController {
     @Req() request: RawBodyRequest<Request>,
     @Res() response: Response,
   ) {
-    if (!(await this.isAuthenticHubCall(request, response))) {
+    // VER-283 : ouvre une session dans un espace client, donc HMAC seul. Le jeton de service y est refusé.
+    if (
+      !(await this.isAuthenticHubCall(request, response, request.rawBody, {
+        allowServiceToken: false,
+      }))
+    ) {
       return;
     }
 

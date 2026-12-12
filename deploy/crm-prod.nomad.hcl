@@ -305,6 +305,11 @@ HUB_API_SECRET={{ .HUB_API_SECRET }}
 {{ if .HUB_OIDC_ISSUER }}HUB_OIDC_ISSUER={{ .HUB_OIDC_ISSUER }}{{ end }}
 # VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
 VERIDIAN_HMAC_REQUIRE_V2=true
+# VER-283 (12/12/2026) : compte de service du Hub (bastion, CONTRAT-CLI §6.5). Un jeton ES256 d'audience crm ouvre les routes
+# d'administration, jamais issue-magic-link. Retour : HUB_SERVICE_ENABLED=false.
+HUB_SERVICE_ENABLED=true
+HUB_SERVICE_ISSUER=https://app.veridian.site
+HUB_SERVICE_JWKS_URL=https://app.veridian.site/.well-known/jwks.json
 # VER-275 (12/12/2026) : le CRM entre par l'OIDC du Hub (APPS_OIDC) ; issue-magic-link ne sert plus que l'emprunt
 # (CONTRAT-HUB §6bis.8.3), l'entrée ordinaire reçoit 410 rebond_coupe. Retour : retirer cette ligne et redéployer.
 VERIDIAN_REBOND_COUPE=true
