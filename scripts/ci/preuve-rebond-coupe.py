@@ -31,7 +31,8 @@ def main():
     p.add_argument("--env", default="prod", choices=("staging", "prod"))
     p.add_argument("--attendu", default="coupe", choices=("coupe", "ouvert"))
     a = p.parse_args()
-    base = {"email": "exemple@veridian.site", "email_proven": True}
+    # Adresse non prouvée : aucun rattachement par adresse, seul le hub_user_id inventé est cherché.
+    base = {"email": "exemple@veridian.site", "email_proven": False}
     emprunt = {"id": f"preuve-{uuid.uuid4().hex[:8]}", "par": "cle:preuve-coupure"}
     try:
         c = ta.Client(a.env)
