@@ -74,6 +74,8 @@ const setup = ({
     { setIfAbsent: jest.fn(async () => true) } as never,
     { ensureInstalled: jest.fn() } as never,
     { generateApplicationAccessToken: jest.fn() } as never,
+    { getSubdomainAndCustomDomainFromUrl: jest.fn() } as never,
+    { resolveWorkspaceAndPublicDomain: jest.fn() } as never,
   );
 
   return { service, accessTokenService };

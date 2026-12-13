@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { isDefined } from 'twenty-shared/utils';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
 import { IsNull, Repository } from 'typeorm';
 
@@ -24,6 +25,8 @@ import {
   isHubMcpToken,
   verifyHubMcpToken,
 } from 'src/engine/core-modules/veridian-hub-mcp/utils/verify-hub-mcp-token.util';
+import { DomainServerConfigService } from 'src/engine/core-modules/domain/domain-server-config/services/domain-server-config.service';
+import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
 import { AuthProviderEnum } from 'src/engine/core-modules/workspace/types/workspace.type';
 
 const JWKS_MAX_AGE_MS = 60 * 60 * 1000;
@@ -71,6 +74,8 @@ export class VeridianHubMcpAuthService {
     private readonly cacheStorage: CacheStorageService,
     private readonly delegatedAppService: VeridianDelegatedAppService,
     private readonly applicationTokenService: ApplicationTokenService,
+    private readonly domainServerConfigService: DomainServerConfigService,
+    private readonly workspaceDomainsService: WorkspaceDomainsService,
   ) {}
 
   private get issuer() {
@@ -79,6 +84,19 @@ export class VeridianHubMcpAuthService {
 
   private get audience() {
     return process.env.VERIDIAN_HUB_MCP_AUDIENCE ?? '';
+  }
+
+  // The audiences of the app tokens the Hub issues for the CRM (13/12/2026): `crm`, and `twenty` (the Hub registry's name).
+  private get appAudiences(): string[] {
+    return (process.env.VERIDIAN_HUB_APP_AUDIENCES ?? 'crm,twenty')
+      .split(',')
+      .map((audience) => audience.trim())
+      .filter((audience) => audience.length > 0);
+  }
+
+  // Every audience this door accepts: the MCP resource address, then the app audiences. Anything else is refused.
+  private get acceptedAudiences(): string[] {
+    return [this.audience, ...this.appAudiences];
   }
 
   async authenticate(
@@ -94,22 +112,15 @@ export class VeridianHubMcpAuthService {
     if (!check.ok) {
       this.logger.warn(`Hub MCP token refused: ${check.reason}`);
 
-      return check.unavailable
-        ? {
-            kind: 'refused',
-            status: 503,
-            error: 'hub_jwks_unavailable',
-            message: 'Hub signing keys are unreachable, retry later.',
-          }
-        : {
-            kind: 'refused',
-            status: 401,
-            error: 'invalid_hub_token',
-            message: `Hub token refused: ${check.reason}.`,
-          };
+      return this.refusalFromCheck(check);
     }
 
     const { claims } = check;
+
+    if (claims.veridian_sujet === 'service') {
+      return this.refuseServiceToken('MCP');
+    }
+
     const delegationCheck = readDelegation(claims);
 
     if (delegationCheck.kind === 'refused') {
@@ -139,6 +150,231 @@ export class VeridianHubMcpAuthService {
     }
 
     return result;
+  }
+
+  // A Hub service token (VER-283) opens the admin routes only, never a member's data.
+  private refuseServiceToken(door: string): HubMcpAuthResult {
+    this.logger.warn(`Hub service token refused on ${door}`);
+
+    return {
+      kind: 'refused',
+      status: 403,
+      error: 'service_token_not_allowed',
+      message: 'A Hub service token does not open member data.',
+    };
+  }
+
+  private refusalFromCheck(check: {
+    reason: string;
+    unavailable?: boolean;
+  }): HubMcpAuthResult {
+    return check.unavailable
+      ? {
+          kind: 'refused',
+          status: 503,
+          error: 'hub_jwks_unavailable',
+          message: 'Hub signing keys are unreachable, retry later.',
+        }
+      : {
+          kind: 'refused',
+          status: 401,
+          error: 'invalid_hub_token',
+          message: `Hub token refused: ${check.reason}.`,
+        };
+  }
+
+  // REST and GraphQL (13/12/2026): the same Hub app token, read by the same keys, becomes the member's own Twenty token
+  // for the space the host names. An action token (act) stays on MCP, where its tool and scope are checked.
+  async authenticateRest(
+    token: string,
+    host: string | undefined,
+  ): Promise<HubMcpAuthResult> {
+    if (!this.issuer || !this.audience || !isHubMcpToken(token, this.issuer)) {
+      return { kind: 'not_hub' };
+    }
+
+    const check = await this.verify(token);
+
+    if (!check.ok) {
+      this.logger.warn(`Hub token refused on REST: ${check.reason}`);
+
+      return this.refusalFromCheck(check);
+    }
+
+    const { claims } = check;
+
+    if (claims.veridian_sujet === 'service') {
+      return this.refuseServiceToken('REST');
+    }
+
+    if ('act' in claims) {
+      this.logger.warn(
+        `Hub action token refused outside MCP: sub=${claims.sub}`,
+      );
+
+      return {
+        kind: 'refused',
+        status: 403,
+        error: 'action_token_mcp_only',
+        message: 'An action token is only accepted by the MCP endpoint.',
+      };
+    }
+
+    const userId = await this.findLinkedUserId(claims.sub);
+
+    if (!userId) {
+      return {
+        kind: 'refused',
+        status: 401,
+        error: 'hub_user_unknown',
+        message:
+          'No Veridian CRM account for this Hub user yet: open the CRM once from the Hub.',
+      };
+    }
+
+    const workspace = await this.resolveRestWorkspace(userId, claims, host);
+
+    if (workspace.kind === 'refused') {
+      return workspace;
+    }
+
+    return this.mintTwentyToken(userId, workspace.workspaceId);
+  }
+
+  private async findLinkedUserId(
+    hubUserId: string,
+  ): Promise<string | undefined> {
+    const link = await this.keyValuePairRepository.findOne({
+      where: { key: `veridian.hub_user:${hubUserId}`, workspaceId: IsNull() },
+    });
+
+    return link?.userId ?? undefined;
+  }
+
+  private async findActiveWorkspaceIds(userId: string): Promise<string[]> {
+    const memberships = await this.userWorkspaceRepository.find({
+      where: { userId },
+      relations: { workspace: true },
+      order: { createdAt: 'ASC' },
+    });
+
+    return memberships
+      .filter(
+        (membership) =>
+          membership.workspace?.activationStatus ===
+          WorkspaceActivationStatus.ACTIVE,
+      )
+      .map((membership) => membership.workspaceId);
+  }
+
+  // A host that names a space (sub-domain, custom or public domain) gives THAT space, and only if the person is an active
+  // member of it: never another space in silence. The domain nu keeps the MCP rule (resolveWorkspace).
+  private async resolveRestWorkspace(
+    userId: string,
+    claims: HubMcpClaims,
+    host: string | undefined,
+  ): Promise<
+    | { kind: 'ok'; workspaceId: string }
+    | Extract<HubMcpAuthResult, { kind: 'refused' }>
+  > {
+    if (!host) {
+      return this.resolveWorkspace(userId, claims);
+    }
+
+    const origin = `https://${host}`;
+    const notAMember = {
+      kind: 'refused' as const,
+      status: 403 as const,
+      error: 'not_a_member',
+      message: 'This Hub user is not a member of that Veridian CRM space.',
+    };
+
+    let targetsSpace: boolean;
+
+    try {
+      const named =
+        this.domainServerConfigService.getSubdomainAndCustomDomainFromUrl(
+          origin,
+        );
+
+      targetsSpace =
+        isDefined(named.subdomain) ||
+        isDefined(named.customDomain) ||
+        named.isUnderPublicDomainUrl;
+    } catch {
+      return notAMember;
+    }
+
+    if (!targetsSpace) {
+      return this.resolveWorkspace(userId, claims);
+    }
+
+    const { workspace } =
+      await this.workspaceDomainsService.resolveWorkspaceAndPublicDomain(
+        origin,
+      );
+    const activeWorkspaceIds = await this.findActiveWorkspaceIds(userId);
+
+    if (!workspace || !activeWorkspaceIds.includes(workspace.id)) {
+      return notAMember;
+    }
+
+    if (claims.tenant_id) {
+      const tenant = await this.keyValuePairRepository.findOne({
+        where: {
+          key: `veridian.hub_tenant:${claims.tenant_id}`,
+          userId: IsNull(),
+        },
+      });
+
+      if (!tenant?.workspaceId) {
+        return {
+          kind: 'refused',
+          status: 403,
+          error: 'tenant_not_linked',
+          message: 'This Hub space has no Veridian CRM workspace.',
+        };
+      }
+
+      if (tenant.workspaceId !== workspace.id) {
+        return {
+          kind: 'refused',
+          status: 403,
+          error: 'tenant_forbidden',
+          message:
+            'This Hub user is not a member of that Veridian CRM workspace.',
+        };
+      }
+    }
+
+    return { kind: 'ok', workspaceId: workspace.id };
+  }
+
+  // The member's own Twenty token: its rights, its roles and its audit trail are Twenty's, not ours.
+  private async mintTwentyToken(
+    userId: string,
+    workspaceId: string,
+  ): Promise<HubMcpAuthResult> {
+    try {
+      const { token } = await this.accessTokenService.generateAccessToken({
+        userId,
+        workspaceId,
+        authProvider: AuthProviderEnum.Password,
+      });
+
+      return { kind: 'ok', accessToken: token, workspaceId };
+    } catch (error) {
+      this.logger.warn(
+        `Hub access token refused: ${error instanceof Error ? error.message : error}`,
+      );
+
+      return {
+        kind: 'refused',
+        status: 403,
+        error: 'not_a_workspace_member',
+        message: 'This Hub user is not a member of the Veridian CRM workspace.',
+      };
+    }
   }
 
   // One action token, one call: bounded to its tool by app and scope, never cached, never replayed.
@@ -235,7 +471,7 @@ export class VeridianHubMcpAuthService {
       token,
       keys,
       issuer: this.issuer,
-      audience: this.audience,
+      audience: this.acceptedAudiences,
     });
 
     if (check.ok || !check.unknownKid) {
@@ -253,7 +489,7 @@ export class VeridianHubMcpAuthService {
       token,
       keys: refreshed,
       issuer: this.issuer,
-      audience: this.audience,
+      audience: this.acceptedAudiences,
     });
   }
 

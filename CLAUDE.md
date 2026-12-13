@@ -22,29 +22,28 @@ Aucun fournisseur IA tiers (Robert) : `VERIDIAN_AI_DISABLED=true` coupe l'IA, MC
 L'espace d'un compte prouvé se crée à la **première ouverture** depuis le Hub, ou par `hub app-access … --app twenty`,
 tous deux par `ensureCrmWorkspace` du Hub (provisioning signé). Une signature du Hub ne sert qu'une fois.
 **Dépôt public** : ni adresse, ni liste de failles (rapports : `~/.claude/releves/`).
-**Impersonate natif :** refusé entre espaces : `hub open` ; sous emprunt, rien qui survive (26/11).
-**Accès agent, jetables, plugins :** skill `twenty-cli`, clés jamais affichées.
-**Coupé (parente, 08/11/2026) :** e-mailing de Twenty (Notifuse fait foi), console Logs (pas de ClickHouse, voulu),
-code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), installation d'app hors couples `VERIDIAN_APP_INSTALL_ALLOW` (VER-173) ou catalogue `VERIDIAN_CATALOGUE` (listé, vérifié, rien d'imposé, Robert 26/11), réglages en base.
+**Impersonate natif :** vers un autre espace, ouvre l'emprunt du Hub (13/12).
+**Accès agent :** skill `twenty-cli`, clés jamais affichées.
+**Coupé (parente, 08/11/2026) :** e-mailing de Twenty (Notifuse fait foi), console Logs (pas de ClickHouse),
+code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), installation d'app hors couples `VERIDIAN_APP_INSTALL_ALLOW` (VER-173) ou catalogue `VERIDIAN_CATALOGUE` (rien d'imposé, 26/11), réglages en base.
 
 ## 1bis. Le natif v2.56.1, à utiliser avant d'écrire (inventaire du 08/11/2026)
 
 | Brique | Natif | Licence | Usage Veridian |
 |---|---|---|---|
-| Clés API | `createApiKey(name, expiresAt, roleId)` + `generateApiKeyToken` ; une clé porte un rôle | AGPL | accès agent : rôle Admin, sans droit de publier du code d'app |
-| Webhooks | `createWebhook(targetUrl, operations, secret, roleId)`, HMAC SHA-256 du corps, filtrés par rôle ; SSRF bloqué sauf `OUTBOUND_HTTP_ALLOWED_INTERNAL_HOSTS` | AGPL | accès agent |
-| API | REST `/rest/*`, GraphQL `/graphql` et `/metadata`, sur l'hôte du workspace ou le domaine nu avec une clé | AGPL | |
+| Clés API | une clé porte un rôle | AGPL | accès agent : rôle Admin, sans droit de publier du code d'app |
+| Webhooks | HMAC SHA-256 du corps, filtrés par rôle ; SSRF bloqué sauf `OUTBOUND_HTTP_ALLOWED_INTERNAL_HOSTS` | AGPL | accès agent |
+| API | REST `/rest/*`, GraphQL `/graphql` et `/metadata`, sur l'hôte du workspace ou le domaine nu avec une clé | AGPL | jeton d'app du Hub (aud `crm`) admis sur `/rest` et `/graphql` (13/12) |
 | MCP | `POST /mcp` (JSON-RPC, clé API ou OAuth) ; Paramètres > AI > MCP | AGPL | la porte MCP du Hub y entre avec son JWT (`veridian-hub-mcp/`, CONTRAT-MCP) |
-| Serveur OAuth | `/.well-known/oauth-authorization-server`, `/oauth/register` (enregistrement dynamique), `/oauth/token` | AGPL | piste du Hub registre OAuth (Academy) |
+| Serveur OAuth | discovery, enregistrement dynamique, `/oauth/token` | AGPL | piste du Hub registre OAuth (Academy) |
 | CLI `twenty` (npm, MIT) | `api`, `metadata`, `data`, `app` | MIT | `~/.local/twenty-cli`, lancé par `~/bin/twenty` |
 | SDK (`twenty-sdk`) | apps : objets, fonctions, composants front | MIT | plugins : `Veridian-site/veridian-crm-apps` (`twenty-admin app:install`) |
 | IA | chat, agents, compétences, actions IA des workflows, derrière le drapeau `AI` ; fournisseurs d'instance (`AI_PROVIDERS`) | AGPL | seul fournisseur « veridian » (Hub), identité signée par appel (VER-203) |
 | Workflows | déclencheurs, actions données, HTTP, email (driver), code | AGPL | email inerte (`EMAIL_DRIVER=logger`) |
-| Facturation | Stripe, plans, crédits, `usage-limit` : 211 fichiers Enterprise | EE | inutilisable : `IS_BILLING_ENABLED=false`, aucune limite appliquée sans elle |
-| SSO OIDC/SAML | module `sso` | EE | interdit ; le rebond Hub le remplace |
+| Facturation | Stripe, plans, crédits, `usage-limit` : 211 fichiers Enterprise | EE | `IS_BILLING_ENABLED=false`, aucune limite (`veridian-hub/docs/PRICING-VERIDIAN.md`) |
+| SSO OIDC/SAML | module `sso` | EE | interdit ; l'OIDC du Hub (`veridian-hub-oidc/`) le remplace |
 | Workspaces | multi-workspace par sous-domaine, provisioning par nos routes Hub | AGPL | |
 
-**Plans :** `veridian-hub/docs/PRICING-VERIDIAN.md` : aucune limite, aucun écran de facturation.
 
 ## 2. Licence : ligne rouge
 
@@ -93,18 +92,17 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
 | `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub | sabotage |
 | `initiative-ia.veridian.spec.ts`, `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages (29/11) |
-| `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh` | « Connecter Claude » | 5 sabotages (30/11) |
-| `mutations-libelle-mcp.sh` | libellé MCP unique | 3 sabotages (30/11) |
-| `parcours-staging.py` « domaine nu » | intermittent, préexistant | rejeu |
+| `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh`, `mutations-libelle-mcp.sh` | « Connecter Claude », libellé MCP unique | 8 sabotages (30/11) |
 | `naissance-natif.veridian.spec.ts`, `mutations-naissance.sh` | drapeaux natifs | 4 sabotages (27/11) |
 | `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
 | `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
+| `hub-rest-auth.veridian.spec.ts`, `mutations-jeton-app.sh`, `preuve-jeton-app.sh <hôte>` | jeton d'app du Hub (aud `crm`) : REST, GraphQL, MCP | 10 sabotages, prod (13/12) |
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
 | `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12), code 1 avant correctif |
 
 Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `scripts/ci/parcours-node02.sh <dossier>` (Chromium sur node02, secret par stdin).
 
-Avec `lourd` : `nx run twenty-shared:build` avant toute spec. Session : `POST /metadata`, `credentials: 'include'`,
+Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` avant les specs serveur. Session : `POST /metadata`, `credentials: 'include'`,
 `x-twenty-session-cookie: 1`.
 
 ## 5. Construire et déployer
@@ -120,11 +118,11 @@ Avec `lourd` : `nx run twenty-shared:build` avant toute spec. Session : `POST /m
   par `infra` (non reprenable + 30 à 50 %, plafond = pointe × 1,5). Jamais de base sur `rise`.
 - **pg-saas :** budget 24 connexions (pool 8 serveur, 4 worker) ; check Nomad `base` sans redémarrage ; santé Traefik 3 s.
 - **Piège (08/11/2026) :** derrière Traefik par le tailnet, `TRUST_PROXY` doit inclure `100.64.0.0/10`, sinon Twenty se croit en
-  http et refuse le cookie de session : le rebond du Hub finit sur la page de connexion. Le parcours le vérifie.
+  http, refuse le cookie de session et la connexion boucle.
 - **AGPL :** `scripts/agpl/publier-source.sh <commit>` avant chaque image de prod (`--essai` pour voir sans pousser).
-- **Piège IA (23/11) :** changer `VERIDIAN_AI_DISABLED` exige `scripts/ci/invalider-cache-roles.sh <job>` (cache Redis des rôles figé).
+- **Piège IA (23/11) :** changer `VERIDIAN_AI_DISABLED` : `scripts/ci/invalider-cache-roles.sh <job>` (cache Redis figé).
 - Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.
-- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, passerelle lue par le service Nomad `garage-s3` ; retour : `STORAGE_TYPE=local`. `stack` en 2 copies (ovh-prod, app-01 : `meta.zone` distinct, sans canari, comme le Hub).
+- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, passerelle lue par le service Nomad `garage-s3` ; retour : `STORAGE_TYPE=local`. `stack` : 2 copies, `meta.zone` distinct, sans canari.
 - **Tags Traefik :** à count ≥ 2, un tag existant ne change pas (garde) : ajouter un router neuf.
 
 ## 6. Sync amont

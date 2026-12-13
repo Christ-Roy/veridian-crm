@@ -49,7 +49,10 @@ const appel = {
   params: { name: 'app_envoyer_au_crm', arguments: { siren: '1' } },
 };
 
-const monter = (statuts: WorkspaceActivationStatus[], tenantWorkspace = 'ws-0') => {
+const monter = (
+  statuts: WorkspaceActivationStatus[],
+  tenantWorkspace = 'ws-0',
+) => {
   const generateAccessToken = jest.fn(async () => ({ token: 'twenty' }));
   const generateApplicationAccessToken = jest.fn();
   const vus = new Set<string>();
@@ -75,8 +78,15 @@ const monter = (statuts: WorkspaceActivationStatus[], tenantWorkspace = 'ws-0') 
         vus.has(cle) ? false : Boolean(vus.add(cle)),
       ),
     } as never,
-    { ensureInstalled: jest.fn(async () => ({ kind: 'ok', applicationId: 'app' })) } as never,
+    {
+      ensureInstalled: jest.fn(async () => ({
+        kind: 'ok',
+        applicationId: 'app',
+      })),
+    } as never,
     { generateApplicationAccessToken } as never,
+    { getSubdomainAndCustomDomainFromUrl: jest.fn() } as never,
+    { resolveWorkspaceAndPublicDomain: jest.fn() } as never,
   );
   const middleware = new VeridianHubMcpAuthMiddleware(service);
   const passer = async (token: string, body: unknown) => {

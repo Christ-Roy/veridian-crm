@@ -32,6 +32,8 @@ import { TwentyOrmModule } from 'src/engine/twenty-orm/twenty-orm.module';
 import { WorkspaceCacheStorageModule } from 'src/engine/workspace-cache-storage/workspace-cache-storage.module';
 import { WorkspaceNotSuspendedGuard } from 'src/engine/guards/workspace-not-suspended.guard';
 import { UnhandledExceptionFilter } from 'src/filters/unhandled-exception.filter';
+import { VeridianHubMcpModule } from 'src/engine/core-modules/veridian-hub-mcp/veridian-hub-mcp.module';
+import { VeridianHubRestAuthMiddleware } from 'src/engine/core-modules/veridian-hub-mcp/middlewares/veridian-hub-rest-auth.middleware';
 import { ModulesModule } from 'src/modules/modules.module';
 
 import { ClickHouseModule } from './database/clickhouse/clickhouse.module';
@@ -70,6 +72,8 @@ const MIGRATED_REST_METHODS = [
     UserSessionModule,
     WorkspaceMetadataVersionModule,
     FrontendModule,
+    // Exports the Hub app-token door for REST and GraphQL (13/12/2026), applied below ahead of the token readers.
+    VeridianHubMcpModule,
   ],
   providers: [
     {
@@ -107,6 +111,8 @@ export class AppModule {
 
     consumer
       .apply(
+        // Hub app token first: it is swapped for the member's Twenty token before anything reads the bearer (13/12/2026)
+        VeridianHubRestAuthMiddleware,
         ApiRequestContextMiddleware,
         GraphQLHydrateRequestFromTokenMiddleware,
         GraphQLRefuseSuspendedWorkspaceMiddleware,
@@ -135,6 +141,7 @@ export class AppModule {
     for (const method of MIGRATED_REST_METHODS) {
       consumer
         .apply(
+          VeridianHubRestAuthMiddleware,
           ApiRequestContextMiddleware,
           RestCoreMiddleware,
           WorkspaceAuthContextMiddleware,

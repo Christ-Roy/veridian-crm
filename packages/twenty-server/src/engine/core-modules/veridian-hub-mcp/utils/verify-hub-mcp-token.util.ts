@@ -13,6 +13,7 @@ export type HubMcpClaims = {
   iat?: number;
   exp: number;
   act?: unknown;
+  veridian_sujet?: string;
 };
 
 export type HubJwk = JsonWebKey & { kid?: string };
@@ -44,7 +45,8 @@ export const verifyHubMcpToken = ({
   token: string;
   keys: HubJwk[];
   issuer: string;
-  audience: string;
+  // One address, or every audience this door accepts (the MCP resource and the app audiences).
+  audience: string | string[];
 }): HubMcpTokenCheck => {
   const decoded = jwt.decode(token, { complete: true });
 
@@ -60,6 +62,14 @@ export const verifyHubMcpToken = ({
     return { ok: false, reason: 'unknown_kid', unknownKid: true };
   }
 
+  const audiences = (Array.isArray(audience) ? audience : [audience]).filter(
+    (candidate) => typeof candidate === 'string' && candidate.length > 0,
+  );
+
+  if (audiences.length === 0) {
+    return { ok: false, reason: 'no_accepted_audience' };
+  }
+
   try {
     const payload = jwt.verify(
       token,
@@ -67,7 +77,7 @@ export const verifyHubMcpToken = ({
       {
         algorithms: ['ES256'],
         issuer,
-        audience,
+        audience: audiences as [string, ...string[]],
         clockTolerance: CLOCK_TOLERANCE_S,
       },
     );

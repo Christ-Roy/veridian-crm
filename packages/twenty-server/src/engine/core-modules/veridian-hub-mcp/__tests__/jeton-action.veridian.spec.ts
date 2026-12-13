@@ -101,6 +101,8 @@ const monter = ({
     } as never,
     { ensureInstalled } as never,
     { generateApplicationAccessToken } as never,
+    { getSubdomainAndCustomDomainFromUrl: jest.fn() } as never,
+    { resolveWorkspaceAndPublicDomain: jest.fn() } as never,
   );
   const middleware = new VeridianHubMcpAuthMiddleware(service);
   const passer = async (token: string | undefined, body: unknown) => {
@@ -323,7 +325,11 @@ describe('jeton d’action du Hub (act)', () => {
       scope: 'crm:mail.ecrire',
     };
     const evenements = () =>
-      appel('app_evenements_mail', { evenements: [{ type: 'sent', email: 'a@b.fr', rfc_message_id: '<m@b.fr>' }] });
+      appel('app_evenements_mail', {
+        evenements: [
+          { type: 'sent', email: 'a@b.fr', rfc_message_id: '<m@b.fr>' },
+        ],
+      });
 
     it('agit avec le jeton court de l’app, sous son rôle', async () => {
       const e = monter();
@@ -341,15 +347,21 @@ describe('jeton d’action du Hub (act)', () => {
     ])('refuse : %s', async (_nom, claims) => {
       const e = monter();
 
-      expect((await e.passer(jeton({ ...MAIL, ...claims }), evenements())).refus?.error).toBe(
-        'delegation_forbidden',
-      );
+      expect(
+        (await e.passer(jeton({ ...MAIL, ...claims }), evenements())).refus
+          ?.error,
+      ).toBe('delegation_forbidden');
       expect(e.generateApplicationAccessToken).not.toHaveBeenCalled();
     });
 
     it('sa portée n’ouvre pas les réponses humaines', async () => {
       expect(
-        (await monter().passer(jeton(MAIL), appel('app_reponse_humaine', { email: 'a@b.fr', thread_id: 't' }))).refus?.error,
+        (
+          await monter().passer(
+            jeton(MAIL),
+            appel('app_reponse_humaine', { email: 'a@b.fr', thread_id: 't' }),
+          )
+        ).refus?.error,
       ).toBe('delegation_forbidden');
     });
   });
@@ -383,15 +395,21 @@ describe('jeton d’action du Hub (act)', () => {
     ])('refuse : %s', async (_nom, claims) => {
       const e = monter();
 
-      expect((await e.passer(jeton({ ...VISITE, ...claims }), visites())).refus?.error).toBe(
-        'delegation_forbidden',
-      );
+      expect(
+        (await e.passer(jeton({ ...VISITE, ...claims }), visites())).refus
+          ?.error,
+      ).toBe('delegation_forbidden');
       expect(e.generateApplicationAccessToken).not.toHaveBeenCalled();
     });
 
     it('sa portée n’ouvre pas le dossier Mail', async () => {
       expect(
-        (await monter().passer(jeton(VISITE), appel('app_evenements_mail', { evenements: [{ type: 'sent' }] }))).refus?.error,
+        (
+          await monter().passer(
+            jeton(VISITE),
+            appel('app_evenements_mail', { evenements: [{ type: 'sent' }] }),
+          )
+        ).refus?.error,
       ).toBe('delegation_forbidden');
     });
   });
