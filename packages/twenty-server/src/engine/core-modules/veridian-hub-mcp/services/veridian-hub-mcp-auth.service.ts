@@ -627,18 +627,7 @@ export class VeridianHubMcpAuthService {
     | { kind: 'ok'; workspaceId: string }
     | Extract<HubMcpAuthResult, { kind: 'refused' }>
   > {
-    const memberships = await this.userWorkspaceRepository.find({
-      where: { userId },
-      relations: { workspace: true },
-      order: { createdAt: 'ASC' },
-    });
-    const activeWorkspaceIds = memberships
-      .filter(
-        (membership) =>
-          membership.workspace?.activationStatus ===
-          WorkspaceActivationStatus.ACTIVE,
-      )
-      .map((membership) => membership.workspaceId);
+    const activeWorkspaceIds = await this.findActiveWorkspaceIds(userId);
 
     if (!claims.tenant_id) {
       return activeWorkspaceIds[0]
