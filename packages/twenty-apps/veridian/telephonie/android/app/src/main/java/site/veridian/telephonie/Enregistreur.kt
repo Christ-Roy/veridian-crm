@@ -55,7 +55,8 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
      */
     private fun verifierMaintenant(origine: String) {
         val notreRepond = DaemonClient.ping() != null
-        MoteurEtat.poserDemon(ctx, if (notreRepond) EtatDemon.VIVANT else EtatDemon.MORT)
+        // Pas d'état « arrêté » posé avant la fin de la vérification : il faisait osciller l'alerte (14/12/2026).
+        if (notreRepond) MoteurEtat.poserDemon(ctx, EtatDemon.VIVANT)
         verifierNotre(Choix(lancerNotre = true), notreRepond, origine)
     }
 
@@ -64,7 +65,9 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
     private fun verifierNotre(choisi: Choix, repondAvant: Boolean, origine: String) {
         var repond = repondAvant
         var raison = ""
-        if (Decisions.doitRelancer(repondAvant)) {
+        if (Decisions.doitRelancer(repondAvant) && !wifi()) {
+            raison = "pas de Wi-Fi"
+        } else if (Decisions.doitRelancer(repondAvant)) {
             val maintenant = System.currentTimeMillis()
             if (maintenant - derniereMiseEnRoute >= DELAI_MISE_EN_ROUTE_MS) {
                 derniereMiseEnRoute = maintenant
@@ -120,10 +123,9 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         if (vivant != actif) depuis = System.currentTimeMillis()
         actif = vivant; etat = texte
         if (change) Journal.log("enregistrement : $texte ($origine)")
-        // Juste après le démarrage, le démon et JemRec mettent une minute à revenir : pas d'alerte pendant 2 minutes,
-        // sauf si un appel commence. Alerte seulement sur une absence prouvée.
-        val jeune = SystemClock.elapsedRealtime() < 120_000 && !origine.startsWith("appel")
-        if (vivant == false && !jeune) notifierInactif(texte) else if (vivant == true) effacer(NOTIF_INACTIF)
+        // L'alerte « problèmes à régler » du service dit seule ce qui ne va pas : l'ancienne notification non balayable
+        // faisait doublon (14/12/2026). Effacée si une version précédente l'a laissée.
+        effacer(NOTIF_INACTIF)
     }
 
     /** Dernière vérification non aboutie depuis le dernier état prouvé (affichée, jamais une conclusion). */
@@ -200,28 +202,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         return PendingIntent.getActivity(ctx, 3, Intent(ctx, AccueilActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private var notifie: String? = null
-
-    private fun notifierInactif(texte: String) {
-        if (notifie == texte) return
-        notifie = texte
-        // Notre démon : l'alerte dit quoi faire (refaire la mise en route, dans Réglages). JemRec : on l'ouvre.
-        val attendWifi = texte == TEXTE_ATTEND_WIFI
-        val titre = if (attendWifi) "Enregistrement des appels arrêté : il repartira en Wi-Fi"
-            else "Enregistrement des appels inactif : refaire la mise en route"
-        val contenu = if (attendWifi) "Aucune action dans l'app : il repart seul une minute après le passage en Wi-Fi."
-            else "Ouvrez l'app et refaites la mise en route."
-        canal().notify(NOTIF_INACTIF, Notification.Builder(ctx, CANAL).setSmallIcon(android.R.drawable.stat_notify_error)
-            .setContentTitle(titre)
-            .setContentText(texte).setStyle(Notification.BigTextStyle().bigText("$texte\n$contenu"))
-            .setContentIntent(ouvrirJemrec()).setOngoing(true).setOnlyAlertOnce(true).build())
-    }
-
-    private fun effacer(id: Int) {
-        // Toujours annulée : une alerte posée par un processus précédent (mise à jour, plantage) n'est pas dans `notifie`.
-        if (id == NOTIF_INACTIF) notifie = null
-        ctx.getSystemService(NotificationManager::class.java).cancel(id)
-    }
+    private fun effacer(id: Int) = ctx.getSystemService(NotificationManager::class.java).cancel(id)
 
     /** Une ligne pour l'écran et `etat`. */
     fun resume(): String = when (actif) {

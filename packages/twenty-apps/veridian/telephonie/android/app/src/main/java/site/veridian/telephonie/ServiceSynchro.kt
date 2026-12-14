@@ -120,9 +120,12 @@ class ServiceSynchro : Service() {
 
 
     private var notifiee = 0L
-    private var signatureAlerte: String? = null
+    private val alertes get() = getSharedPreferences("alertes", Context.MODE_PRIVATE)
 
-    /** La notification permanente (discrète) dit l'état ; une alerte sonne une fois quand un problème apparaît. */
+    /**
+     * La notification permanente (discrète) dit l'état ; une alerte sonne une fois par problème (AlerteProblemes), puis
+     * reste jusqu'à ce qu'on la balaie. Les problèmes signalés survivent à un redémarrage du service.
+     */
     private fun publierEtat() {
         if (Journal.change != notifiee) {
             notifiee = Journal.change
@@ -134,15 +137,19 @@ class ServiceSynchro : Service() {
         nm.notify(1, Notification.Builder(this, CanalEtat.ID).setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle(etat.titre()).setContentText(etat.resume())
             .setContentIntent(ouvrir).setOngoing(true).setOnlyAlertOnce(true).build())
-        val signature = etat.problemes.joinToString("|") { it.titre }
-        if (signature.isEmpty()) {
-            signatureAlerte = null
-            nm.cancel(ALERTE_ID)
-        } else if (signature != signatureAlerte) {
-            signatureAlerte = signature
-            nm.notify(ALERTE_ID, Notification.Builder(this, CANAL_ALERTE).setSmallIcon(android.R.drawable.stat_notify_error)
-                .setContentTitle(etat.titre()).setContentText(etat.problemes.first().titre)
-                .setContentIntent(ouvrir).setAutoCancel(true).build())
+        val deja = alertes.getStringSet("signales", emptySet())!!.toSet()
+        val d = AlerteProblemes.decider(etat.problemes.map { it.titre }, deja)
+        if (d.dejaSignales != deja) alertes.edit().putStringSet("signales", d.dejaSignales).apply()
+        when (d.action) {
+            AlerteProblemes.Action.RIEN -> {}
+            AlerteProblemes.Action.EFFACER -> nm.cancel(ALERTE_ID)
+            AlerteProblemes.Action.SONNER -> {
+                val texte = etat.problemes.joinToString("\n") { it.titre }
+                nm.notify(ALERTE_ID, Notification.Builder(this, CANAL_ALERTE).setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setContentTitle(etat.titre()).setContentText(etat.problemes.first().titre)
+                    .setStyle(Notification.BigTextStyle().bigText(texte))
+                    .setContentIntent(ouvrir).setAutoCancel(true).setOnlyAlertOnce(true).build())
+            }
         }
     }
 
