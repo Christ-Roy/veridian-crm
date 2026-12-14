@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-4707d0c" # 11/12/2026 : tar 8 et cross-spawn 7.1.2, empreintes à jour, CI verte en entier
+  default = "staging-37e2ebb" # 14/12/2026 : jeton d'app du Hub sur REST, GraphQL et MCP, CI verte en entier
 }
 
 variable "pg_port" {
@@ -39,7 +39,7 @@ variable "redis_port" {
 
 job "crm-staging" {
   datacenters = ["veridian-eu"]
-  node_pool   = "dragonair" # 25/11/2026 : hors bastion saturé (charge 18-30). Retour arrière : ce commit inversé, les données du bastion sont gardées.
+  node_pool   = "default" # 14/12/2026 : dragonair (portable, sans état d'après son runbook) est sorti du cluster, staging sur ovh-dev (rôle edge,staging), base neuve. La base du 25/11 au 13/12 reste sur dragonair.
   type        = "service"
   priority    = 30
 
@@ -56,7 +56,7 @@ job "crm-staging" {
 
     constraint {
       attribute = "${meta.provider}"
-      value     = "dragonair"
+      value     = "ovh-dev"
     }
 
     # Volumes locaux : le bind ne suit pas une replanification.
@@ -419,7 +419,7 @@ EOH
 
     constraint {
       attribute = "${meta.provider}"
-      value     = "dragonair"
+      value     = "ovh-dev"
     }
 
     reschedule {
@@ -486,7 +486,7 @@ EOH
 
     constraint {
       attribute = "${meta.provider}"
-      value     = "dragonair"
+      value     = "ovh-dev"
     }
 
     reschedule {
