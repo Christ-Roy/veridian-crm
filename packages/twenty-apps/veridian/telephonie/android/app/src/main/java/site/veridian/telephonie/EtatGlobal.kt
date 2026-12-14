@@ -22,6 +22,7 @@ data class EtatGlobal(
         EtatDemon.VIVANT -> EtatGlobalCalcul.LIBELLE_ACTIF
         EtatDemon.MORT -> "Arrêté"
         EtatDemon.INCONNU -> EtatGlobalCalcul.LIBELLE_NON_VERIFIE
+        EtatDemon.ATTEND_WIFI -> EtatGlobalCalcul.LIBELLE_ATTEND_WIFI
     }
 
     val toutFonctionne: Boolean get() = problemes.isEmpty()
@@ -35,9 +36,12 @@ enum class Reparation(val libelle: String) {
     DEMON("Relancer l'enregistrement"),
     CRM("Se reconnecter à Twenty"),
     BATTERIE("Ne pas endormir l'app"),
+    WIFI("Ouvrir le Wi-Fi"),
 }
 
-enum class EtatDemon { VIVANT, MORT, INCONNU }
+/** ATTEND_WIFI : arrêté et impossible à relancer avant le Wi-Fi (après un redémarrage, Android ne rouvre le
+ *  débogage sans fil qu'en Wi-Fi) ; refaire la mise en route n'y change rien, le retour du Wi-Fi le relance seul. */
+enum class EtatDemon { VIVANT, MORT, INCONNU, ATTEND_WIFI }
 
 enum class EtatCrm { CONNECTE, NON_CONFIGURE, RECONNEXION, INJOIGNABLE }
 
@@ -65,6 +69,8 @@ object EtatGlobalCalcul {
             when (e.demon) {
                 EtatDemon.MORT -> add(Probleme("L'enregistrement des appels est arrêté", Reparation.DEMON))
                 EtatDemon.INCONNU -> add(Probleme("L'enregistrement des appels n'est pas encore confirmé", Reparation.DEMON))
+                EtatDemon.ATTEND_WIFI -> add(Probleme("L'enregistrement des appels s'est arrêté au redémarrage du téléphone. " +
+                    "Il repart seul dès que le téléphone est en Wi-Fi, même sans Internet : un partage de connexion suffit", Reparation.WIFI))
                 EtatDemon.VIVANT -> Unit
             }
             when (crm) {
@@ -79,6 +85,7 @@ object EtatGlobalCalcul {
 
     const val LIBELLE_ACTIF = "Actif ✓"
     const val LIBELLE_NON_VERIFIE = "Pas encore vérifié"
+    const val LIBELLE_ATTEND_WIFI = "Arrêté, repart en Wi-Fi"
 
     /** Autorisations qui font marcher l'envoi des appels et SMS (et l'enregistrement). */
     val PERMISSIONS = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,

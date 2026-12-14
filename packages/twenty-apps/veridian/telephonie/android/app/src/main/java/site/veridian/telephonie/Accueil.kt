@@ -9,7 +9,7 @@ object Accueil {
     enum class Ton { OK, A_REGLER }
 
     /** Ce que le bouton principal fait. Chaque valeur a un seul écran ou une seule demande système derrière. */
-    enum class Action { AUTORISER, CONNECTER, REESSAYER, MISE_EN_ROUTE, BATTERIE }
+    enum class Action { AUTORISER, CONNECTER, REESSAYER, MISE_EN_ROUTE, BATTERIE, WIFI }
 
     /** Signe d'une carte : coche verte, point orange, ou rien à dire encore. */
     enum class Signe { OK, ATTENTION, NEUTRE }
@@ -54,6 +54,7 @@ object Accueil {
                 p.reparation.libelle, Action.AUTORISER)
             Reparation.DEMON -> Reglage(p.titre, "Relancer l'enregistrement", Action.MISE_EN_ROUTE)
             Reparation.BATTERIE -> Reglage(p.titre, "Laisser l'app active", Action.BATTERIE)
+            Reparation.WIFI -> Reglage(p.titre, p.reparation.libelle, Action.WIFI)
             Reparation.CRM -> when (crm) {
                 EtatCrm.INJOIGNABLE -> Reglage(p.titre, "Réessayer", Action.REESSAYER)
                 EtatCrm.NON_CONFIGURE -> Reglage(p.titre, "Se connecter à Twenty", Action.CONNECTER)
@@ -91,6 +92,7 @@ object Accueil {
             EtatDemon.VIVANT -> Carte("Enregistrement des appels", "Actif ✓", Signe.OK)
             EtatDemon.MORT -> Carte("Enregistrement des appels", "Arrêté", Signe.ATTENTION)
             EtatDemon.INCONNU -> Carte("Enregistrement des appels", "Pas encore vérifié", Signe.ATTENTION)
+            EtatDemon.ATTEND_WIFI -> Carte("Enregistrement des appels", EtatGlobalCalcul.LIBELLE_ATTEND_WIFI, Signe.ATTENTION)
         },
         when (e.etat.crm) {
             EtatCrm.CONNECTE -> Carte("Connexion au CRM", "Connecté à ${e.crmNom ?: "votre CRM"} ✓", Signe.OK)

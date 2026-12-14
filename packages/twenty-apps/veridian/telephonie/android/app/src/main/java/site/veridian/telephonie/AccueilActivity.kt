@@ -129,6 +129,7 @@ class AccueilActivity : Activity() {
                 afficher()
             }
             Accueil.Action.MISE_EN_ROUTE -> startActivity(Intent(this, MiseEnRouteActivity::class.java))
+            Accueil.Action.WIFI -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
             Accueil.Action.BATTERIE -> startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 Uri.parse("package:$packageName")))
         }

@@ -33,6 +33,14 @@ class EtatGlobalTest {
     }
 
     @Test
+    fun unDemonQuiAttendLeWifiDemandeLeWifiEtNonUneRelance() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.ATTEND_WIFI))
+        assertFalse(e.toutFonctionne)
+        assertEquals(listOf(Reparation.WIFI), e.problemes.map { it.reparation })
+        assertEquals("Arrêté, repart en Wi-Fi", e.enregistrement)
+    }
+
+    @Test
     fun unDemonInconnuEstUnProblemeEtNEstPasDitActif() {
         val e = EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.INCONNU))
         assertFalse(e.toutFonctionne)

@@ -85,8 +85,14 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
             // Notre démon a pu être mis en arrêt pendant un enregistrement par JemRec : il reprend.
             if (DaemonClient.mode(ctx, 1) !is Lecture.Ok) Journal.log("enregistrement : notre démon ne confirme pas son mode automatique")
         }
+        // L'écran lit cet état : relancé, il dit actif tout de suite ; sans Wi-Fi, il dit d'attendre le Wi-Fi, pas de
+        // refaire la mise en route (elle échouerait de même).
+        val sansWifi = !repond && !wifi()
+        MoteurEtat.poserDemon(ctx, when { repond -> EtatDemon.VIVANT; sansWifi -> EtatDemon.ATTEND_WIFI; else -> EtatDemon.MORT })
         if (repond) {
             poser(true, "actif (notre démon, port ${Identite.PORT_DEMON})", origine)
+        } else if (sansWifi) {
+            poser(false, TEXTE_ATTEND_WIFI, origine)
         } else {
             poser(false, "notre démon ne répond pas${if (raison.isEmpty()) "" else " : $raison"}" +
                 " ; refaites la mise en route", origine)
@@ -200,8 +206,11 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         if (notifie == texte) return
         notifie = texte
         // Notre démon : l'alerte dit quoi faire (refaire la mise en route, dans Réglages). JemRec : on l'ouvre.
-        val titre = "Enregistrement des appels inactif : refaire la mise en route"
-        val contenu = "Ouvrez l'app et refaites la mise en route."
+        val attendWifi = texte == TEXTE_ATTEND_WIFI
+        val titre = if (attendWifi) "Enregistrement des appels arrêté : il repartira en Wi-Fi"
+            else "Enregistrement des appels inactif : refaire la mise en route"
+        val contenu = if (attendWifi) "Aucune action dans l'app : il repart seul une minute après le passage en Wi-Fi."
+            else "Ouvrez l'app et refaites la mise en route."
         canal().notify(NOTIF_INACTIF, Notification.Builder(ctx, CANAL).setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle(titre)
             .setContentText(texte).setStyle(Notification.BigTextStyle().bigText("$texte\n$contenu"))
@@ -232,6 +241,8 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         const val CANAL = "enregistrement"
         const val NOTIF_INACTIF = 4
         const val NOTIF_MANQUE = 5
+        /** Texte de l'état « arrêté faute de Wi-Fi », repris tel quel par la notification. */
+        const val TEXTE_ATTEND_WIFI = "Connectez le téléphone à un Wi-Fi, même sans Internet (un partage de connexion suffit)"
         private const val PORT_JEMREC_DEFAUT = 28472
         /** Une tentative de mise en route automatique au plus toutes les cinq minutes (adb y consomme du temps). */
         private const val DELAI_MISE_EN_ROUTE_MS = 90_000L

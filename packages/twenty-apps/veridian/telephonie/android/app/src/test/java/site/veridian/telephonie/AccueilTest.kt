@@ -88,6 +88,18 @@ class AccueilTest {
     }
 
     @Test
+    fun enregistreurArreteSansWifiDitDeSeConnecterAuWifiEtPasDeRefaireLaMiseEnRoute() {
+        val v = Accueil.decrire(accueil(etat = etat(demon = EtatDemon.ATTEND_WIFI)))
+        assertEquals(Ton.A_REGLER, v.ton)
+        assertEquals(Action.WIFI, v.action)
+        assertEquals("Ouvrir le Wi-Fi", v.libelleAction)
+        assertTrue(v.detail, v.detail.contains("Wi-Fi") && v.detail.contains("repart"))
+        assertTrue(v.detail, !v.detail.contains("mise en route", ignoreCase = true))
+        assertEquals("Arrêté, repart en Wi-Fi", v.cartes[1].texte)
+        assertEquals(Signe.ATTENTION, v.cartes[1].signe)
+    }
+
+    @Test
     fun enregistreurPasEncoreVerifieNeDitPasToutFonctionne() {
         val v = Accueil.decrire(accueil(etat = etat(demon = EtatDemon.INCONNU)))
         assertEquals(Ton.A_REGLER, v.ton)
@@ -125,6 +137,7 @@ class AccueilTest {
             accueil(etat = etat(permissions = false, batterie = false, demon = EtatDemon.MORT, reconnexion = true),
                 manquantes = listOf("SMS et MMS")),
             accueil(etat = etat(configure = false)),
+            accueil(etat = etat(demon = EtatDemon.ATTEND_WIFI)),
             accueil(etat = etat(crmPret = false)),
         )
         for (e in scenarios) {
