@@ -1,86 +1,346 @@
-# Mises à jour Dependabot du fork, sur la branche par défaut (staging depuis le 11/12/2026), celle qui déploie en premier.
-# Aucun `target-branch` : GitHub ignore toute la configuration d'une entrée qui en porte un pour les mises à jour de
-# SÉCURITÉ (groupes compris). Le 11/12, chaque alerte ouvrait sa propre PR (#72, #73, #74…) et saturait les runners.
-# Groupes : une PR « securite » et une PR « mineures-et-correctifs » par dossier et par semaine.
-# Périmètre = ce qui est SERVI : la racine (serveur, front, UI, partagé) et les trois lockfiles embarqués du serveur,
-# installés à l'exécution (applications et fonctions). packages/twenty-apps n'est ni dans l'image ni servi : exclu.
-# Fusion automatique (patch et mineure, contrôles verts) : .github/workflows/fusion-dependances.yml
-# Règle de dépôt : VERIDIAN-PATCHES.md, CLAUDE.md §5. Chantier du 11/12/2026.
+# GÉNÉRÉ par nomad-veridian/standards/dependabot/generer.py : ne pas éditer à la main.
+# Source : depots.tsv (arbre GitHub) + ignores.tsv (exceptions, avec raison). Fusion auto des patch et
+# mineures : .github/workflows/fusion-dependances.yml (fusion-dependabot). Majeures : une PR groupée.
 version: 2
 updates:
-  # Racine : yarn.lock partagé par le serveur, le front et les paquets voisins.
   - package-ecosystem: npm
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Paris
+    directory: /packages/twenty-apps/examples/document-generator
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
     open-pull-requests-limit: 5
-    versioning-strategy: lockfile-only
-    exclude-paths:
-      - "packages/twenty-apps/**"
     groups:
-      mineures-et-correctifs:
-        update-types: [minor, patch]
       securite:
         applies-to: security-updates
-        patterns: ["*"]
-    ignore:
-      # Gardés de l'amont : montées majeures couplées au noyau Nest, à traiter à la main (VERIDIAN-PATCHES.md, sync amont).
-      - dependency-name: "@graphql-yoga/nestjs"
-      - dependency-name: "@nestjs/graphql"
-      - dependency-name: "typeorm"
-      # chokidar est épinglé en v3 par une resolution : v4+ perd FSEvents macOS et provoque EMFILE sur ce dépôt (amont #20316).
-      - dependency-name: "chokidar"
-
-  # Lockfile embarqué : dépendances des applications installées à l'exécution (standard).
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/examples/hello-world
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/examples/postcard
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/fixtures/function-execute-app
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/fixtures/invalid-app
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/fixtures/minimal-app
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/fixtures/rich-app
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/fixtures/shared-dependencies-app
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/internal/real-estate
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/call-recorder
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/companion
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/discord
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/exa
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/fathom
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/fireflies
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/granola
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/last-contact
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/linear
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/linkedin
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/people-data-labs
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/slack
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: npm
+    directory: /packages/twenty-apps/public/teams
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    open-pull-requests-limit: 5
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/application/application-package/constants/standard-application-dependencies
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Paris
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
     open-pull-requests-limit: 5
-    versioning-strategy: lockfile-only
     groups:
-      mineures-et-correctifs:
-        update-types: [minor, patch]
       securite:
         applies-to: security-updates
-        patterns: ["*"]
-
-  # Lockfile embarqué : dépendances des applications sur mesure de l'espace (workspace custom).
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/application/application-package/constants/workspace-custom-application-dependencies
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Paris
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
     open-pull-requests-limit: 5
-    versioning-strategy: lockfile-only
     groups:
-      mineures-et-correctifs:
-        update-types: [minor, patch]
       securite:
         applies-to: security-updates
-        patterns: ["*"]
-
-  # Lockfile embarqué : couche commune des fonctions logiques (drivers locaux).
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/logic-function/logic-function-drivers/constants/common-layer-dependencies
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Paris
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
     open-pull-requests-limit: 5
-    versioning-strategy: lockfile-only
     groups:
-      mineures-et-correctifs:
-        update-types: [minor, patch]
       securite:
         applies-to: security-updates
-        patterns: ["*"]
+        patterns: ['*']
+        update-types: [minor, patch]
+      mineures-et-correctifs:
+        update-types: [minor, patch]
+      majeures:
+        update-types: [major]
+  - package-ecosystem: docker
+    directories: [/.github/oss-scanner, /packages/twenty-docker/twenty, /packages/twenty-docker/twenty-postgres-spilo]
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    groups:
+      images:
+        update-types: [minor, patch]
+      images-majeures:
+        update-types: [major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Paris }
+    groups:
+      actions:
+        update-types: [minor, patch]
+      actions-majeures:
+        update-types: [major]
