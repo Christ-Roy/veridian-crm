@@ -24,7 +24,7 @@
 
 variable "image_tag" {
   type    = string
-  default = "staging-37e2ebb" # 14/12/2026 : jeton d'app du Hub sur REST, GraphQL et MCP, CI verte en entier
+  default = "staging-1bfab3d" # 14/12/2026 : jeton OAuth révoqué ne revit plus (R6), tests de la CI verts, job de déclenchement sans runner
 }
 
 variable "pg_port" {
