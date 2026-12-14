@@ -280,9 +280,9 @@ class AppelsActivity : Activity() {
         marge(lVitesse)
         c.addView(commandes)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        for ((nom, quoi) in listOf<Pair<String, () -> Unit>>("Transcription" to { transcription() }, "Partager" to { partager() },
+        for ((nom, quoi) in listOf<Pair<String, () -> Unit>>("Texte" to { transcription() }, "Partager" to { partager() },
             "Rappeler" to { rappeler() })) {
-            actions.addView(v.petitBouton(nom, quoi), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(v.dp(4), 0, v.dp(4), 0) })
+            actions.addView(v.petitBouton(nom, quoi).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(v.dp(4), 0, v.dp(4), 0) })
         }
         c.addView(actions)
         return MaterialCardView(this).apply {
