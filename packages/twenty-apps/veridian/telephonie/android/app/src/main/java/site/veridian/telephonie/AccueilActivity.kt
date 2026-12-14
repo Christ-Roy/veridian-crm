@@ -101,6 +101,8 @@ class AccueilActivity : Activity() {
             statut.addView(v.bouton(verdict.libelleAction ?: "Régler") { agir(action) })
         }
 
+        racine.addView(v.bouton("Appels enregistrés", plein = false) { startActivity(Intent(this, AppelsActivity::class.java)) })
+
         // Trois cartes simples.
         for (c in verdict.cartes) {
             val conteneur = v.carte(racine)

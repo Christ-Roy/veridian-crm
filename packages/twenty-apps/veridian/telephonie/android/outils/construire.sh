@@ -38,6 +38,8 @@ fi
 # Retour arrière (CI, action retour) : un ancien commit est reconstruit contre le Python du jour, ses fixtures diffèrent.
 [ "${TELEPHONIE_SANS_FIXTURES:-}" = 1 ] || python3 outils/fixtures_contrat.py --verifier
 ./gradlew -q ${GRADLE_ARGS:-} -p contrat test
+# Tests de l'app (logique pure, JVM) : jamais lancés avant le 14/12/2026, seuls ceux du contrat l'étaient.
+nice -n 10 ./gradlew -q --console=plain ${GRADLE_ARGS:-} :app:testReleaseUnitTest
 export TELEPHONIE_SIGNATURE="$PROPRIETES"
 export TELEPHONIE_VERSION="${TELEPHONIE_VERSION:-$(git log -1 --format=%cd-%h --date=format:%Y%m%d.%H%M 2>/dev/null || echo dev)}"
 # Minutes Unix (24/11/2026 : 29,9 millions, au-dessus des anciens aaMMjjHH). L'ancien code était égal pour deux constructions
