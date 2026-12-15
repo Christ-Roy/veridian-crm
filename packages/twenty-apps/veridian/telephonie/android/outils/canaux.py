@@ -22,9 +22,11 @@ Retour arrière : README, « Revenir à une version d'avant ».
 Codes : 0 fait, 1 refusé (règle ou GitHub), 2 non abouti (réseau)."""
 import argparse
 import hashlib
+import io
 import json
 import os
 import sys
+import tarfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -35,6 +37,7 @@ FORMAT, MIN_SDK, GARDEES = 1, 31, 8
 CODE_MAX = 2_100_000_000
 PROVISOIRE = "nouveau-"
 LIEN = "telephonie-crm.apk"
+GUIDE_MAX = 120_000  # corps d'une release GitHub : 125 000 caractères au plus
 
 
 class Refus(Exception):
@@ -115,12 +118,27 @@ def a_retirer(noms, code_manifeste, gardees=GARDEES):
     return [n for c in vieux for n in (nom_apk(c), nom_fiche(c), nom_archive(c)) if n in noms]
 
 
-def notes(canal, fiche, depot):
+def notes(canal, fiche, depot, guide=None):
     # La page veridian.site/telephonie lit « Téléphonie CRM <version> (commit … » : ne pas changer cette forme.
-    return (f"Téléphonie CRM {fiche['versionName']} (commit {fiche['commit'][:10]}).\n\nSHA-256 de l'APK : `{fiche['sha256']}`\n\n" +
-            ("Versions d'essai, une par construction de staging : pour nos téléphones, pas pour les clients.\n" if canal == "essai" else
-             "Installation : LISEZMOI.md dans l'archive telephonie-twenty-app.tgz de cette release\n"
-             "telephonie-twenty-app.tgz : l'app Twenty (objets Appels et SMS, rôle Téléphone), à installer dans votre Twenty."))
+    # Elle renvoie aussi à cette release pour le mode d'emploi : le LISEZMOI de l'archive est recopié ici, à chaque
+    # ouverture à tous, depuis sa seule source (veridian-crm-apps/telephonie/LISEZMOI.md, dépôt privé).
+    tete = f"Téléphonie CRM {fiche['versionName']} (commit {fiche['commit'][:10]}).\n\nSHA-256 de l'APK : `{fiche['sha256']}`\n\n"
+    if canal == "essai":
+        return tete + "Versions d'essai, une par construction de staging : pour nos téléphones, pas pour les clients.\n"
+    archive = "telephonie-twenty-app.tgz : l'app Twenty (objets Appels et SMS, rôle Téléphone), à installer dans votre Twenty."
+    if guide:
+        return (tete + archive + "\n\n---\n\n" + guide)[:GUIDE_MAX]
+    return tete + "Installation : LISEZMOI.md dans l'archive telephonie-twenty-app.tgz de cette release\n" + archive
+
+
+def guide_de(archive):
+    """Le LISEZMOI de l'archive de l'app Twenty, ou None (archive illisible ou sans guide)."""
+    try:
+        with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as t:
+            f = t.extractfile("telephonie/LISEZMOI.md")
+            return f.read(GUIDE_MAX).decode() if f else None
+    except (tarfile.TarError, KeyError, OSError, UnicodeDecodeError, EOFError):
+        return None
 
 
 # ---------------------------------------------------------------- GitHub
@@ -261,7 +279,7 @@ class Canaux:
     def _lien(self, r, fiche, apk, archive):
         """Le lien public (page de téléchargement) : seulement quand la version est ouverte à tous."""
         self.gh.poser(r, {LIEN: apk, LIEN + ".sha256": f"{fiche['sha256']}  {LIEN}\n".encode(), "telephonie-twenty-app.tgz": archive})
-        self.gh.annoter(r, "stable", notes("stable", fiche, self.depot), fiche["commit"])
+        self.gh.annoter(r, "stable", notes("stable", fiche, self.depot, guide_de(archive)), fiche["commit"])
 
     def _relire(self, canal, attendu):
         if self.gh.a_blanc:

@@ -4,6 +4,7 @@ import io
 import json
 import re
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -178,6 +179,23 @@ class Promotion(Base):
         self.assertEqual(self.fichier("stable", k.LIEN), b"apk-101")
         self.assertTrue(self.fichier("stable", k.LIEN + ".sha256").startswith(k.sha256(b"apk-101").encode()))
         self.assertRegex(self.gh.releases["stable"]["corps"], r"Téléphonie CRM (\S+) \(commit")  # lu par veridian.site
+
+    def test_le_mode_d_emploi_de_l_archive_va_dans_la_release(self):
+        # veridian.site/telephonie renvoie à la release pour le guide : il doit y être lisible, pas seulement dans le tgz.
+        tampon = io.BytesIO()
+        with tarfile.open(fileobj=tampon, mode="w:gz") as tgz:
+            texte = "# Téléphonie CRM\n\n## Retirer l'accès d'un téléphone\n".encode()
+            info = tarfile.TarInfo("telephonie/LISEZMOI.md"); info.size = len(texte)
+            tgz.addfile(info, io.BytesIO(texte))
+        self.c.essai(102, "v102", COMMIT, b"apk-102", tampon.getvalue())
+        self.c.promouvoir(102, 100)
+        corps = self.gh.releases["stable"]["corps"]
+        self.assertRegex(corps, r"Téléphonie CRM (\S+) \(commit")
+        self.assertIn("## Retirer l'accès d'un téléphone", corps)
+
+    def test_sans_guide_lisible_la_release_le_dit(self):
+        self.c.promouvoir(101, 100)
+        self.assertIn("LISEZMOI.md dans l'archive", self.gh.releases["stable"]["corps"])
 
     def test_manifeste_en_dernier_et_relu(self):
         self.gh.ecritures.clear()
