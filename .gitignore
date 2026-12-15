@@ -78,3 +78,6 @@ motifs-pousse.*/
 # caches Python des scripts de preuve
 __pycache__/
 motifs-stage.*/
+
+# copies des épreuves de scripts/ci/test_api_reference.py
+.apiref-*/

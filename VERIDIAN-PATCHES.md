@@ -58,6 +58,12 @@ n'y figure ; `scripts/ci/check-ee-integrity.sh` le prouve à chaque push.
 
 ## Code neuf
 
+`cli/` (15/12/2026, Robert : « bien distinguer le CLI admin Veridian du CLI des clients ») : `twenty_admin.py`, un seul code pour
+`twenty-admin` (opérateur) et `veridian-crm` (client, sa clé API seule, refuse l'administration avant tout appel), registre
+`COMMANDES` ; `appliquer` (espace as code, `docs/ESPACE-AS-CODE.md`). Garde `scripts/ci/api-reference.py` (pre-push et CI) :
+chaque route des contrôleurs a sa commande ou une exemption motivée, `docs/API.md` généré ; sabotages `test_api_reference.py`.
+Hors du serveur, aucun fichier amont touché.
+
 `packages/twenty-apps/veridian/telephonie/` (10/11/2026) : app Twenty (SDK natif, aucun patch, aucune fonction serveur) qui ajoute les objets `appel` et `textMessage` reliés à Person, et deux types d'activité `linked` ancrés à la date de l'appel ou du message, donc visibles dans la timeline de la personne, plus des onglets Appels et SMS sur sa fiche ; l'audio vit dans le champ FILES. Ingestion manuelle et idempotente `ingestion/crm_telephonie.py` (Pixel, enregistrements JemRec, sauvegarde S10e). Mode d'emploi et pièges : son `README.md`. 🔴 `twenty app uninstall` supprime les objets et leurs données.
 
 `packages/twenty-apps/veridian/google-meet/` (16/11/2026) : app Twenty (SDK natif, aucun patch, aucune fonction serveur) « Créer un Meet » sur Personne, Société et Dossier, puis import du compte rendu Meet (participants, durée, enregistrement, transcription) en note et Call Recording. OAuth Google tenu par Twenty (fournisseurs USER et WORKSPACE), appels Google faits par le front component. Mode d'emploi et pièges : son `README.md`.

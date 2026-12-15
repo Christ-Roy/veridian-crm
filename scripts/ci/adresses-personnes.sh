@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # adresses-personnes.sh : ce dépôt est public, aucune adresse de personne dedans (identité = hub_user_id, exemples = exemple@veridian.site,
 # jetables e2e-...@veridian.site). Ne nomme jamais l'adresse trouvée : fichier:ligne seulement.
-# Portée : deploy scripts docs todo .github .githooks CLAUDE*.md VERIDIAN-PATCHES.md (les paquets amont de twentyhq sont hors portée).
+# Portée : cli deploy scripts docs todo .github .githooks CLAUDE*.md VERIDIAN-PATCHES.md (les paquets amont de twentyhq sont hors portée).
 # Sortie : 0 conforme · 1 adresse de personne trouvée · 2 non abouti (dont l'autotest raté)
 set -uo pipefail
 
 # Liste blanche : adresses techniques, exemples, et deux boîtes de rôle de l'amont.
-BLANC='^(e2e-[^@]*|exemple|noreply|no-reply)@veridian\.site$|^[^@]*@(example\.com|example\.org|[a-z0-9-]+\.example|users\.noreply\.github\.com)$|^jean@ancienne\.fr$|^(security|founders)@twenty\.com$|^noreply@github\.com$'
+BLANC='^(e2e-[^@]*|exemple|noreply|no-reply)@(test\.)?veridian\.site$|^[^@]*@(example\.com|example\.org|[a-z0-9-]+\.example|users\.noreply\.github\.com)$|^jean@ancienne\.fr$|^(security|founders)@twenty\.com$|^noreply@github\.com$'
 ADRESSE='([A-Za-z0-9._%+-]|\{[^}]*\})+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
-CIBLES=(deploy scripts docs todo .github .githooks CLAUDE.md CLAUDE-TWENTY.md VERIDIAN-PATCHES.md)
+CIBLES=(cli deploy scripts docs todo .github .githooks CLAUDE.md CLAUDE-TWENTY.md VERIDIAN-PATCHES.md)
 
 # scanner <racine> : imprime fichier:ligne par adresse de personne
 scanner() {

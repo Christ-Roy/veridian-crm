@@ -48,6 +48,12 @@ python3 "$repo_root/scripts/ci/garde-ports-statiques.py" >/dev/null || fail "gar
 # Étage 0 ter : dépôt public, aucune adresse de personne (0 conforme, 1 trouvée, 2 non abouti : rouge aussi).
 bash "$repo_root/scripts/ci/adresses-personnes.sh" || fail "adresses-personnes : adresse de personne dans le dépôt ou contrôle non abouti"
 
+# Étage 0 quinquies (15/12/2026) : API, CLI et doc alignés. Une route sans commande ni exemption motivée, une commande client qui
+# cite une route d'administration ou docs/API.md en retard refusent le push (python3 scripts/ci/api-reference.py --ecrire).
+rc=0
+nice -n 19 python3 "$repo_root/scripts/ci/api-reference.py" || rc=$?   # crochet-leger: lecture de fichiers, ~2 s
+[ "$rc" -eq 0 ] || fail "api-reference : API, CLI (cli/twenty_admin.py) et docs/API.md divergent (code $rc)"
+
 pousse=""
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$z40" ] && continue  # suppression de branche
@@ -124,6 +130,14 @@ hors_produit_pour() {
 }
 
 cible="${pousse:-$(git -C "$repo_root" rev-parse HEAD)}"
+
+# Le garde de couverture vu rouge sur ses sabotages, quand la plage touche le garde, le CLI ou un contrôleur (sinon ils ne
+# prouvent rien de neuf). Calcul : par lourd sur le bastion.
+if [ -n "${range:-}" ] && git -C "$repo_root" log --format= --name-only $range | grep -qE '^(cli/|scripts/ci/(test_)?api-reference|scripts/ci/test_api_reference|packages/twenty-server/src/.*(controller|tool)\.ts$)'; then
+  rc=0
+  (cd "$repo_root" && lourd-si-bastion python3 scripts/ci/test_api_reference.py) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || fail "test_api_reference : le garde de couverture ne rougit plus sur un sabotage, ou épreuve non aboutie (code $rc)"
+fi
 if hors_produit_pour "${range:-}"; then
   echo "pre-push : motifs de sabotage sautés, aucun fichier de la plage dans leur périmètre"
 elif [ -n "${MOTIFS_VERIFIES:-}" ] && [ "$MOTIFS_VERIFIES" = "$cible" ]; then

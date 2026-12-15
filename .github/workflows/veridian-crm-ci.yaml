@@ -43,6 +43,10 @@ jobs:
       - run: bash scripts/ci/check-ee-integrity.sh
       - run: bash scripts/ci/adresses-personnes.sh
       - run: bash scripts/ci/poser-marque.sh --verifier
+      # API, CLI et doc alignés (Robert, 15/12/2026) : une route sans commande, une fuite admin vers le CLI client ou
+      # docs/API.md en retard rougissent ; puis le garde vu rouge sur chaque sabotage.
+      - run: python3 scripts/ci/api-reference.py
+      - run: python3 scripts/ci/test_api_reference.py
       # Loi 7 outillée : refuse un runner hébergé si le dépôt devient privé (code 2 = visibilité illisible = rouge aussi).
       - run: bash scripts/ci/garde-runners.sh
         env:

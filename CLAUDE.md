@@ -20,10 +20,10 @@ Fork de `twentyhq/twenty`, base `twenty/v2.56.1`. Directives techniques de l'amo
 sur le lien tenant avec `trial_status` et `trial_ends_at`, relus par `by-email` ; rien n'est limité ni mis en lecture seule.
 Aucun fournisseur IA tiers (Robert) : `VERIDIAN_AI_DISABLED=true` coupe l'IA, MCP reste.
 L'espace d'un compte prouvé se crée à la **première ouverture** depuis le Hub, ou par `hub app-access … --app twenty`,
-tous deux par `ensureCrmWorkspace` du Hub (provisioning signé). Une signature du Hub ne sert qu'une fois.
-**Dépôt public** : ni adresse, ni liste de failles (rapports : `~/.claude/releves/`).
+tous deux par `ensureCrmWorkspace` du Hub (provisioning signé). Une signature du Hub sert une fois.
+**Dépôt public** : ni adresse ni liste de failles (rapports : `~/.claude/releves/`).
 **Impersonate natif :** vers un autre espace, ouvre l'emprunt du Hub (13/12).
-**Accès agent :** skill `twenty-cli`, clés jamais affichées.
+**CLI (15/12) :** `cli/twenty_admin.py` = `twenty-admin` (opérateur) + `veridian-crm` (client). Route neuve = commande ou exemption motivée ; `docs/API.md` généré (`api-reference.py --ecrire`). Espace client par fichier : `appliquer` (`docs/ESPACE-AS-CODE.md`).
 **Coupé (parente, 08/11/2026) :** e-mailing de Twenty (Notifuse fait foi), console Logs (pas de ClickHouse),
 code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), installation d'app hors couples `VERIDIAN_APP_INSTALL_ALLOW` (VER-173) ou catalogue `VERIDIAN_CATALOGUE` (rien d'imposé, 26/11), réglages en base.
 
@@ -33,9 +33,7 @@ code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), insta
 |---|---|---|---|
 | Clés API | une clé porte un rôle | AGPL | accès agent : rôle Admin, sans droit de publier du code d'app |
 | Webhooks | HMAC SHA-256 du corps, filtrés par rôle ; SSRF bloqué sauf `OUTBOUND_HTTP_ALLOWED_INTERNAL_HOSTS` | AGPL | accès agent |
-| API | REST `/rest/*`, GraphQL `/graphql` et `/metadata`, sur l'hôte du workspace ou le domaine nu avec une clé | AGPL | jeton d'app du Hub (aud `crm`) admis sur `/rest` et `/graphql` (13/12) |
-| MCP | `POST /mcp` (JSON-RPC, clé API ou OAuth) ; Paramètres > AI > MCP | AGPL | la porte MCP du Hub y entre avec son JWT (`veridian-hub-mcp/`, CONTRAT-MCP) |
-| Serveur OAuth | discovery, enregistrement dynamique, `/oauth/token` | AGPL | piste du Hub registre OAuth (Academy) |
+| API, MCP | REST, `/graphql`, `/metadata`, `POST /mcp` : référence générée `docs/API.md` | AGPL | jeton d'app du Hub (aud `crm`) admis (13/12) ; porte MCP du Hub : JWT, CONTRAT-MCP |
 | CLI `twenty` (npm, MIT) | `api`, `metadata`, `data`, `app` | MIT | `~/.local/twenty-cli`, lancé par `~/bin/twenty` |
 | SDK (`twenty-sdk`) | apps : objets, fonctions, composants front | MIT | plugins : `Veridian-site/veridian-crm-apps` (`twenty-admin app:install`) |
 | IA | chat, agents, compétences, actions IA des workflows, derrière le drapeau `AI` ; fournisseurs d'instance (`AI_PROVIDERS`) | AGPL | seul fournisseur « veridian » (Hub), identité signée par appel (VER-203) |
@@ -84,7 +82,8 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `admins-instance.py <env>`, `preuve-admins.py` | admins d'instance = `HUB_SERVER_ADMIN_HUB_USER_IDS` | codes 1 et 2 (25/11) |
 | `scripts/ci/preuve-emprunt.py <jetable>` | l'emprunt lit ; ni clé, jeton, code OAuth, webhook, ni app OAuth | 7d4af31, 0a0f5cf : code 1 (26/11) |
 | `mutations-signature-unique.sh`, `preuve-rejeu-signature.py`, `preuve-require-v2.py` | signature du Hub à usage unique, v2 seule (VER-264) | sabotages, prod (26/11) |
-| `preuve-redemarrage-redis.py`, `preuve-cors.py`, `preuve-espace-public.py` | Redis sans perte ; CORS fermé ; nom seul sans session | prod (26/11) |
+| `preuve-redemarrage-redis.py`, `-cors.py`, `-espace-public.py` | Redis sans perte, CORS fermé, nom seul sans session | prod (26/11) |
+| `api-reference.py`, `test_api_reference.py` | API, CLI, `docs/API.md` alignés, sans fuite admin | 13 sabotages |
 | `adresses-personnes.sh` (pre-push, CI) | aucune adresse de personne dans ce dépôt PUBLIC | trois cas, code 1 |
 | `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation (VER-173), 3 apps de base et drapeaux natifs à la naissance | jetable, prod (26/11) |
 | `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur publie | sabotages (30/11) |
@@ -92,7 +91,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
 | `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub | sabotage |
 | `initiative-ia.veridian.spec.ts`, `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages (29/11) |
-| `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh`, `mutations-libelle-mcp.sh` | « Connecter Claude », libellé MCP unique | 8 sabotages (30/11) |
+| `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh`, `-libelle-mcp.sh` | « Connecter Claude », libellé MCP unique | 8 sabotages (30/11) |
 | `naissance-natif.veridian.spec.ts`, `mutations-naissance.sh` | drapeaux natifs | 4 sabotages (27/11) |
 | `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
 | `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |

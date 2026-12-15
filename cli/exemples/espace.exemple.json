@@ -1,0 +1,22 @@
+{
+  "espace": "exemple-espace",
+  "env": "prod",
+  "responsable": "exemple@veridian.site",
+  "membres": [
+    {"email": "exemple@veridian.site"}
+  ],
+  "apps": [
+    "liaisons", {"nom": "telephonie", "auto": true}
+  ],
+  "objets": [
+    {"nom": "visiteTechnique", "pluriel": "visitesTechniques", "libelle": "Visite technique", "libelle_pluriel": "Visites techniques", "icone": "IconClipboardCheck"}
+  ],
+  "champs": [
+    {"objet": "company", "nom": "segmentClient", "libelle": "Segment client", "type": "SELECT",
+     "options": [{"value": "ARTISAN", "label": "Artisan", "color": "blue"}, {"value": "PME", "label": "PME", "color": "green"}]},
+    {"objet": "visiteTechnique", "nom": "budgetPrevu", "libelle": "Budget prévu", "type": "NUMBER"}
+  ],
+  "donnees": [
+    {"objet": "companies", "cle": "name", "lignes": [{"name": "Exemple SARL", "segmentClient": "ARTISAN"}]}
+  ]
+}
