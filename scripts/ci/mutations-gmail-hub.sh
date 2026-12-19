@@ -79,5 +79,8 @@ saboter "23. déconnexion refusée tenue pour faite" "$CLI" "    throw new HubGm
 saboter "24. résolveur natif sans révocation" "$RESO" "    await this.veridianHubBoitesService.revoquer(compte);" ""
 saboter "25. boîte retirée même si la révocation échoue" "$RESO" "    await this.veridianHubBoitesService.revoquer(compte);" "    await this.veridianHubBoitesService.revoquer(compte).catch(() => undefined);"
 
+MODU=packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/veridian-gmail-envoi.module.ts
+saboter "26. garde JWT sans TokenModule (serveur ne démarre pas)" "$MODU" "    TokenModule," ""
+
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'envoi Gmail par le Hub est vue échouer"; exit 0; }
 exit 1

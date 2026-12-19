@@ -15,6 +15,9 @@ import { estBoiteHub, idBoiteHub } from 'src/engine/core-modules/veridian-gmail-
 import { PAGE_RETOUR_CSP, pageRetour } from 'src/engine/core-modules/veridian-gmail-envoi/utils/page-retour.util';
 import { VeridianGmailException } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail.exception';
 import { ConnectedAccountResolver } from 'src/engine/metadata-modules/connected-account/resolvers/connected-account.resolver';
+import { TokenModule } from 'src/engine/core-modules/auth/token/token.module';
+import { VeridianGmailEnvoiModule } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail-envoi.module';
+import { WorkspaceCacheStorageModule } from 'src/engine/workspace-cache-storage/workspace-cache-storage.module';
 import { MessagingMessageOutboundService } from 'src/modules/messaging/message-outbound-manager/services/messaging-message-outbound.service';
 
 const UW = '11111111-1111-4111-8111-111111111111';
@@ -415,6 +418,13 @@ describe('Gmail par le Hub (VER-296)', () => {
       hub.deconnecter = jest.fn().mockRejectedValue(new HubGmailErreur('deconnexion_refusee', 503));
       await expect(s.revoquer(boite())).rejects.toBeInstanceOf(VeridianGmailException);
     });
+  });
+
+  // 19/12/2026 : sans ces imports, le serveur de prod ne démarrait plus (JwtAuthGuard sans AccessTokenService), aucune spec ne l'avait vu.
+  it('le module fournit au garde JWT ses dépendances (démarrage du serveur)', () => {
+    const imports = Reflect.getMetadata('imports', VeridianGmailEnvoiModule) as unknown[];
+
+    expect(imports).toEqual(expect.arrayContaining([TokenModule, WorkspaceCacheStorageModule]));
   });
 
   describe('page de retour de la fenêtre', () => {

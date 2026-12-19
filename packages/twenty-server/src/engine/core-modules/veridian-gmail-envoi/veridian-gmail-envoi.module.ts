@@ -1,18 +1,17 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { KeyValuePairEntity } from 'src/engine/core-modules/key-value-pair/key-value-pair.entity';
-import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
+import { TokenModule } from 'src/engine/core-modules/auth/token/token.module';
 import { VeridianGmailEnvoiController, VeridianGmailRetourController } from 'src/engine/core-modules/veridian-gmail-envoi/controllers/veridian-gmail-envoi.controller';
-import { HubGmailClient } from 'src/engine/core-modules/veridian-gmail-envoi/services/hub-gmail.client';
-import { VeridianHubBoitesService } from 'src/engine/core-modules/veridian-gmail-envoi/services/veridian-hub-boites.service';
-import { VeridianHubGmailOutboundService } from 'src/engine/core-modules/veridian-gmail-envoi/services/veridian-hub-gmail-outbound.service';
-import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { VeridianGmailEnvoiCoeurModule } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail-envoi-coeur.module';
+import { WorkspaceCacheStorageModule } from 'src/engine/workspace-cache-storage/workspace-cache-storage.module';
 
+// JwtAuthGuard du contrôleur : AccessTokenService (TokenModule) et WorkspaceCacheStorageService, sinon le serveur ne démarre pas.
 @Module({
-  imports: [TypeOrmModule.forFeature([KeyValuePairEntity, UserWorkspaceEntity, ConnectedAccountEntity])],
+  imports: [
+    VeridianGmailEnvoiCoeurModule,
+    TokenModule,
+    WorkspaceCacheStorageModule,
+  ],
   controllers: [VeridianGmailEnvoiController, VeridianGmailRetourController],
-  providers: [HubGmailClient, VeridianHubBoitesService, VeridianHubGmailOutboundService],
-  exports: [VeridianHubGmailOutboundService, VeridianHubBoitesService],
 })
 export class VeridianGmailEnvoiModule {}

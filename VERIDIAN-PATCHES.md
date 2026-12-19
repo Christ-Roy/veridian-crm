@@ -266,7 +266,7 @@ Code neuf : `packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi
 
 Patchs inline :
 - `messaging-message-outbound.service.ts` : une boîte du Hub part par `VeridianHubGmailOutboundService` (MIME natif, `toMailComposerOptions`), jamais par l'API Gmail ; brouillons refusés.
-- `messaging-send-manager.module.ts` : importe `VeridianGmailEnvoiModule`.
+- `messaging-send-manager.module.ts` : importe `VeridianGmailEnvoiCoeurModule` (services seuls, sans contrôleur ni garde).
 - `connected-account.resolver.ts` (+ `connected-account-metadata.module.ts`) : supprimer ou déconnecter une boîte du Hub dans Réglages → Comptes la révoque chez Google par le Hub (`POST /api/mail/gmail/deconnecter`), puis l'efface ; refus du Hub : rien n'est retiré.
 - `email-composer.service.ts` : une boîte du Hub envoie sans canal de synchronisation, comme un compte SMTP seul.
 - `SettingsAccountsListEmptyStateCard.tsx` : sans connexion Google native, la carte `VeridianGmailBientotCard` annonce la connexion Gmail directe pour bientôt (IMAP en attendant) ; test `VeridianGmailBientotCard.veridian.spec.tsx`.
