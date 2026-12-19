@@ -1,6 +1,7 @@
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 import { isGoogleCalendarEnabledState } from '@/client-config/states/isGoogleCalendarEnabledState';
 import { isGoogleMessagingEnabledState } from '@/client-config/states/isGoogleMessagingEnabledState';
@@ -15,7 +16,9 @@ jest.mock('@/settings/accounts/hooks/useTriggerApiOAuth', () => ({
 const afficher = (google: boolean) =>
   render(
     <I18nProvider i18n={i18n}>
-      <SettingsAccountsListEmptyStateCard />
+      <MemoryRouter>
+        <SettingsAccountsListEmptyStateCard />
+      </MemoryRouter>
     </I18nProvider>,
     {
       wrapper: getJestMetadataAndApolloMocksWrapper({

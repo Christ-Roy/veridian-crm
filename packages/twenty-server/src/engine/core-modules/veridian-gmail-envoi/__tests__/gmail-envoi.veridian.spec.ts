@@ -89,6 +89,11 @@ describe('Gmail par le Hub (VER-296)', () => {
   });
 
   describe('envoi par le Hub', () => {
+    // La config jest du serveur active les faux minuteurs partout : MailComposer construit son MIME en flux, il lui faut les vrais.
+    beforeEach(() => {
+      jest.useRealTimers();
+    });
+
     const service = () => {
       const hub = { envoyer: jest.fn().mockResolvedValue({ message_id: 'gm-1', sent_at: 'x', idempotent_replay: false }) };
       const boites = {
