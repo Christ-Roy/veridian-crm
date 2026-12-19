@@ -2,7 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import { IsNull, Like, type Repository } from 'typeorm';
-import { ConnectedAccountProvider } from 'twenty-shared/types';
+import {
+  ConnectedAccountProvider,
+  MessageChannelPendingGroupEmailsAction,
+  MessageChannelSyncStage,
+  MessageChannelSyncStatus,
+  MessageChannelType,
+  MessageChannelVisibility,
+} from 'twenty-shared/types';
 
 import { KeyValuePairEntity } from 'src/engine/core-modules/key-value-pair/key-value-pair.entity';
 import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
@@ -14,6 +21,7 @@ import {
 } from 'src/engine/core-modules/veridian-gmail-envoi/utils/boite-hub.util';
 import { VeridianGmailException } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail.exception';
 import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
 
 const CLE_HUB = 'veridian.hub_user:';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,6 +43,8 @@ export class VeridianHubBoitesService {
     @InjectRepository(ConnectedAccountEntity)
     private readonly connectedAccountRepository: Repository<ConnectedAccountEntity>,
     private readonly hub: HubGmailClient,
+    @InjectRepository(MessageChannelEntity)
+    private readonly messageChannelRepository: Repository<MessageChannelEntity>,
   ) {}
 
   // Le lien Hub du compte : posé à la connexion par le Hub (veridian-hub-sso), jamais déduit d'une adresse.
@@ -73,6 +83,35 @@ export class VeridianHubBoitesService {
     }
   }
 
+  // Un canal SANS synchronisation (isSyncEnabled false, étape PENDING_CONFIGURATION, comme un IMAP non configuré) : il ne lit
+  // jamais la boîte (gmail.send seul), il sert à l'envoi natif à garder le message envoyé dans la chronologie de la fiche
+  // (fil, participants, date), comme pour une boîte Google native.
+  private async assurerCanal({ workspaceId, connectedAccountId, handle }: { workspaceId: string; connectedAccountId: string; handle: string }) {
+    const canal = await this.messageChannelRepository.findOne({ where: { workspaceId, connectedAccountId } });
+
+    if (canal) {
+      const ecart = canal.handle !== handle || canal.isSyncEnabled;
+
+      if (ecart) await this.messageChannelRepository.update({ id: canal.id, workspaceId }, { handle, isSyncEnabled: false });
+
+      return;
+    }
+    await this.messageChannelRepository.save(
+      this.messageChannelRepository.create({
+        workspaceId,
+        connectedAccountId,
+        handle,
+        type: MessageChannelType.EMAIL,
+        visibility: MessageChannelVisibility.SHARE_EVERYTHING,
+        isSyncEnabled: false,
+        syncStage: MessageChannelSyncStage.PENDING_CONFIGURATION,
+        syncStatus: MessageChannelSyncStatus.NOT_SYNCED,
+        isContactAutoCreationEnabled: false,
+        pendingGroupEmailsAction: MessageChannelPendingGroupEmailsAction.NONE,
+      }),
+    );
+  }
+
   // Les boîtes du Hub deviennent les comptes d'envoi natifs de la personne dans CET espace : une créée, une mise à jour,
   // une partie au Hub est retirée. Aucune n'a de canal de synchronisation : rien ne lit, rien ne rafraîchit de jeton.
   async synchroniser({ userId, userWorkspaceId, workspaceId }: { userId: string; userWorkspaceId: string; workspaceId: string }): Promise<EtatBoites> {
@@ -92,13 +131,19 @@ export class VeridianHubBoitesService {
       vus.add(externalAccountId);
       const champs = { handle: c.email, provider: ConnectedAccountProvider.GOOGLE, scopes: [SCOPE_GMAIL_SEND], archivedAt: null };
 
+      let connectedAccountId: string;
+
       if (existant) {
         await this.connectedAccountRepository.update({ id: existant.id, workspaceId }, champs);
+        connectedAccountId = existant.id;
       } else {
-        await this.connectedAccountRepository.save(
+        const cree = await this.connectedAccountRepository.save(
           this.connectedAccountRepository.create({ ...champs, workspaceId, userWorkspaceId, externalAccountId, scope: 'USER' }),
         );
+
+        connectedAccountId = cree.id;
       }
+      await this.assurerCanal({ workspaceId, connectedAccountId, handle: c.email });
     }
     const partis = existants.filter((e) => !vus.has(e.externalAccountId ?? ''));
 

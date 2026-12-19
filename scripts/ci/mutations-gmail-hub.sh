@@ -82,5 +82,11 @@ saboter "25. boîte retirée même si la révocation échoue" "$RESO" "    await
 MODU=packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/veridian-gmail-envoi.module.ts
 saboter "26. garde JWT sans TokenModule (serveur ne démarre pas)" "$MODU" "    TokenModule," ""
 
+saboter "27. canal de la boîte qui synchronise (lirait la boîte)" "$BOI" "        isSyncEnabled: false,
+        syncStage" "        isSyncEnabled: true,
+        syncStage"
+saboter "28. aucun canal : envoi absent de la chronologie" "$BOI" "      await this.assurerCanal({ workspaceId, connectedAccountId, handle: c.email });" ""
+saboter "29. canal synchronisé laissé tel quel" "$BOI" "      const ecart = canal.handle !== handle || canal.isSyncEnabled;" "      const ecart = canal.handle !== handle;"
+
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'envoi Gmail par le Hub est vue échouer"; exit 0; }
 exit 1

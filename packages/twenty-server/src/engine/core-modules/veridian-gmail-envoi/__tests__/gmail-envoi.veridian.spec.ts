@@ -279,12 +279,23 @@ describe('Gmail par le Hub (VER-296)', () => {
   });
 
   describe('synchronisation des boîtes en comptes d’envoi natifs', () => {
-    const service = (comptes: unknown[], existants: Record<string, unknown>[] = [], lien = `veridian.hub_user:${HUB_USER}`) => {
+    const service = (
+      comptes: unknown[],
+      existants: Record<string, unknown>[] = [],
+      lien = `veridian.hub_user:${HUB_USER}`,
+      canal: Record<string, unknown> | null = null,
+    ) => {
       const kvp = { findOne: jest.fn().mockResolvedValue(lien ? { key: lien } : null) };
       const ca = {
         find: jest.fn().mockResolvedValue(existants),
         update: jest.fn(),
         delete: jest.fn(),
+        create: jest.fn((x) => x),
+        save: jest.fn((x) => ({ id: 'ca-neuf', ...x })),
+      };
+      const canaux = {
+        findOne: jest.fn().mockResolvedValue(canal),
+        update: jest.fn(),
         create: jest.fn((x) => x),
         save: jest.fn(),
       };
@@ -292,7 +303,7 @@ describe('Gmail par le Hub (VER-296)', () => {
 
       hub.comptes = jest.fn().mockResolvedValue({ comptes, limite: 5 });
 
-      return { ca, hub, s: new VeridianHubBoitesService(kvp as never, {} as never, ca as never, hub) };
+      return { ca, canaux, hub, s: new VeridianHubBoitesService(kvp as never, {} as never, ca as never, hub, canaux as never) };
     };
     const args = { userId: 'u', userWorkspaceId: UW, workspaceId: 'w' };
 
@@ -311,6 +322,37 @@ describe('Gmail par le Hub (VER-296)', () => {
         scope: 'USER',
       });
       expect(r.boites).toEqual([{ email: 'equipe@exemple.fr', account_id: 'acc-1', needs_reauth: false }]);
+    });
+
+    it('donne à la boîte un canal qui ne lit jamais : envoi gardé dans la chronologie, gmail.send seul', async () => {
+      const { canaux, s } = service([{ email: 'equipe@exemple.fr', account_id: 'acc-1', needs_reauth: false }]);
+
+      await s.synchroniser(args);
+      expect(canaux.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: 'w',
+          connectedAccountId: 'ca-neuf',
+          handle: 'equipe@exemple.fr',
+          isSyncEnabled: false,
+          syncStage: 'PENDING_CONFIGURATION',
+          isContactAutoCreationEnabled: false,
+        }),
+      );
+    });
+
+    it('un canal existant qui synchroniserait est remis à l’arrêt ; un canal conforme n’est pas touché', async () => {
+      const boite = [{ email: 'equipe@exemple.fr', account_id: 'acc-1', needs_reauth: false }];
+      const connu = [{ id: 'c1', externalAccountId: 'veridian-hub:acc-1' }];
+      const a = service(boite, connu, undefined, { id: 'ch1', handle: 'equipe@exemple.fr', isSyncEnabled: true });
+
+      await a.s.synchroniser(args);
+      expect(a.canaux.update).toHaveBeenCalledWith({ id: 'ch1', workspaceId: 'w' }, { handle: 'equipe@exemple.fr', isSyncEnabled: false });
+      expect(a.canaux.save).not.toHaveBeenCalled();
+      const b = service(boite, connu, undefined, { id: 'ch1', handle: 'equipe@exemple.fr', isSyncEnabled: false });
+
+      await b.s.synchroniser(args);
+      expect(b.canaux.update).not.toHaveBeenCalled();
+      expect(b.canaux.save).not.toHaveBeenCalled();
     });
 
     it('met à jour la boîte connue et retire celle partie du Hub', async () => {
@@ -409,7 +451,7 @@ describe('Gmail par le Hub (VER-296)', () => {
       const hub = new HubGmailClient();
 
       hub.deconnecter = jest.fn().mockResolvedValue(undefined);
-      const s = new VeridianHubBoitesService({} as never, {} as never, {} as never, hub);
+      const s = new VeridianHubBoitesService({} as never, {} as never, {} as never, hub, {} as never);
 
       s.personneDeUserWorkspace = jest.fn().mockResolvedValue({ hubUserId: HUB_USER, user: {} });
       await s.revoquer(boite());
