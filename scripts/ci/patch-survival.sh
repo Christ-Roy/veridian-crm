@@ -36,6 +36,8 @@ exige "$SERVEUR/engine/metadata-modules/connected-account/resolvers/connected-ac
 exige "$SERVEUR/engine/metadata-modules/connected-account/connected-account-metadata.module.ts" "    VeridianGmailEnvoiCoeurModule,"
 exige packages/twenty-front/src/modules/page-layout/widgets/messages/components/WidgetActionMessageCompose.tsx "Relier une boîte Gmail"
 exige packages/twenty-front/src/modules/settings/accounts/components/SettingsAccountsListEmptyStateCard.tsx "<VeridianGmailBientotCard />"
+exige packages/twenty-front/src/modules/accounts/utils/filterConnectedAccountsAbleToSendEmail.ts "!isDefined((connectedAccount as { archivedAt?: string | null }).archivedAt)"
+exige packages/twenty-front/src/modules/accounts/utils/findFirstConnectedAccountAbleToSendEmail.ts "!isDefined((connectedAccount as { archivedAt?: string | null }).archivedAt)"
 exige deploy/crm-prod.nomad.hcl "CALENDAR_PROVIDER_GOOGLE_ENABLED=false"
 exige deploy/crm-prod.nomad.hcl "MESSAGING_PROVIDER_GMAIL_ENABLED=false"
 exige "$SERVEUR/engine/core-modules/veridian/veridian.module.ts" "    VeridianOauthModule,"
