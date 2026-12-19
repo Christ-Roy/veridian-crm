@@ -2,7 +2,7 @@
 # mutations-gmail-hub.sh : éprouve l'envoi Gmail par le Hub (VER-296). Retire ou fausse chaque garde (aiguillage vers le Hub,
 # brouillon refusé, propriétaire seule en session standard, emprunt, agent, fusible, portée mail:envoi, app_source, jeton
 # neuf sur 401, boîte sans jeton, retrait de la boîte partie, lien Hub exigé, politique de route, CSP et statut de la page
-# de retour) et exige qu'au moins une spec gmail-envoi.veridian.spec.ts échoue à chaque fois.
+# de retour, révocation au retrait d'une boîte) et exige qu'au moins une spec gmail-envoi.veridian.spec.ts échoue à chaque fois.
 # Sortie : 0 tous détectés · 1 sabotage non détecté · 2 non abouti.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -72,6 +72,12 @@ saboter "19. statut recopié dans la page" "$RET" "  const s = STATUTS_RETOUR.in
   const texte = MESSAGES[s] ?? s;"
 saboter "20. CSP sans empreinte du script" "$RET" "script-src 'sha256-\${" "script-src 'unsafe-inline' 'x-\${"
 saboter "21. préfixe vide reconnu" "$UTIL" "  compte.externalAccountId.length > PREFIXE_BOITE_HUB.length;" "  true;"
+
+RESO=packages/twenty-server/src/engine/metadata-modules/connected-account/resolvers/connected-account.resolver.ts
+saboter "22. retrait sans révocation au Hub" "$BOI" "      await this.hub.deconnecter(hubUserId, accountId);" ""
+saboter "23. déconnexion refusée tenue pour faite" "$CLI" "    throw new HubGmailErreur('deconnexion_refusee', 503);" "    return;"
+saboter "24. résolveur natif sans révocation" "$RESO" "    await this.veridianHubBoitesService.revoquer(compte);" ""
+saboter "25. boîte retirée même si la révocation échoue" "$RESO" "    await this.veridianHubBoitesService.revoquer(compte);" "    await this.veridianHubBoitesService.revoquer(compte).catch(() => undefined);"
 
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'envoi Gmail par le Hub est vue échouer"; exit 0; }
 exit 1

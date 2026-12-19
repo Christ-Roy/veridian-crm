@@ -131,6 +131,15 @@ export class HubGmailClient {
     };
   }
 
+  // Révoque chez Google puis efface au Hub ; 404 non_relie : déjà partie (ou pas à elle), rien à faire de plus.
+  async deconnecter(hubUserId: string, accountId: string): Promise<void> {
+    const { statut, json } = await this.appeler('POST', '/api/mail/gmail/deconnecter', { hub_user_id: hubUserId, account_id: accountId });
+
+    if (statut === 200 || statut === 204 || statut === 404) return;
+    this.logger.error(`Déconnexion Gmail refusée par le Hub (HTTP ${statut} ${String(json.error ?? '')})`);
+    throw new HubGmailErreur('deconnexion_refusee', 503);
+  }
+
   async envoyer(p: { hubUserId: string; accountId: string; mime: Buffer; idempotencyKey: string }) {
     const { statut, json } = await this.appeler('POST', '/api/mail/gmail/envoyer', {
       hub_user_id: p.hubUserId,

@@ -1,3 +1,4 @@
+import { VeridianGmailEnvoiModule } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail-envoi.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -30,6 +31,7 @@ import { ApplicationRegistrationLookupModule } from 'src/engine/core-modules/app
     WebhookSubscriptionModule,
     PermissionsModule,
     UserRoleModule,
+    VeridianGmailEnvoiModule,
     WorkspaceManyOrAllFlatEntityMapsCacheModule,
   ],
   providers: [

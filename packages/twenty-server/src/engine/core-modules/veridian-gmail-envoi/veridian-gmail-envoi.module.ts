@@ -13,6 +13,6 @@ import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-ac
   imports: [TypeOrmModule.forFeature([KeyValuePairEntity, UserWorkspaceEntity, ConnectedAccountEntity])],
   controllers: [VeridianGmailEnvoiController, VeridianGmailRetourController],
   providers: [HubGmailClient, VeridianHubBoitesService, VeridianHubGmailOutboundService],
-  exports: [VeridianHubGmailOutboundService],
+  exports: [VeridianHubGmailOutboundService, VeridianHubBoitesService],
 })
 export class VeridianGmailEnvoiModule {}

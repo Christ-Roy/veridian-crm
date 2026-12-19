@@ -14,6 +14,7 @@ const MESSAGES: Record<string, string> = {
   trop_d_envois: "Trop d'envois en peu de temps : un message s'écrit à la main, patientez quelques minutes.",
   envoi_manuel_seul:
     "Une boîte Gmail reliée par Veridian n'envoie que les messages écrits et validés à la main par la personne qui l'a reliée.",
+  deconnexion_refusee: "Le Hub n'a pas pu révoquer cette boîte chez Google : elle reste reliée, réessayez.",
   brouillon_non_pris_en_charge: 'Les brouillons ne sont pas pris en charge pour une boîte reliée par Veridian.',
 };
 

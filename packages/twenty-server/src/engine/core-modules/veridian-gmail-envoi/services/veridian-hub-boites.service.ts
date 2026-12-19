@@ -10,7 +10,9 @@ import { HubGmailClient, HubGmailErreur } from 'src/engine/core-modules/veridian
 import {
   PREFIXE_BOITE_HUB,
   SCOPE_GMAIL_SEND,
+  idBoiteHub,
 } from 'src/engine/core-modules/veridian-gmail-envoi/utils/boite-hub.util';
+import { VeridianGmailException } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail.exception';
 import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
 
 const CLE_HUB = 'veridian.hub_user:';
@@ -53,6 +55,22 @@ export class VeridianHubBoitesService {
     if (!uw?.user) throw new HubGmailErreur('compte_sans_hub', 409);
 
     return { hubUserId: await this.hubUserIdDe(uw.userId), user: uw.user };
+  }
+
+  // Retirer une boîte dans Réglages → Comptes la révoque chez Google par le Hub (CONTRAT-MAIL §4.1, deconnecter). Échec : rien
+  // n'est retiré du CRM, l'erreur s'affiche ; la boîte révoquée n'est plus listée par le Hub, la synchronisation ne la recrée pas.
+  async revoquer(compte: { externalAccountId?: string | null; userWorkspaceId: string }): Promise<void> {
+    const accountId = idBoiteHub(compte);
+
+    if (!accountId) return;
+    try {
+      const { hubUserId } = await this.personneDeUserWorkspace(compte.userWorkspaceId);
+
+      await this.hub.deconnecter(hubUserId, accountId);
+    } catch (e) {
+      if (e instanceof HubGmailErreur) throw new VeridianGmailException(e.code, e.statut);
+      throw e;
+    }
   }
 
   // Les boîtes du Hub deviennent les comptes d'envoi natifs de la personne dans CET espace : une créée, une mise à jour,

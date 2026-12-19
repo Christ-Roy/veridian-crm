@@ -14,6 +14,7 @@ import {
 import { estBoiteHub, idBoiteHub } from 'src/engine/core-modules/veridian-gmail-envoi/utils/boite-hub.util';
 import { PAGE_RETOUR_CSP, pageRetour } from 'src/engine/core-modules/veridian-gmail-envoi/utils/page-retour.util';
 import { VeridianGmailException } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail.exception';
+import { ConnectedAccountResolver } from 'src/engine/metadata-modules/connected-account/resolvers/connected-account.resolver';
 import { MessagingMessageOutboundService } from 'src/modules/messaging/message-outbound-manager/services/messaging-message-outbound.service';
 
 const UW = '11111111-1111-4111-8111-111111111111';
@@ -338,6 +339,81 @@ describe('Gmail par le Hub (VER-296)', () => {
 
       expect(await s.synchroniser(args)).toMatchObject({ configure: false, boites: [] });
       expect(hub.comptes).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('retirer une boîte dans Réglages → Comptes la révoque chez Google', () => {
+    it('le client du Hub appelle deconnecter ; 404 = déjà partie ; autre refus = erreur', async () => {
+      const c = new HubGmailClient();
+      const appels: { url: string; init: RequestInit }[] = [];
+      const reponses = [
+        reponse(200, { access_token: 'mcps_a', expires_in: 3600 }),
+        reponse(200, { revocation: 'ok' }),
+        reponse(404, { error: 'non_relie' }),
+        reponse(500, { error: 'x' }),
+      ];
+
+      c.fetchImpl = (async (url: string, init: RequestInit) => {
+        appels.push({ url, init });
+
+        return reponses.shift() ?? reponse(500, {});
+      }) as never;
+      await c.deconnecter(HUB_USER, 'acc-1');
+      expect(appels[1].url).toBe('https://hub.exemple/api/mail/gmail/deconnecter');
+      expect(JSON.parse(String(appels[1].init.body))).toEqual({ hub_user_id: HUB_USER, account_id: 'acc-1' });
+      await expect(c.deconnecter(HUB_USER, 'acc-1')).resolves.toBeUndefined();
+      await expect(c.deconnecter(HUB_USER, 'acc-1')).rejects.toMatchObject({ code: 'deconnexion_refusee' });
+    });
+
+    const resolveur = (revoquer = jest.fn().mockResolvedValue(undefined), compte: unknown = boite()) => {
+      const meta = {
+        verifyAdministrableByCaller: jest.fn().mockResolvedValue(undefined),
+        findById: jest.fn().mockResolvedValue(compte),
+        delete: jest.fn().mockResolvedValue(compte),
+        disconnect: jest.fn().mockResolvedValue(compte),
+      };
+
+      return { meta, revoquer, r: new ConnectedAccountResolver(meta as never, { revoquer } as never) };
+    };
+    const ws = { id: 'w' } as never;
+
+    it.each(['deleteConnectedAccount', 'disconnectConnectedAccount'] as const)('%s : révoque au Hub puis efface', async (mutation) => {
+      const { meta, revoquer, r } = resolveur();
+
+      await r[mutation]('ca-1', ws, UW);
+      expect(revoquer).toHaveBeenCalledTimes(1);
+      expect(meta.delete).toHaveBeenCalledWith({ id: 'ca-1', workspaceId: 'w' });
+      expect(meta.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('révocation refusée : rien n’est retiré du CRM', async () => {
+      const { meta, r } = resolveur(jest.fn().mockRejectedValue(new VeridianGmailException('deconnexion_refusee')));
+
+      await expect(r.deleteConnectedAccount('ca-1', ws, UW)).rejects.toMatchObject({ code: 'deconnexion_refusee' });
+      expect(meta.delete).not.toHaveBeenCalled();
+    });
+
+    it('un compte natif suit le chemin natif, sans appel au Hub', async () => {
+      const { meta, revoquer, r } = resolveur(undefined, boite({ externalAccountId: '10938475' }));
+
+      await r.disconnectConnectedAccount('ca-1', ws, UW);
+      expect(revoquer).not.toHaveBeenCalled();
+      expect(meta.disconnect).toHaveBeenCalledTimes(1);
+      expect(meta.delete).not.toHaveBeenCalled();
+    });
+
+    it('le service révoque avec l’identité Hub de la propriétaire de la boîte', async () => {
+      const hub = new HubGmailClient();
+
+      hub.deconnecter = jest.fn().mockResolvedValue(undefined);
+      const s = new VeridianHubBoitesService({} as never, {} as never, {} as never, hub);
+
+      s.personneDeUserWorkspace = jest.fn().mockResolvedValue({ hubUserId: HUB_USER, user: {} });
+      await s.revoquer(boite());
+      expect(s.personneDeUserWorkspace).toHaveBeenCalledWith(UW);
+      expect(hub.deconnecter).toHaveBeenCalledWith(HUB_USER, 'acc-1');
+      hub.deconnecter = jest.fn().mockRejectedValue(new HubGmailErreur('deconnexion_refusee', 503));
+      await expect(s.revoquer(boite())).rejects.toBeInstanceOf(VeridianGmailException);
     });
   });
 

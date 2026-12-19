@@ -21,6 +21,8 @@ import { ConnectedAccountDTO } from 'src/engine/metadata-modules/connected-accou
 import { ConnectedAccountGraphqlApiExceptionInterceptor } from 'src/engine/metadata-modules/connected-account/interceptors/connected-account-graphql-api-exception.interceptor';
 import { buildPublicConnectedAccount } from 'src/engine/metadata-modules/connected-account/utils/build-public-connected-account.util';
 import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
+import { VeridianHubBoitesService } from 'src/engine/core-modules/veridian-gmail-envoi/services/veridian-hub-boites.service';
+import { estBoiteHub } from 'src/engine/core-modules/veridian-gmail-envoi/utils/boite-hub.util';
 import { ApplicationTargetGuard } from 'src/engine/guards/application-target.guard';
 import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
 import { type AccessPolicy } from 'src/engine/guards/types/access-policy.type';
@@ -46,7 +48,18 @@ const CONNECTED_ACCOUNT_ACCESS_POLICY: AccessPolicy = {
 export class ConnectedAccountResolver {
   constructor(
     private readonly connectedAccountMetadataService: ConnectedAccountMetadataService,
+    private readonly veridianHubBoitesService: VeridianHubBoitesService,
   ) {}
+
+  // Veridian (VER-296) : une boîte Gmail reliée au Hub se retire en la révoquant chez Google par le Hub, puis s'efface ici.
+  private async retirerBoiteHub(id: string, workspaceId: string) {
+    const compte = await this.connectedAccountMetadataService.findById({ id, workspaceId });
+
+    if (!compte || !estBoiteHub(compte)) return null;
+    await this.veridianHubBoitesService.revoquer(compte);
+
+    return this.connectedAccountMetadataService.delete({ id, workspaceId });
+  }
 
   @Query(() => [ConnectedAccountPublicDTO])
   @UseGuards(AccessPolicyGuard(CONNECTED_ACCOUNT_ACCESS_POLICY))
@@ -126,6 +139,12 @@ export class ConnectedAccountResolver {
       agentId: undefined,
     });
 
+    const boiteHub = await this.retirerBoiteHub(id, workspace.id);
+
+    if (boiteHub) {
+      return buildPublicConnectedAccount(boiteHub);
+    }
+
     const deleted = await this.connectedAccountMetadataService.delete({
       id,
       workspaceId: workspace.id,
@@ -152,6 +171,12 @@ export class ConnectedAccountResolver {
       applicationId: application?.id,
       agentId: undefined,
     });
+
+    const boiteHubRetiree = await this.retirerBoiteHub(id, workspace.id);
+
+    if (boiteHubRetiree) {
+      return buildPublicConnectedAccount(boiteHubRetiree);
+    }
 
     const disconnected = await this.connectedAccountMetadataService.disconnect({
       id,
