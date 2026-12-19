@@ -280,8 +280,9 @@ jobs:
           ACTEUR: ${{ github.triggering_actor }}
         run: |
           set -euo pipefail
+          # SHA complet (20/12/2026) : l'API ne résout pas tous les préfixes de 7 (e797b48 : 422, ambigu dans l'historique amont).
           gh workflow run deploiement-crm.yml -R "$GITHUB_REPOSITORY" --ref staging \
-            -f environnement=staging -f a_blanc=false -f tag="staging-${GITHUB_SHA:0:7}" -f acteur_ci="$ACTEUR"
+            -f environnement=staging -f a_blanc=false -f tag="staging-${GITHUB_SHA}" -f acteur_ci="$ACTEUR"
           echo "deploiement-crm lancé : staging-${GITHUB_SHA:0:7} (CI lancée par $ACTEUR)"
 
   # Ce qui est SERVI, lu sur l'URL publique (Robert, 11/12 : une CI verte ne prouve pas la mise en ligne).
