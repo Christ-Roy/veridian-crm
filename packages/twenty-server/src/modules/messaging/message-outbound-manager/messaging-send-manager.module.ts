@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { BillingModule } from 'src/engine/core-modules/billing/billing.module';
 import { EmailingDomainEntity } from 'src/engine/core-modules/emailing-domain/emailing-domain.entity';
+import { VeridianGmailEnvoiModule } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail-envoi.module';
 import { UsageLimitModule } from 'src/engine/core-modules/usage-limit/usage-limit.module';
 import { EmailingModule } from 'src/modules/emailing/emailing.module';
 import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
@@ -32,6 +33,7 @@ import { SentMessagePersistenceService } from 'src/modules/messaging/message-out
     EmailingModule,
     BillingModule,
     UsageLimitModule,
+    VeridianGmailEnvoiModule,
     TypeOrmModule.forFeature([
       MessageChannelEntity,
       MessageFolderEntity,

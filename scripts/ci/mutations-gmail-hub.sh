@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# mutations-gmail-hub.sh : éprouve l'envoi Gmail par le Hub (VER-296). Retire ou fausse chaque garde (aiguillage vers le Hub,
+# brouillon refusé, propriétaire seule en session standard, emprunt, agent, fusible, portée mail:envoi, app_source, jeton
+# neuf sur 401, boîte sans jeton, retrait de la boîte partie, lien Hub exigé, politique de route, CSP et statut de la page
+# de retour) et exige qu'au moins une spec gmail-envoi.veridian.spec.ts échoue à chaque fois.
+# Sortie : 0 tous détectés · 1 sabotage non détecté · 2 non abouti.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+TMPD=$(mktemp -d) || exit 2
+trap 'rm -rf "$TMPD"' EXIT
+
+S=packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi
+OUT=$S/services/veridian-hub-gmail-outbound.service.ts
+CLI=$S/services/hub-gmail.client.ts
+BOI=$S/services/veridian-hub-boites.service.ts
+CTRL=$S/controllers/veridian-gmail-envoi.controller.ts
+RET=$S/utils/page-retour.util.ts
+UTIL=$S/utils/boite-hub.util.ts
+DISP=packages/twenty-server/src/modules/messaging/message-outbound-manager/services/messaging-message-outbound.service.ts
+
+jouer() {
+  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern 'veridian-gmail-envoi/__tests__/gmail-envoi' >"$TMPD/log" 2>&1)
+}
+
+jouer || { tail -60 "$TMPD/log"; echo "NON ABOUTI : spec rouge sans sabotage"; exit 2; }
+echo "base verte"
+
+rate=0
+saboter() {
+  local nom="$1" fichier="$2" avant="$3" apres="$4"
+  cp "$fichier" "$TMPD/sauve"
+  node -e '
+    const fs = require("fs");
+    const [p, a, b] = process.argv.slice(1);
+    const s = fs.readFileSync(p, "utf8");
+    if (!s.includes(a)) process.exit(1);
+    fs.writeFileSync(p, s.replace(a, () => b));
+  ' "$fichier" "$avant" "$apres" || { echo "NON ABOUTI : motif absent ($nom)"; cp "$TMPD/sauve" "$fichier"; exit 2; }
+  if jouer; then
+    echo "NON DÉTECTÉ : $nom"; rate=1
+  else
+    echo "détecté : $nom ($(grep -E '^Tests:' "$TMPD/log"))"
+  fi
+  cp "$TMPD/sauve" "$fichier"
+}
+
+saboter "1. boîte du Hub envoyée par l'API Gmail" "$DISP" "    if (estBoiteHub(connectedAccount)) {
+      return this.veridianHubGmailOutboundService" "    if (false) {
+      return this.veridianHubGmailOutboundService"
+saboter "2. brouillon accepté pour une boîte du Hub" "$DISP" "  ): Promise<void> {
+    if (estBoiteHub(connectedAccount)) {" "  ): Promise<void> {
+    if (false) {"
+saboter "3. envoi hors session accepté" "$OUT" "  ctx?.type === 'user' &&" "  (ctx?.type ?? 'user') === 'user' &&"
+saboter "4. emprunt d'identité accepté" "$OUT" "  ctx.userSessionVariant === 'standard' &&" "  ctx.userSessionVariant !== 'playground' &&"
+saboter "5. boîte d'une autre personne acceptée" "$OUT" "  ctx.userWorkspaceId === userWorkspaceId &&" ""
+saboter "6. agent IA accepté" "$OUT" "  !ctx.agentId &&" ""
+saboter "7. garde de session ignorée" "$OUT" "    if (!envoiManuelParLaProprietaire(" "    if (false && !envoiManuelParLaProprietaire("
+saboter "8. fusible d'envoi absent" "$OUT" "    if (recents.length >= FUSIBLE_ENVOIS)" "    if (false)"
+saboter "9. portée autre que mail:envoi" "$CLI" "      scope: 'mail:envoi'," "      scope: 'mail:lecture',"
+saboter "10. app_source faux" "$CLI" "      app_source: 'crm'," "      app_source: 'notifuse',"
+saboter "11. 401 sans jeton neuf" "$CLI" "        this.jeton = null;
+        continue;" "        return { statut: r.status, json: {} };"
+saboter "12. jeton jamais gardé" "$CLI" "    if (!neuf && this.jeton && this.maintenant() < this.expire) return this.jeton;" ""
+saboter "13. appel sans configuration" "$CLI" "    if (!c) throw new HubGmailErreur('envoi_non_configure', 503);" "    if (!c) return { base: 'https://hub.exemple', clientId: '', clientSecret: '' };"
+saboter "14. boîte inscrite sans le scope envoi seul" "$BOI" "scopes: [SCOPE_GMAIL_SEND]" "scopes: [SCOPE_GMAIL_SEND, 'https://www.googleapis.com/auth/gmail.readonly']"
+saboter "15. boîte partie du Hub gardée" "$BOI" "    for (const p of partis) await this.connectedAccountRepository.delete({ id: p.id, workspaceId });" ""
+saboter "16. lien Hub non exigé" "$BOI" "    if (!id || !UUID.test(id)) throw new HubGmailErreur('compte_sans_hub', 409);" "    if (!id) return '';"
+saboter "17. emprunt admis sur la route" "$CTRL" "standard: true, impersonated: false," "standard: true, impersonated: true,"
+saboter "18. clé API admise sur la route" "$CTRL" "    apiKey: false," "    apiKey: true,"
+saboter "19. statut recopié dans la page" "$RET" "  const s = STATUTS_RETOUR.includes(statut ?? '') ? (statut as string) : 'oauth_failed';
+  const texte = MESSAGES[s] ?? 'La connexion Gmail a échoué, réessayez.';" "  const s = statut ?? '';
+  const texte = MESSAGES[s] ?? s;"
+saboter "20. CSP sans empreinte du script" "$RET" "script-src 'sha256-\${" "script-src 'unsafe-inline' 'x-\${"
+saboter "21. préfixe vide reconnu" "$UTIL" "  compte.externalAccountId.length > PREFIXE_BOITE_HUB.length;" "  true;"
+
+[ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'envoi Gmail par le Hub est vue échouer"; exit 0; }
+exit 1

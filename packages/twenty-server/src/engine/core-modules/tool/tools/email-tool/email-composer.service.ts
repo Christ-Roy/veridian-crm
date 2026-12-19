@@ -43,6 +43,7 @@ import { type MessageChannelMessageAssociationWorkspaceEntity } from 'src/module
 import { type MessageWorkspaceEntity } from 'src/modules/messaging/common/standard-objects/message.workspace-entity';
 import { type MessageAttachment } from 'src/modules/messaging/message-import-manager/types/message.type';
 import { streamToBuffer } from 'src/utils/stream-to-buffer';
+import { estBoiteHub } from 'src/engine/core-modules/veridian-gmail-envoi/utils/boite-hub.util';
 
 type ParentThreadContext = {
   threadExternalId?: string;
@@ -425,9 +426,11 @@ export class EmailComposerService {
             (channel) => channel.handle === connectedAccount.handle,
           );
 
+    // Veridian (VER-296) : une boîte Gmail reliée au Hub envoie sans canal de synchronisation, comme un compte SMTP seul.
     const isSmtpOnlyAccount =
-      connectedAccount.provider === ConnectedAccountProvider.IMAP_SMTP_CALDAV &&
-      !isDefined(connectedAccount.connectionParameters?.IMAP);
+      (connectedAccount.provider === ConnectedAccountProvider.IMAP_SMTP_CALDAV &&
+        !isDefined(connectedAccount.connectionParameters?.IMAP)) ||
+      estBoiteHub(connectedAccount);
 
     if (!isSmtpOnlyAccount && !isDefined(messageChannel)) {
       throw new EmailToolException(

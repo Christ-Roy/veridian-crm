@@ -23,6 +23,7 @@ L'espace d'un compte prouvé se crée à la **première ouverture** depuis le Hu
 tous deux par `ensureCrmWorkspace` du Hub (provisioning signé). Une signature du Hub sert une fois.
 **Dépôt public** : ni adresse ni liste de failles (rapports : `~/.claude/releves/`).
 **Impersonate natif :** vers un autre espace, ouvre l'emprunt du Hub (13/12).
+**Gmail (19/12, VER-296) :** le compositeur natif envoie par le Hub (`gmail.send`), boîte = compte connecté sans jeton ; client Google natif : jetons à 7 jours (mode test).
 **CLI (15/12) :** `cli/twenty_admin.py` = `twenty-admin` (opérateur) + `veridian-crm` (client). Route neuve = commande ou exemption motivée ; `docs/API.md` généré (`api-reference.py --ecrire`). Espace client par fichier : `appliquer` (`docs/ESPACE-AS-CODE.md`).
 **Coupé (parente, 08/11/2026) :** e-mailing de Twenty (Notifuse fait foi), console Logs (pas de ClickHouse),
 code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), installation d'app hors couples `VERIDIAN_APP_INSTALL_ALLOW` (VER-173) ou catalogue `VERIDIAN_CATALOGUE` (rien d'imposé, 26/11), réglages en base.
@@ -96,6 +97,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
 | `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
 | `hub-rest-auth.veridian.spec.ts`, `mutations-jeton-app.sh`, `preuve-jeton-app.sh <hôte>` | jeton d'app du Hub (aud `crm`) : REST, GraphQL, MCP | 10 sabotages, prod (13/12) |
+| `gmail-envoi.veridian.spec.ts`, `mutations-gmail-hub.sh` | Gmail par le Hub, propriétaire seule | 21 sabotages |
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
 | `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12), code 1 avant correctif |
 
@@ -106,22 +108,19 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
 
 ## 5. Construire et déployer
 
-- **Image : par la CI** (`veridian-crm-ci.yaml`, nos runners) : `ghcr.io/christ-roy/veridian-crm:<branche>-<sha7>`. Head `[skip ci]` : `gh workflow run veridian-crm-ci.yaml --ref staging`.
+- **Image : par la CI** (`veridian-crm-ci.yaml`, nos runners) : `ghcr.io/christ-roy/veridian-crm:<branche>-<sha7>`. Relancer : `gh workflow run veridian-crm-ci.yaml --ref staging`.
 - **Ne déployer qu'un run vert EN ENTIER** : l'image se construit en parallèle des tests (24/11).
 - `[skip ci]` si le produit ne bouge pas : un push normal annule la CI en cours.
 - **Déployer :** tag dans `deploy/crm-staging.nomad.hcl` (source : `~/nomad-veridian/jobs/SOURCES.tsv`), commit, push, puis
-  `echo oui | timeout 280 nomad-v deploy deploy/crm-staging.nomad.hcl` (garde anti-recul : commit distant requis ; sans `echo oui`, le verrou global reste pris).
-- **Job prod `crm` : seule source `deploy/crm-prod.nomad.hcl`** (`SOURCES.tsv`). Tronc `staging` ; le garde lit `origin/main` pour la prod : avancer `main` sur `staging` (ff) avant de déployer.
+  `echo oui | timeout 280 nomad-v deploy deploy/crm-staging.nomad.hcl` (commit distant requis ; sans `echo oui`, le verrou reste pris).
+- **Prod (job `crm`, source `deploy/crm-prod.nomad.hcl`) :** avancer `main` sur `staging` (ff) et pousser ; CI verte, puis `deploiement-crm.yml` publie la source AGPL et déploie `staging-<sha7>`.
 - **Prod :** base `twenty` sur la grappe `pg-saas` (Patroni, `172.26.64.1:15432`) ; job `crm` : `redis`, `stack` (serveur, prestart qui attend base et Redis) en 2 copies
-  roulantes, santé active Traefik, `shutdown_delay` 30 s ; `worker` 1 copie. Réservations
-  par `infra` (non reprenable + 30 à 50 %, plafond = pointe × 1,5). Jamais de base sur `rise`.
+  roulantes, santé active Traefik, `shutdown_delay` 30 s ; `worker` 1 copie. Réservations par `infra`. Jamais de base sur `rise`.
 - **pg-saas :** budget 24 connexions (pool 8 serveur, 4 worker) ; check Nomad `base` sans redémarrage ; santé Traefik 3 s.
-- **Piège (08/11/2026) :** derrière Traefik par le tailnet, `TRUST_PROXY` doit inclure `100.64.0.0/10`, sinon Twenty se croit en
-  http, refuse le cookie de session et la connexion boucle.
-- **AGPL :** `scripts/agpl/publier-source.sh <commit>` avant chaque image de prod (`--essai` pour voir sans pousser).
+- **Piège (08/11) :** `TRUST_PROXY` inclut `100.64.0.0/10` (tailnet), sinon cookie refusé et connexion en boucle.
 - **Piège IA (23/11) :** changer `VERIDIAN_AI_DISABLED` : `scripts/ci/invalider-cache-roles.sh <job>` (cache Redis figé).
 - Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.
-- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, passerelle lue par le service Nomad `garage-s3` ; retour : `STORAGE_TYPE=local`. `stack` : 2 copies, `meta.zone` distinct, sans canari.
+- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, service `garage-s3` ; retour : `STORAGE_TYPE=local`. `stack` : 2 copies, `meta.zone` distinct, sans canari.
 - **Tags Traefik :** à count ≥ 2, un tag existant ne change pas (garde) : ajouter un router neuf.
 
 ## 6. Sync amont

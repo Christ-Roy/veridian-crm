@@ -256,3 +256,19 @@ Pas de nouvelle dépendance. Pas de provider Nest ajouté : le contrôleur garde
 Refus d'une session cookie d'emprunt à l'échéance : `veridian-emprunt/services/veridian-emprunt.service.ts` (`marquerSession`, `journaliserRefusSession`). À la création d'une session d'emprunt (`createSession`), la marque est gardée en Redis sous `veridian-emprunt:session:<id>` avec le TTL de la marque. Elle n'est lue qu'au refus (`resolveSession`, cache ou base, session non révoquée) : une ligne `emprunt_refuse point=session_cookie id=… par=… hub_user_id=… expire_le=…`, une par session et par minute (anti-répétition à TTL 60 s). Aucune colonne ni migration sur la table des sessions.
 
 Preuves : `veridian-hub-sso/__tests__/compte-service.veridian.spec.ts` (clé ES256 générée dans le test, JWKS simulé par `fetch`) ; `veridian-emprunt/__tests__/emprunt-refus-session.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-compte-service.sh` (14), `scripts/ci/mutations-emprunt-borne.sh` (14, dont 10 à 14 ajoutés pour le refus de session). Matrice : `.github/workflows/veridian-crm-ci.yaml` (`mutations-compte-service`).
+
+## Envoi Gmail par le Hub (VER-296, 19/12/2026)
+
+Mission : le compositeur natif de Twenty (« Nouveau message » d'une fiche contact ou opportunité) envoie depuis la boîte Gmail de la personne par le Mail Gateway du Hub (CONTRAT-MAIL §4.1, `gmail.send` seul, client `veridian-envoi-gmail`). Le client Google natif (`AUTH_GOOGLE_CLIENT_ID`) reste tel quel pour la lecture ; en mode test chez Google, ses jetons expirent à 7 jours (mesuré : authFailedAt à J+7 pile sur veridian-4 et dashing-pink-hedgehog).
+
+Code neuf : `packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/`. Une boîte du Hub devient un compte connecté Google SANS jeton (`externalAccountId` = `veridian-hub:<account_id>`, scope `gmail.send`, aucun canal : rien ne lit, rien ne rafraîchit). `POST /rest/veridian-gmail/synchroniser` (session standard seule) les crée, met à jour, retire. `GET /veridian/gmail/retour` : page publique où revient la fenêtre du Hub, CSP à empreinte. Front : `modules/veridian-gmail/hooks/useVeridianBoitesGmail.ts` (fenêtre surgissante vers `<HUB>/api/gmail/connect`, message de la page de retour, synchronisation, rafraîchissement des comptes).
+
+Patchs inline :
+- `messaging-message-outbound.service.ts` : une boîte du Hub part par `VeridianHubGmailOutboundService` (MIME natif, `toMailComposerOptions`), jamais par l'API Gmail ; brouillons refusés.
+- `messaging-send-manager.module.ts` : importe `VeridianGmailEnvoiModule`.
+- `email-composer.service.ts` : une boîte du Hub envoie sans canal de synchronisation, comme un compte SMTP seul.
+- `WidgetActionMessageCompose.tsx` (+ son test) : le menu « Nouveau message » montre toujours « Relier une boîte Gmail » ; sans compte d'envoi, il n'envoie plus vers les réglages natifs.
+
+Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (Variable `nomad/jobs/crm`, compte de service plateforme `mail:envoi`). Absentes : « pas disponible », rien d'autre ne change.
+
+Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (21).

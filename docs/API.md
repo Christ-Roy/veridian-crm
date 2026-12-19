@@ -99,6 +99,8 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | GET | `/auth/hub/retour` | `packages/twenty-server/src/engine/core-modules/veridian-hub-oidc/controllers/veridian-hub-oidc.controller.ts` | écran : retour OIDC du Hub dans le navigateur |
 | GET | `/auth/token` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | écran : rebond de connexion du navigateur (jeton à usage unique) ; CLI : `lien` |
 | GET | `/healthz/base` | `packages/twenty-server/src/engine/core-modules/veridian-pg/controllers/database-health.controller.ts` | `veridian-crm / twenty-admin sante` |
+| POST | `/rest/veridian-gmail/synchroniser` | `packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/controllers/veridian-gmail-envoi.controller.ts` | écran : boîtes Gmail du Hub en comptes d'envoi, session réelle seule (ni clé ni emprunt), chaque message validé à la main (VER-296) |
+| GET | `/veridian/gmail/retour` | `packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/controllers/veridian-gmail-envoi.controller.ts` | écran : retour de la fenêtre « Connecter Gmail » du Hub, prévient la page puis se ferme |
 | GET | `/veridian/ia/liens` | `packages/twenty-server/src/engine/core-modules/veridian-ia/controllers/liens-installation.controller.ts` | `veridian-crm / twenty-admin liens-ia` |
 | GET | `/welcome` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | écran : page d'arrivée du rebond du Hub dans le navigateur |
 

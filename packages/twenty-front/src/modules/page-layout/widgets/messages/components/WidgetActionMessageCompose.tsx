@@ -11,32 +11,24 @@ import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomState
 import { useLingui } from '@lingui/react/macro';
 import { isNonEmptyArray } from 'twenty-shared/utils';
 import { Dropdown } from 'twenty-ui/components/navigation';
-import { IconPlus } from 'twenty-ui/icon';
+import { IconBrandGoogle, IconPlus } from 'twenty-ui/icon';
 import { MessageChannelType } from '~/generated/graphql';
+import { useVeridianBoitesGmail } from '@/veridian-gmail/hooks/useVeridianBoitesGmail';
 
 export const WidgetActionMessageCompose = () => {
   const { t } = useLingui();
   const targetRecord = useTargetRecord();
   const myConnectedAccounts = useAtomStateValue(myConnectedAccountsState);
-  const { openComposer, openComposerWithConnectedAccount, loading } =
+  const { openComposerWithConnectedAccount, loading } =
     useComposeEmailForTargetRecord(targetRecord);
+  // Veridian (VER-296) : les boîtes Gmail reliées au Hub sont des comptes d'envoi ; « Relier une boîte Gmail » ouvre le Hub.
+  const { connecter: relierGmail } = useVeridianBoitesGmail();
 
   const senderAccounts = filterConnectedAccountsAbleToSendEmail(
     myConnectedAccounts ?? [],
   );
 
   const label = t`New message`;
-
-  if (!isNonEmptyArray(senderAccounts)) {
-    return (
-      <WidgetCardHeaderActionButton
-        Icon={IconPlus}
-        label={label}
-        onClick={openComposer}
-        disabled={loading}
-      />
-    );
-  }
 
   return (
     <DropdownRoot
@@ -57,7 +49,8 @@ export const WidgetActionMessageCompose = () => {
         align="end"
         aria-label={t`Send from`}
       >
-        <Dropdown.Section>
+        {isNonEmptyArray(senderAccounts) && (
+          <Dropdown.Section>
           {senderAccounts.map((connectedAccount) => (
             <Dropdown.ActionItem
               key={connectedAccount.id}
@@ -77,6 +70,13 @@ export const WidgetActionMessageCompose = () => {
               {connectedAccount.handle}
             </Dropdown.ActionItem>
           ))}
+          </Dropdown.Section>
+        )}
+        {isNonEmptyArray(senderAccounts) && <Dropdown.Separator />}
+        <Dropdown.Section>
+          <Dropdown.ActionItem startIcon={<IconBrandGoogle size={16} />} onClick={relierGmail}>
+            Relier une boîte Gmail
+          </Dropdown.ActionItem>
         </Dropdown.Section>
       </DropdownContent>
     </DropdownRoot>

@@ -14,6 +14,11 @@ const PERSON_ID = '20202020-0000-4000-8000-000000000001';
 const openComposer = jest.fn();
 const openComposerWithConnectedAccount = jest.fn();
 let mockComposerLoading = false;
+const relierGmail = jest.fn();
+
+jest.mock('@/veridian-gmail/hooks/useVeridianBoitesGmail', () => ({
+  useVeridianBoitesGmail: () => ({ connecter: relierGmail }),
+}));
 
 jest.mock('@/ui/layout/contexts/useTargetRecord', () => ({
   useTargetRecord: () => ({
@@ -114,7 +119,10 @@ describe('WidgetActionMessageCompose', () => {
 
     const menu = await screen.findByRole('menu', { name: 'Send from' });
 
-    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+    expect(
+      screen.getByRole('menuitem', { name: 'Relier une boîte Gmail' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('menuitem', { name: /tim@gmail\.com/ }),
     ).toHaveTextContent('google');
@@ -137,15 +145,21 @@ describe('WidgetActionMessageCompose', () => {
     expect(menu).not.toBeInTheDocument();
   });
 
-  it('falls back to the default compose flow when no account can send', async () => {
+  it('offers to link a Gmail box through the Veridian Hub when no account can send', async () => {
     const user = userEvent.setup();
 
     renderAction([imapWithoutSmtpAccount]);
 
     await user.click(screen.getByRole('button', { name: 'New message' }));
 
-    expect(openComposer).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Relier une boîte Gmail' }),
+    );
+
+    expect(relierGmail).toHaveBeenCalledTimes(1);
+    expect(openComposer).not.toHaveBeenCalled();
+    expect(openComposerWithConnectedAccount).not.toHaveBeenCalled();
   });
 
   it('is disabled until the connected accounts are loaded', () => {
