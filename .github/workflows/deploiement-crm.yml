@@ -45,6 +45,10 @@ jobs:
     runs-on: [self-hosted, veridian-jit]
     timeout-minutes: 60
     needs: [promotion]
+    permissions:
+      contents: read
+      actions: read
+      packages: write
     if: >-
       !cancelled() && (
       (github.event_name == 'workflow_dispatch' && inputs.environnement == 'prod') ||
@@ -69,6 +73,31 @@ jobs:
           gh api "repos/$DEPOT/contents/.github/scripts/resoudre-deploiement.sh?ref=$REF_WF" -q .content | base64 -d > /tmp/resoudre.sh
           gh api "repos/$DEPOT/contents/.github/scripts/hors-produit.regex?ref=$REF_WF" -q .content | base64 -d > /tmp/hors-produit.regex
           bash /tmp/resoudre.sh main "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
+
+      # Parente (19/12/2026) : l'image servie en prod porte un nom de prod. Même manifeste (même empreinte) que staging-<sha7>,
+      # recopié sous prod-<sha7> par l'API du registre ; le job de prod ne reçoit plus jamais un tag staging-.
+      - name: "Tag de prod : prod-<sha7>, même empreinte que l'image de staging vérifiée"
+        id: prod
+        env:
+          SHA7: ${{ steps.tag.outputs.sha7 }}
+          ACTEUR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          REPO=christ-roy/veridian-crm
+          jeton=$(curl -fsS -u "$ACTEUR:$GH_TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$REPO:pull,push" \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])') || { echo "::error::jeton GHCR refusé : MESURE NON ABOUTIE"; exit 2; }
+          accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
+          curl -fsS -D /tmp/entetes -o /tmp/manifeste -H "Authorization: Bearer $jeton" -H "Accept: $accept" \
+            "https://ghcr.io/v2/$REPO/manifests/staging-$SHA7" || { echo "::error::image staging-$SHA7 absente"; exit 1; }
+          type=$(grep -i '^content-type:' /tmp/entetes | head -1 | cut -d' ' -f2 | tr -d '\r')
+          source=$(grep -i '^docker-content-digest:' /tmp/entetes | head -1 | cut -d' ' -f2 | tr -d '\r')
+          curl -fsS -X PUT -H "Authorization: Bearer $jeton" -H "Content-Type: $type" --data-binary @/tmp/manifeste \
+            "https://ghcr.io/v2/$REPO/manifests/prod-$SHA7" -o /dev/null
+          copie=$(curl -fsS -I -H "Authorization: Bearer $jeton" -H "Accept: $accept" "https://ghcr.io/v2/$REPO/manifests/prod-$SHA7" \
+            | grep -i '^docker-content-digest:' | head -1 | cut -d' ' -f2 | tr -d '\r')
+          [ -n "$source" ] && [ "$source" = "$copie" ] || { echo "::error::prod-$SHA7 ($copie) diffère de staging-$SHA7 ($source)"; exit 1; }
+          echo "prod-$SHA7 = staging-$SHA7 ($source)"
+          echo "tag=prod-$SHA7" >> "$GITHUB_OUTPUT"
 
       - name: AGPL déjà publiée ?
         id: agpl
@@ -128,7 +157,7 @@ jobs:
 
       - name: Déposer le jobspec (deploy/crm-prod.nomad.hcl, tête de la branche)
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.prod.outputs.tag }}
           TETE: ${{ steps.tag.outputs.tete }}
           HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
         run: |
@@ -139,7 +168,7 @@ jobs:
 
       - name: Plan (verbe plan du bastion)
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.prod.outputs.tag }}
           HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
         run: |
           set -euo pipefail
@@ -149,7 +178,7 @@ jobs:
       - name: Deploy (verbe deploy du bastion)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.prod.outputs.tag }}
           HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
         run: |
           set -euo pipefail
@@ -172,7 +201,7 @@ jobs:
       - name: Retirer le jobspec déposé
         if: always()
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.prod.outputs.tag }}
           HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
         run: |
           [ -n "$TAG" ] && [ -f ~/.ssh/id_ed25519 ] || exit 0

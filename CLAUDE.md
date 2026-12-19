@@ -113,7 +113,7 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
 - `[skip ci]` si le produit ne bouge pas : un push normal annule la CI en cours.
 - **Déployer :** tag dans `deploy/crm-staging.nomad.hcl` (source : `~/nomad-veridian/jobs/SOURCES.tsv`), commit, push, puis
   `echo oui | timeout 280 nomad-v deploy deploy/crm-staging.nomad.hcl` (commit distant requis ; sans `echo oui`, le verrou reste pris).
-- **Prod (job `crm`, source `deploy/crm-prod.nomad.hcl`) :** avancer `main` sur `staging` (ff) et pousser ; CI verte, puis `deploiement-crm.yml` publie la source AGPL et déploie `staging-<sha7>`.
+- **Prod (job `crm`, source `deploy/crm-prod.nomad.hcl`) :** avancer `main` sur `staging` (ff) et pousser ; CI verte, puis `deploiement-crm.yml` publie l'AGPL, recopie l'image en `prod-<sha7>` et la déploie.
 - **Prod :** base `twenty` sur la grappe `pg-saas` (Patroni, `172.26.64.1:15432`) ; job `crm` : `redis`, `stack` (serveur, prestart qui attend base et Redis) en 2 copies
   roulantes, santé active Traefik, `shutdown_delay` 30 s ; `worker` 1 copie. Réservations par `infra`. Jamais de base sur `rise`.
 - **pg-saas :** budget 24 connexions (pool 8 serveur, 4 worker) ; check Nomad `base` sans redémarrage ; santé Traefik 3 s.
