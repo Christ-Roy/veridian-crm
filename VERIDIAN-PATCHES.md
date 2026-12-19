@@ -271,6 +271,6 @@ Patchs inline :
 - `SettingsAccountsListEmptyStateCard.tsx` : sans connexion Google native, la carte `VeridianGmailBientotCard` annonce la connexion Gmail directe pour bientôt (IMAP en attendant) ; test `VeridianGmailBientotCard.veridian.spec.tsx`.
 - `WidgetActionMessageCompose.tsx` (+ son test) : le menu « Nouveau message » montre toujours « Relier une boîte Gmail » ; sans compte d'envoi, il n'envoie plus vers les réglages natifs.
 
-Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (Variable `nomad/jobs/crm`, compte de service plateforme `mail:envoi`). Absentes : « pas disponible », rien d'autre ne change.
+Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (lues dans `nomad/jobs/crm` sous `HUB_MAIL_CRM_CLIENT_ID` / `HUB_MAIL_CRM_CLIENT_SECRET`, compte de service plateforme `crm-mail`, portée `mail:envoi`, créé par le Hub). Absentes : « pas disponible », rien d'autre ne change.
 
 Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (21).

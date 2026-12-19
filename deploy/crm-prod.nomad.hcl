@@ -309,10 +309,10 @@ HUB_API_SECRET={{ .HUB_API_SECRET }}
 {{ if .HUB_OIDC_CLIENT_ID }}HUB_OIDC_CLIENT_ID={{ .HUB_OIDC_CLIENT_ID }}{{ end }}
 {{ if .HUB_OIDC_CLIENT_SECRET }}HUB_OIDC_CLIENT_SECRET={{ .HUB_OIDC_CLIENT_SECRET }}{{ end }}
 {{ if .HUB_OIDC_ISSUER }}HUB_OIDC_ISSUER={{ .HUB_OIDC_ISSUER }}{{ end }}
-# VER-296 (19/12/2026) : envoi Gmail par le Hub (CONTRAT-MAIL §4.1), compte de service plateforme mail:envoi. Absentes,
+# VER-296 (19/12/2026) : envoi Gmail par le Hub (CONTRAT-MAIL §4.1), compte de service plateforme `crm-mail` (mail:envoi, Variables HUB_MAIL_CRM_*). Absentes,
 # « Relier une boîte Gmail » répond « pas disponible » et rien d'autre ne change.
-{{ if .HUB_MAIL_CLIENT_ID }}HUB_MAIL_CLIENT_ID={{ .HUB_MAIL_CLIENT_ID }}{{ end }}
-{{ if .HUB_MAIL_CLIENT_SECRET }}HUB_MAIL_CLIENT_SECRET={{ .HUB_MAIL_CLIENT_SECRET }}{{ end }}
+{{ if .HUB_MAIL_CRM_CLIENT_ID }}HUB_MAIL_CLIENT_ID={{ .HUB_MAIL_CRM_CLIENT_ID }}{{ end }}
+{{ if .HUB_MAIL_CRM_CLIENT_SECRET }}HUB_MAIL_CLIENT_SECRET={{ .HUB_MAIL_CRM_CLIENT_SECRET }}{{ end }}
 # VER-264 (29/11/2026) : seule la signature v2 du Hub passe ; aucun appel v1 en prod depuis le 27/11 11:59Z (Loki).
 VERIDIAN_HMAC_REQUIRE_V2=true
 # VER-283 (12/12/2026) : compte de service du Hub (bastion, CONTRAT-CLI §6.5). Un jeton ES256 d'audience crm ouvre les routes
