@@ -32,6 +32,7 @@ exige "$SERVEUR/engine/core-modules/veridian/veridian.module.ts" "    VeridianGm
 exige "$SERVEUR/modules/messaging/message-outbound-manager/services/messaging-message-outbound.service.ts" "return this.veridianHubGmailOutboundService.sendMessage("
 exige "$SERVEUR/modules/messaging/message-outbound-manager/messaging-send-manager.module.ts" "    VeridianGmailEnvoiCoeurModule,"
 exige "$SERVEUR/engine/core-modules/tool/tools/email-tool/email-composer.service.ts" "      estBoiteHub(connectedAccount);"
+exige "$SERVEUR/modules/messaging/message-import-manager/services/messaging-message.service.ts" "await rattacherEnvoisVeridian(messages, messageRepository as never);"
 exige "$SERVEUR/engine/metadata-modules/connected-account/resolvers/connected-account.resolver.ts" "    await this.veridianHubBoitesService.revoquer(compte);"
 exige "$SERVEUR/engine/metadata-modules/connected-account/connected-account-metadata.module.ts" "    VeridianGmailEnvoiCoeurModule,"
 exige packages/twenty-front/src/modules/page-layout/widgets/messages/components/WidgetActionMessageCompose.tsx "Relier une boîte Gmail"

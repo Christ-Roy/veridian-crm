@@ -12,6 +12,7 @@ import {
   envoiManuelParLaProprietaire,
 } from 'src/engine/core-modules/veridian-gmail-envoi/services/veridian-hub-gmail-outbound.service';
 import { estBoiteHub, idBoiteHub } from 'src/engine/core-modules/veridian-gmail-envoi/utils/boite-hub.util';
+import { messageIdEnvoi, rattacherEnvoisVeridian } from 'src/engine/core-modules/veridian-gmail-envoi/utils/rattacher-envois.util';
 import { PAGE_RETOUR_CSP, pageRetour } from 'src/engine/core-modules/veridian-gmail-envoi/utils/page-retour.util';
 import { VeridianGmailException } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail.exception';
 import { ConnectedAccountResolver } from 'src/engine/metadata-modules/connected-account/resolvers/connected-account.resolver';
@@ -136,6 +137,17 @@ describe('Gmail par le Hub (VER-296)', () => {
       expect(enClair(mime, 'Subject')).toBe('Devis réfection toiture');
       expect(r.messageExternalId).toBe('gm-1');
       expect(r.headerMessageId).toMatch(/^<.+@.+>$/);
+    });
+
+    it('pose la clé d’envoi en en-tête et garde le message sous son Message-ID à nous (Gmail réécrit le vrai)', async () => {
+      const { hub, s } = service();
+      const r = await workspaceAuthContextStorage.run(ctxProprietaire(), () => s.sendMessage(entree, boite()));
+      const appel = hub.envoyer.mock.calls[0][0];
+      const cle = appel.mime.toString('utf-8').match(/^X-Veridian-Envoi: (\S+)$/m)?.[1];
+
+      expect(cle).toMatch(/^[0-9a-f-]{36}$/);
+      expect(appel.idempotencyKey).toBe(cle);
+      expect(r.headerMessageId).toBe(messageIdEnvoi(cle as string));
     });
 
     it('refuse hors session de la personne, sans rien envoyer', async () => {
@@ -467,6 +479,71 @@ describe('Gmail par le Hub (VER-296)', () => {
     const imports = Reflect.getMetadata('imports', VeridianGmailEnvoiModule) as unknown[];
 
     expect(imports).toEqual(expect.arrayContaining([TokenModule, WorkspaceCacheStorageModule]));
+  });
+
+  describe('un envoi réimporté par une boîte synchronisée se fusionne au sortant (pas de doublon)', () => {
+    const CLE = '6f1c2d3e-4a5b-4c6d-8e7f-0123456789ab';
+    const quand = new Date('2026-12-19T22:23:14Z');
+    const entrant = (plus: Record<string, unknown> = {}) => ({
+      headerMessageId: '<CA+8L@mail.gmail.com>',
+      subject: 'TEST VER-296',
+      receivedAt: quand,
+      participants: [
+        { role: 'from', handle: 'r.brunon@veridian.site' },
+        { role: 'to', handle: 'r.brunon+demo@veridian.site' },
+      ],
+      messageHeaders: [{ name: 'x-veridian-envoi', value: CLE }],
+      ...plus,
+    });
+    const sortant = (minutes: number, de = 'r.brunon@veridian.site') => ({
+      headerMessageId: messageIdEnvoi('11111111-2222-4333-8444-555555555555'),
+      subject: 'TEST VER-296',
+      receivedAt: new Date(quand.getTime() + minutes * 60_000),
+      messageParticipants: [
+        { role: 'from', handle: de },
+        { role: 'to', handle: 'r.brunon+demo@veridian.site' },
+      ],
+    });
+    const depot = (sortants: unknown[]) => ({ find: jest.fn().mockResolvedValue(sortants) });
+
+    it('la clé d’envoi en en-tête rend son Message-ID au mail réimporté, sans requête', async () => {
+      const m = entrant();
+      const d = depot([]);
+
+      expect(await rattacherEnvoisVeridian([m], d)).toBe(1);
+      expect(m.headerMessageId).toBe(messageIdEnvoi(CLE));
+      expect(d.find).not.toHaveBeenCalled();
+    });
+
+    it('en-tête perdu : même expéditeur, destinataire et objet à 5 minutes près', async () => {
+      const m = entrant({ messageHeaders: [] });
+
+      expect(await rattacherEnvoisVeridian([m], depot([sortant(3)]), quand.getTime())).toBe(1);
+      expect(m.headerMessageId).toBe(sortant(3).headerMessageId);
+    });
+
+    it.each([
+      ['hors des 5 minutes', sortant(6)],
+      ['autre expéditeur', sortant(1, 'autre@veridian.site')],
+    ])('en-tête perdu, %s : rien n’est fusionné', async (_n, s) => {
+      const m = entrant({ messageHeaders: [] });
+
+      expect(await rattacherEnvoisVeridian([m], depot([s]), quand.getTime())).toBe(0);
+      expect(m.headerMessageId).toBe('<CA+8L@mail.gmail.com>');
+    });
+
+    it('un mail ancien (première synchronisation) ne déclenche aucune recherche de secours', async () => {
+      const d = depot([sortant(0)]);
+
+      expect(await rattacherEnvoisVeridian([entrant({ messageHeaders: [] })], d, quand.getTime() + 72 * 3600_000)).toBe(0);
+      expect(d.find).not.toHaveBeenCalled();
+    });
+
+    it('un en-tête qui n’est pas une clé n’est pas suivi', async () => {
+      const m = entrant({ messageHeaders: [{ name: 'X-Veridian-Envoi', value: '<script>' }] });
+
+      expect(await rattacherEnvoisVeridian([m], depot([]))).toBe(0);
+    });
   });
 
   describe('page de retour de la fenêtre', () => {

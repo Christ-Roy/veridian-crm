@@ -88,5 +88,14 @@ saboter "27. canal de la boîte qui synchronise (lirait la boîte)" "$BOI" "    
 saboter "28. aucun canal : envoi absent de la chronologie" "$BOI" "      await this.assurerCanal({ workspaceId, connectedAccountId, handle: c.email });" ""
 saboter "29. canal synchronisé laissé tel quel" "$BOI" "      const ecart = canal.handle !== handle || canal.isSyncEnabled;" "      const ecart = canal.handle !== handle;"
 
+RAT=packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/utils/rattacher-envois.util.ts
+IMP=packages/twenty-server/src/modules/messaging/message-import-manager/services/messaging-message.service.ts
+saboter "30. clé d'envoi non posée en en-tête" "$OUT" "headers: { 'X-Veridian-Envoi': cle }" "headers: {}"
+saboter "31. clé ignorée à l'import" "$RAT" "  return CLE.test(cle) ? cle : null;" "  return null;"
+saboter "32. fenêtre de 5 minutes ignorée" "$RAT" "Math.abs(new Date(c.receivedAt).getTime() - t) <= FENETRE_SECOURS_MS &&" "true &&"
+saboter "33. expéditeur ignoré au secours" "$RAT" "adresses(c.messageParticipants, 'from').has(de) &&" "true &&"
+
+saboter "34. secours sur les mails anciens" "$RAT" "maintenant - new Date(m.receivedAt).getTime() < RECENT_MS" "true"
+
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'envoi Gmail par le Hub est vue échouer"; exit 0; }
 exit 1

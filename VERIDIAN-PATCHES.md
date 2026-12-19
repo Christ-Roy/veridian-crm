@@ -266,6 +266,7 @@ Code neuf : `packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi
 
 Patchs inline :
 - `messaging-message-outbound.service.ts` : une boîte du Hub part par `VeridianHubGmailOutboundService` (MIME natif, `toMailComposerOptions`), jamais par l'API Gmail ; brouillons refusés.
+- `message-import-manager/services/messaging-message.service.ts` : avant la déduplication par Message-ID, `rattacherEnvoisVeridian` rend à un mail réimporté (IMAP) le Message-ID de son envoi par le Hub : clé en en-tête `X-Veridian-Envoi`, sinon même expéditeur, destinataire et objet à 5 min ; il se fusionne au sortant, pas de doublon (Gmail réécrit le vrai Message-ID).
 - `messaging-send-manager.module.ts` : importe `VeridianGmailEnvoiCoeurModule` (services seuls, sans contrôleur ni garde).
 - `connected-account.resolver.ts` (+ `connected-account-metadata.module.ts`) : supprimer ou déconnecter une boîte du Hub dans Réglages → Comptes la révoque chez Google par le Hub (`POST /api/mail/gmail/deconnecter`), puis l'efface ; refus du Hub : rien n'est retiré.
 - `email-composer.service.ts` : une boîte du Hub envoie sans canal de synchronisation, comme un compte SMTP seul.
@@ -275,4 +276,4 @@ Patchs inline :
 
 Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (lues dans `nomad/jobs/crm` sous `HUB_MAIL_CRM_CLIENT_ID` / `HUB_MAIL_CRM_CLIENT_SECRET`, compte de service plateforme `crm-mail`, portée `mail:envoi`, créé par le Hub). Absentes : « pas disponible », rien d'autre ne change.
 
-Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (29).
+Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (34).

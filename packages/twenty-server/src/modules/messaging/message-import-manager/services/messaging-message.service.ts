@@ -4,6 +4,7 @@ import { isDefined } from 'twenty-shared/utils';
 import { In } from 'typeorm';
 import { v4 } from 'uuid';
 
+import { rattacherEnvoisVeridian } from 'src/engine/core-modules/veridian-gmail-envoi/utils/rattacher-envois.util';
 import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
 import { type WorkspaceTransactionScope } from 'src/engine/twenty-orm/types/workspace-transaction-scope.type';
 import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
@@ -77,6 +78,10 @@ export class MessagingMessageService {
           );
 
         const messageAccumulatorMap = new Map<string, MessageAccumulator>();
+
+        // Veridian (VER-296) : un mail envoyé par une boîte du Hub et réimporté par une boîte synchronisée reprend le
+        // Message-ID de son message sortant, et se fusionne avec lui au lieu de créer un doublon.
+        await rattacherEnvoisVeridian(messages, messageRepository as never);
 
         const existingMessagesInDB = await messageRepository.find({
           where: {

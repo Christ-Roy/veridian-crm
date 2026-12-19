@@ -8,11 +8,11 @@ import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/wo
 import { HubGmailClient, HubGmailErreur } from 'src/engine/core-modules/veridian-gmail-envoi/services/hub-gmail.client';
 import { VeridianHubBoitesService } from 'src/engine/core-modules/veridian-gmail-envoi/services/veridian-hub-boites.service';
 import { idBoiteHub } from 'src/engine/core-modules/veridian-gmail-envoi/utils/boite-hub.util';
+import { messageIdEnvoi } from 'src/engine/core-modules/veridian-gmail-envoi/utils/rattacher-envois.util';
 import { VeridianGmailException } from 'src/engine/core-modules/veridian-gmail-envoi/veridian-gmail.exception';
 import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
 import { type SendMessageInput } from 'src/modules/messaging/message-outbound-manager/types/send-message-input.type';
 import { type SendMessageResult } from 'src/modules/messaging/message-outbound-manager/types/send-message-result.type';
-import { extractMessageIdFromBuffer } from 'src/modules/messaging/message-outbound-manager/utils/extract-message-id-from-buffer.util';
 import { formatMessageFromHeader } from 'src/modules/messaging/message-outbound-manager/utils/format-message-from-header.util';
 import { toMailComposerOptions } from 'src/modules/messaging/message-outbound-manager/utils/to-mail-composer-options.util';
 
@@ -64,17 +64,19 @@ export class VeridianHubGmailOutboundService {
       const { hubUserId, user } = await this.boites.personneDeUserWorkspace(compte.userWorkspaceId);
       const nom = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
       const from = formatMessageFromHeader({ fromEmail: compte.handle, fromName: nom || undefined });
-      const compile = new MailComposer(toMailComposerOptions(from, input)).compile();
+      // Gmail réécrit le Message-ID : la clé d'envoi, en en-tête, permet de reconnaître ce mail quand une boîte le réimporte.
+      const cle = randomUUID();
+      const compile = new MailComposer({ ...toMailComposerOptions(from, input), headers: { 'X-Veridian-Envoi': cle } }).compile();
 
       compile.keepBcc = true;
       const mime = await compile.build();
 
       this.fusible(compte.userWorkspaceId);
-      const r = await this.hub.envoyer({ hubUserId, accountId, mime, idempotencyKey: randomUUID() });
+      const r = await this.hub.envoyer({ hubUserId, accountId, mime, idempotencyKey: cle });
 
       this.logger.log(JSON.stringify({ tag: '[veridian-gmail][envoi]', replay: r.idempotent_replay }));
 
-      return { headerMessageId: extractMessageIdFromBuffer(mime), messageExternalId: r.message_id || undefined };
+      return { headerMessageId: messageIdEnvoi(cle), messageExternalId: r.message_id || undefined };
     } catch (e) {
       if (e instanceof HubGmailErreur) throw new VeridianGmailException(e.code, e.statut);
       throw e;
