@@ -260,7 +260,9 @@ MARKETPLACE_CATALOG_SYNC_CRON_ENABLED=false
 WORKSPACE_INACTIVE_DAYS_BEFORE_DELETION=104
 AUTH_GOOGLE_ENABLED=false
 MESSAGING_PROVIDER_GMAIL_ENABLED=false
-CALENDAR_PROVIDER_GOOGLE_ENABLED=true
+# Parente (19/12/2026) : connexion Google NATIVE coupée (lecture Gmail et agenda) : son client est en mode test chez Google,
+# jetons morts à 7 jours (mesuré). Lecture par IMAP, envoi par le Hub (VER-296) ; retour quand la CASA passera par le Hub.
+CALENDAR_PROVIDER_GOOGLE_ENABLED=false
 # Fonctions des apps (ROB-235, 18/11/2026) : LOCAL, mais seules s'exécutent les apps des couples
 # <workspaceId>:<appUniversalId> listés (garde du fork, veridian-coupures). Vide = rien ne s'exécute.
 # Aujourd'hui : veridian-4 + Google Meet, Chantier (22/11), Assistant (VER-203 : routes des fils de l'IA), Liaisons (VER-246, 24/11) ; espace de test Hub e2e-sso-…-int1 + Liaisons, à retirer après l'épreuve. Arnaud Capitaine : aucune fonction serveur (Liaisons passe en app de base). Exécuteur isolé pour les clients : ROB-237.
@@ -472,7 +474,9 @@ WORKSPACE_INACTIVE_DAYS_BEFORE_DELETION=104
 EMAIL_DRIVER=logger
 # Lot D (30/11/2026) : fichiers sur Garage (S3, 3 zones), bucket crm, copiés du volume local puis passe différentielle ; passerelle saine lue par le service Nomad garage-s3 ; retour : STORAGE_TYPE=local (volume gardé).
 STORAGE_TYPE=S_3
-CALENDAR_PROVIDER_GOOGLE_ENABLED=true
+# Parente (19/12/2026) : connexion Google NATIVE coupée (lecture Gmail et agenda) : son client est en mode test chez Google,
+# jetons morts à 7 jours (mesuré). Lecture par IMAP, envoi par le Hub (VER-296) ; retour quand la CASA passera par le Hub.
+CALENDAR_PROVIDER_GOOGLE_ENABLED=false
 # Fonctions des apps (ROB-235, 18/11/2026) : LOCAL, mais seules s'exécutent les apps des couples
 # <workspaceId>:<appUniversalId> listés (garde du fork, veridian-coupures). Vide = rien ne s'exécute.
 # Aujourd'hui : veridian-4 + Google Meet, Chantier (22/11), Assistant (VER-203 : routes des fils de l'IA), Liaisons (VER-246, 24/11) ; espace de test Hub e2e-sso-…-int1 + Liaisons, à retirer après l'épreuve. Arnaud Capitaine : aucune fonction serveur (Liaisons passe en app de base). Exécuteur isolé pour les clients : ROB-237.

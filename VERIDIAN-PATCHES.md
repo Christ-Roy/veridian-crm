@@ -107,6 +107,7 @@ Hors du lot, arbitré par le Hub le 06/11/2026 : `suspend`, `resume`, `health`, 
 | connexion par mot de passe | `AUTH_PASSWORD_ENABLED=false` |
 | IA (avec le patch ci-dessus) | `VERIDIAN_AI_DISABLED=true` en prod ; allumée seulement derrière le seul fournisseur « veridian » avec identité signée (`patch-survival.sh`) |
 | réglages modifiables depuis l'interface (le job fait seul foi) | `IS_CONFIG_VARIABLES_IN_DB_ENABLED=false` |
+| connexion Google NATIVE (lecture Gmail, agenda) : client en mode test, jetons morts à 7 jours (19/12/2026) | `MESSAGING_PROVIDER_GMAIL_ENABLED=false`, `CALENDAR_PROVIDER_GOOGLE_ENABLED=false` ; lecture par IMAP, envoi par le Hub |
 
 ## Inerts sans configuration, laissés tels quels
 
@@ -267,6 +268,7 @@ Patchs inline :
 - `messaging-message-outbound.service.ts` : une boîte du Hub part par `VeridianHubGmailOutboundService` (MIME natif, `toMailComposerOptions`), jamais par l'API Gmail ; brouillons refusés.
 - `messaging-send-manager.module.ts` : importe `VeridianGmailEnvoiModule`.
 - `email-composer.service.ts` : une boîte du Hub envoie sans canal de synchronisation, comme un compte SMTP seul.
+- `SettingsAccountsListEmptyStateCard.tsx` : sans connexion Google native, la carte `VeridianGmailBientotCard` annonce la connexion Gmail directe pour bientôt (IMAP en attendant) ; test `VeridianGmailBientotCard.veridian.spec.tsx`.
 - `WidgetActionMessageCompose.tsx` (+ son test) : le menu « Nouveau message » montre toujours « Relier une boîte Gmail » ; sans compte d'envoi, il n'envoie plus vers les réglages natifs.
 
 Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (Variable `nomad/jobs/crm`, compte de service plateforme `mail:envoi`). Absentes : « pas disponible », rien d'autre ne change.

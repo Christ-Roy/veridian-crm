@@ -12,6 +12,7 @@ import { ConnectedAccountProvider, SettingsPath } from 'twenty-shared/types';
 import { getSettingsPath } from 'twenty-shared/utils';
 import { IconAt, IconGoogle, IconMicrosoft } from 'twenty-ui/icon';
 import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+import { VeridianGmailBientotCard } from '@/veridian-gmail/components/VeridianGmailBientotCard';
 
 const StyledCardsContainer = styled.div`
   display: flex;
@@ -52,6 +53,10 @@ export const SettingsAccountsListEmptyStateCard = () => {
           title={t`Connect with Google`}
           onClick={() => triggerApisOAuth(ConnectedAccountProvider.GOOGLE)}
         />
+      )}
+
+      {!isGoogleMessagingEnabled && !isGoogleCalendarEnabled && (
+        <VeridianGmailBientotCard />
       )}
 
       {(isMicrosoftMessagingEnabled || isMicrosoftCalendarEnabled) && (
