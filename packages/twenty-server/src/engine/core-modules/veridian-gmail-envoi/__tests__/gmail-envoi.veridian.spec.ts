@@ -34,6 +34,21 @@ const boite = (plus: Record<string, unknown> = {}) =>
 
 const entree = { to: 'contact@client.fr', subject: 'Devis réfection toiture', body: 'Bonjour,\nvoici le devis.', html: '<p>Bonjour,</p>' };
 
+// Décode les mots encodés RFC 2047 d'un en-tête (B ou Q), pour lire le nom et l'objet tels qu'un client mail les affiche.
+const enClair = (mime: string, entete: string) => {
+  const ligne = mime.split('\r\n\r\n')[0].replace(/\r\n[ \t]/g, ' ').split('\r\n').find((l) => l.startsWith(`${entete}: `)) ?? '';
+
+  return ligne
+    .slice(entete.length + 2)
+    .replace(/\?=\s+=\?/g, '?==?')
+    .replace(/=\?UTF-8\?([BQ])\?([^?]*)\?=/gi, (_m, enc: string, txt: string) =>
+      enc.toUpperCase() === 'B'
+        ? Buffer.from(txt, 'base64').toString('utf-8')
+        : Buffer.from(txt.replace(/_/g, ' ').replace(/=([0-9A-F]{2})/gi, (_x, h: string) => String.fromCharCode(parseInt(h, 16))), 'latin1').toString('utf-8'),
+    )
+    .replace(/"/g, '');
+};
+
 const reponse = (status: number, json: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => json }) as Response;
 
 describe('Gmail par le Hub (VER-296)', () => {
@@ -112,9 +127,9 @@ describe('Gmail par le Hub (VER-296)', () => {
       expect(appel.hubUserId).toBe(HUB_USER);
       expect(appel.accountId).toBe('acc-1');
       expect(appel.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
-      expect(mime).toMatch(/^From: Robert Brunon <equipe@exemple\.fr>$/m);
-      expect(mime).toMatch(/^To: contact@client\.fr$/m);
-      expect(mime).toContain('Subject: Devis =?UTF-8?');
+      expect(enClair(mime, 'From')).toBe('Robert Brunon <equipe@exemple.fr>');
+      expect(enClair(mime, 'To')).toBe('contact@client.fr');
+      expect(enClair(mime, 'Subject')).toBe('Devis réfection toiture');
       expect(r.messageExternalId).toBe('gm-1');
       expect(r.headerMessageId).toMatch(/^<.+@.+>$/);
     });
