@@ -555,6 +555,10 @@ describe('Gmail par le Hub (VER-296)', () => {
       expect(PAGE_RETOUR_CSP).toContain("default-src 'none'");
     });
 
+    it('statut expired du Hub (30 min) : message dédié', () => {
+      expect(pageRetour('expired')).toContain('La demande a expiré');
+    });
+
     it('ne recopie jamais le statut reçu dans la page', () => {
       const html = pageRetour('<img src=x onerror=alert(1)>');
 

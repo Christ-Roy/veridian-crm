@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 // Page où le Hub renvoie la fenêtre « Connecter Gmail » (CONTRAT-MAIL §4.1 : retour vers crm.app / crm.staging, ?mail_status=).
 // Elle prévient la page du CRM qui l'a ouverte, puis se ferme. Le statut seul circule, aucune donnée de compte.
-export const STATUTS_RETOUR = ['connected', 'limit_reached', 'deja_relie', 'denied', 'invalid_state', 'oauth_failed', 'email_mismatch'];
+export const STATUTS_RETOUR = ['connected', 'limit_reached', 'deja_relie', 'denied', 'invalid_state', 'oauth_failed', 'email_mismatch', 'expired'];
 
 const SCRIPT =
   "(function(){var s=new URLSearchParams(location.search).get('mail_status')||'';" +
@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   limit_reached: 'Limite de boîtes atteinte pour votre offre.',
   deja_relie: 'Cette boîte est déjà reliée par une autre personne.',
   denied: 'Autorisation refusée chez Google.',
+  expired: 'La demande a expiré avant votre accord chez Google. Relancez « Relier une boîte Gmail ».',
 };
 
 export const pageRetour = (statut: string | undefined): string => {

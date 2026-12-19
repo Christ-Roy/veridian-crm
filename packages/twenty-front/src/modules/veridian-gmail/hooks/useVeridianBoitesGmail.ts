@@ -16,6 +16,7 @@ const MESSAGES_RETOUR: Record<string, string> = {
   limit_reached: 'Limite de boîtes Gmail atteinte pour votre offre.',
   deja_relie: 'Cette boîte Gmail est déjà reliée par une autre personne.',
   denied: 'Autorisation refusée chez Google : aucune boîte reliée.',
+  expired: 'La demande a expiré avant votre accord chez Google. Relancez « Relier une boîte Gmail ».',
 };
 
 export const synchroniserBoitesGmail = async (): Promise<EtatBoites | null> => {
