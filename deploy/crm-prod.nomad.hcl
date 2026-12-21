@@ -124,6 +124,19 @@ job "crm" {
         "traefik.http.routers.crm.middlewares=retry-idempotent@file", # en dernier : rejoue GET/HEAD seulement (fiche 34)
         # 30/11/2026 : front servi brut (index.js 1,16 Mo sans gzip) et en max-age=0 ; compression Traefik sur /assets/ (router neuf : le router crm ne change pas, garde canari),
         # et cache immuable d'un an sur /assets/ (noms à empreinte Vite).
+        # 21/12/2026 : X-Robots-Tag noindex (Search Console : pages d'app indexées en double). Routeur AJOUTÉ sous un
+        # nouveau nom (nomad-veridian scripts/garde-tags-canari.py : jamais modifier un nom existant quand count >= 2),
+        # même règle et mêmes middlewares que `crm`, priorité 90 : devant `crm` (85 = longueur de sa règle), derrière
+        # `crm-assets` (114).
+        "traefik.http.middlewares.crm-noindex.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow",
+        "traefik.http.routers.crm-ui.rule=Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\\.crm\\.app\\.veridian\\.site$`)",
+        "traefik.http.routers.crm-ui.priority=90",
+        "traefik.http.routers.crm-ui.service=crm",
+        "traefik.http.routers.crm-ui.entrypoints=websecure",
+        "traefik.http.routers.crm-ui.tls.certresolver=letsencrypt",
+        "traefik.http.routers.crm-ui.tls.domains[0].main=crm.app.veridian.site",
+        "traefik.http.routers.crm-ui.tls.domains[0].sans=*.crm.app.veridian.site",
+        "traefik.http.routers.crm-ui.middlewares=crm-noindex,retry-idempotent@file", # retry en dernier (fiche 34)
         "traefik.http.middlewares.crm-compress.compress=true",
         "traefik.http.middlewares.crm-assets-cache.headers.customresponseheaders.Cache-Control=public, max-age=31536000, immutable",
         "traefik.http.routers.crm-assets.rule=(Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\\.crm\\.app\\.veridian\\.site$`)) && PathPrefix(`/assets/`)",
