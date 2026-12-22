@@ -30,15 +30,17 @@ POSTGRES_PASSWORD de la Variable ne sert plus (la base staging devient la grappe
 Certificat de l'AC de pg-saas, monté dans `/ac` (`/ac/ca.crt`). **La seule clé `ca.crt`** : le secret `pg-saas-ca` que
 CloudNativePG crée dans `bases` porte aussi `ca.key`, qui ne doit pas être recopié dans le namespace d'une app.
 
-## Base staging : grappe CloudNativePG `crm-staging-pg` (namespace `crm-staging`, à poser par la session infra)
+## Base staging : petite grappe CloudNativePG (à poser par la session infra)
 - 1 instance, PostgreSQL 16 ou plus, base `twenty`, propriétaire `twenty` (bootstrap `initdb`). Base neuve : la migration
   (`crm-migrer`) la remplit au premier déploiement (`yarn database:init:prod`). Aucune donnée client.
 - Taille : sous Nomad, 128 Mo de mémoire réservée et 768 Mo au plus ; 5 Gi de disque suffisent.
-- Service lu par le CRM : `crm-staging-pg-rw:5432`, TLS vérifié (`sslmode=verify-full`).
-- `crm-staging-pg-app` : secret de l'opérateur, clé `password` (lue par le CRM). Le nom d'utilisateur est fixé à `twenty`.
-- `crm-staging-pg-ac` : à créer avec la seule clé `ca.crt` de `crm-staging-pg-ca` (même raison que `pg-saas-ca` :
-  `crm-staging-pg-ca` porte `ca.key`).
+- Hôte lu par le CRM : `crm-staging-pg.bases.svc:5432` (un nom par app, contrat), TLS vérifié (`sslmode=verify-full`) :
+  le certificat servi doit porter ce nom en SAN.
+- `crm-staging-pg` (namespace `crm-staging`) : clé `password` du rôle `twenty`.
+- `crm-staging-pg-ac` (namespace `crm-staging`) : la seule clé `ca.crt` de l'AC de la grappe (le secret `<grappe>-ca` de
+  CloudNativePG porte aussi `ca.key`, à ne pas recopier).
 
 ## Base prod
-Base `twenty`, rôle `twenty`, sur `pg-saas-rw.bases.svc:5432`, TLS vérifié. Budget de connexions inchangé : pool de 8 par
+Base `twenty`, rôle `twenty`, sur `crm-pg.bases.svc:5432` (un nom par app : Nomad, puis k3s), TLS vérifié : le certificat
+servi doit porter `crm-pg.bases.svc` en SAN, y compris tant qu'il vise le pg-saas de Nomad (SAN actuel : `172.26.64.1`). Budget de connexions inchangé : pool de 8 par
 exemplaire du serveur, 4 pour le worker et la migration.

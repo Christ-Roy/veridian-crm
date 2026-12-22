@@ -1,7 +1,7 @@
 # Staging (job Nomad `crm-staging`) : crm.staging.veridian.site, privé au tailnet. Sous Nomad, la base était un
-# Postgres co-localisé ; ici, une petite grappe CloudNativePG `crm-staging-pg` du namespace (posée par la session infra).
+# Postgres co-localisé ; ici, une petite grappe CloudNativePG posée par la session infra, lue sous crm-staging-pg.bases.svc.
 environnement: staging
-image: { tag: staging-592841c }       # image servie par Nomad le 23/12/2026 ; la CI réécrira ce tag
+image: { tag: "staging-592841c" }       # image servie par Nomad le 23/12/2026 ; la CI réécrira ce tag
 
 composants:
   crm:
@@ -9,7 +9,7 @@ composants:
     ressources: { cpu: 200m, memoire: 900Mi, memoireMax: 2048Mi }
     secrets: [crm-staging-app]
     envSecret: &secrets
-      PGPASSWORD: { secret: crm-staging-pg-app, cle: password }
+      PGPASSWORD: { secret: crm-staging-pg, cle: password }
       REDIS_PASSWORD: { secret: crm-staging-app }
       HUB_MAIL_CLIENT_ID: { secret: crm-staging-app, cle: HUB_MAIL_CRM_CLIENT_ID, facultatif: true }
       HUB_MAIL_CLIENT_SECRET: { secret: crm-staging-app, cle: HUB_MAIL_CRM_CLIENT_SECRET, facultatif: true }
@@ -31,8 +31,8 @@ composants:
       VERIDIAN_APP_INSTALL_ALLOW: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725,4e8c64ad-e4bd-4633-89cb-746957ef2a81:e3df4b02-559e-4624-b985-3fd49cfd1725,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:79be0014-d023-4aa5-b28b-ef3362692d69
       VERIDIAN_EDITOR_WORKSPACE_IDS: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b
       VERIDIAN_BASE_APPS: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:dccc9944-ddb7-4019-a95d-ec27679f70ba,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725
-      PGHOST: crm-staging-pg-rw
-      PG_DATABASE_URL: postgres://twenty:$(PGPASSWORD)@crm-staging-pg-rw:5432/twenty?sslmode=verify-full&sslrootcert=/ac/ca.crt
+      PGHOST: crm-staging-pg.bases.svc
+      PG_DATABASE_URL: postgres://twenty:$(PGPASSWORD)@crm-staging-pg.bases.svc:5432/twenty?sslmode=verify-full&sslrootcert=/ac/ca.crt
       AI_PROVIDERS: '{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"$(VERIDIAN_IA_CLE_INSTANCE)","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'
     routes:
       # Recopiée du tag Traefik du job Nomad ; internal-only devient interne.
@@ -48,7 +48,7 @@ composants:
       STORAGE_S3_REGION: { secret: crm-staging-app }
       STORAGE_S3_ACCESS_KEY_ID: { secret: crm-staging-app }
       STORAGE_S3_SECRET_ACCESS_KEY: { secret: crm-staging-app }
-      PGPASSWORD: { secret: crm-staging-pg-app, cle: password }
+      PGPASSWORD: { secret: crm-staging-pg, cle: password }
       REDIS_PASSWORD: { secret: crm-staging-app }
       VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
       VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }

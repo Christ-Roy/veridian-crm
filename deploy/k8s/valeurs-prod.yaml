@@ -1,6 +1,6 @@
 # Prod (job Nomad `crm`) : crm.app.veridian.site et un sous-domaine par espace client, base twenty sur pg-saas.
 environnement: prod
-image: { tag: prod-7a3979f }          # image servie par Nomad le 23/12/2026 ; la CI réécrira ce tag
+image: { tag: "prod-7a3979f" }          # image servie par Nomad le 23/12/2026 ; la CI réécrira ce tag
 
 composants:
   crm:
@@ -33,8 +33,8 @@ composants:
       VERIDIAN_APP_INSTALL_ALLOW: 38627be0-428f-4924-aa67-4a35884ba7b4:26679b6d-2464-436e-81f8-ae68059bb8d3,38627be0-428f-4924-aa67-4a35884ba7b4:dccc9944-ddb7-4019-a95d-ec27679f70ba,38627be0-428f-4924-aa67-4a35884ba7b4:65f44458-3dde-49de-9b19-c52b60b5d1e8,38627be0-428f-4924-aa67-4a35884ba7b4:14a0c2a0-aed9-44bf-9dfc-037dc5369c73,38627be0-428f-4924-aa67-4a35884ba7b4:b6f0d2e4-8a51-4c3e-9f27-1d6a4b8c0e52,38627be0-428f-4924-aa67-4a35884ba7b4:e3df4b02-559e-4624-b985-3fd49cfd1725,38627be0-428f-4924-aa67-4a35884ba7b4:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,38627be0-428f-4924-aa67-4a35884ba7b4:1a1ab23e-60e5-4eca-be1f-718c96055c79,91f24fc3-1d57-4b31-a6dd-f706f59ca4de:e3df4b02-559e-4624-b985-3fd49cfd1725,91f24fc3-1d57-4b31-a6dd-f706f59ca4de:dccc9944-ddb7-4019-a95d-ec27679f70ba,91f24fc3-1d57-4b31-a6dd-f706f59ca4de:b6f0d2e4-8a51-4c3e-9f27-1d6a4b8c0e52
       VERIDIAN_EDITOR_WORKSPACE_IDS: 38627be0-428f-4924-aa67-4a35884ba7b4
       VERIDIAN_BASE_APPS: 38627be0-428f-4924-aa67-4a35884ba7b4:1a1ab23e-60e5-4eca-be1f-718c96055c79,38627be0-428f-4924-aa67-4a35884ba7b4:dccc9944-ddb7-4019-a95d-ec27679f70ba,38627be0-428f-4924-aa67-4a35884ba7b4:e3df4b02-559e-4624-b985-3fd49cfd1725
-      PGHOST: pg-saas-rw.bases.svc
-      PG_DATABASE_URL: postgres://twenty:$(PGPASSWORD)@pg-saas-rw.bases.svc:5432/twenty?sslmode=verify-full&sslrootcert=/ac/ca.crt
+      PGHOST: crm-pg.bases.svc
+      PG_DATABASE_URL: postgres://twenty:$(PGPASSWORD)@crm-pg.bases.svc:5432/twenty?sslmode=verify-full&sslrootcert=/ac/ca.crt
       AI_PROVIDERS: '{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"$(VERIDIAN_IA_CLE_INSTANCE)","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'
     routes:
       # Recopiée du tag Traefik du job Nomad, sous-domaines des espaces clients compris.
