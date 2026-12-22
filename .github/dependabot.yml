@@ -5,8 +5,8 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /packages/twenty-apps/examples/document-generator
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -23,8 +23,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/examples/hello-world
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -41,8 +41,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/examples/postcard
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -59,8 +59,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/internal/real-estate
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -77,8 +77,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/call-recorder
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -95,8 +95,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/companion
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -113,8 +113,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/discord
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -131,8 +131,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/exa
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -149,8 +149,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/fathom
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -167,8 +167,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/fireflies
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -185,8 +185,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/granola
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -203,8 +203,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/last-contact
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -221,8 +221,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/linear
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -239,8 +239,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/linkedin
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -257,8 +257,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/people-data-labs
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -275,8 +275,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/slack
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -293,8 +293,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-apps/public/teams
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -311,8 +311,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/application/application-package/constants/standard-application-dependencies
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -329,8 +329,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/application/application-package/constants/workspace-custom-application-dependencies
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -347,8 +347,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: npm
     directory: /packages/twenty-server/src/engine/core-modules/logic-function/logic-function-drivers/constants/common-layer-dependencies
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
-    open-pull-requests-limit: 5
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       securite:
         applies-to: security-updates
@@ -365,7 +365,8 @@ updates:
       semver-patch-days: 3
   - package-ecosystem: docker
     directories: [/.github/oss-scanner, /packages/twenty-docker/twenty, /packages/twenty-docker/twenty-postgres-spilo]
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       images:
         update-types: [minor, patch]
@@ -375,7 +376,8 @@ updates:
       default-days: 7
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly, day: friday, time: "03:37", timezone: Europe/Paris }
+    schedule: { interval: weekly, day: friday, time: "03:30", timezone: Europe/Paris }
+    open-pull-requests-limit: 2
     groups:
       actions:
         update-types: [minor, patch]
