@@ -337,7 +337,7 @@ HUB_SERVICE_JWKS_URL=https://app.veridian.site/.well-known/jwks.json
 # (CONTRAT-HUB §6bis.8.3), l'entrée ordinaire reçoit 410 rebond_coupe. Retour : retirer cette ligne et redéployer.
 VERIDIAN_REBOND_COUPE=true
 PGPASSWORD={{ .PG_SAAS_PASSWORD }}
-PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}
+PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}?sslmode=verify-full&sslrootcert=/secrets/pg-saas-ac.crt
 REDIS_URL=redis://:{{ .REDIS_PASSWORD }}@${var.redis_hote}:${var.redis_port}
 {{ end }}
 {{ with nomadVar "veridian/ia-identite" }}
@@ -345,6 +345,16 @@ VERIDIAN_IA_IDENTITE_SECRET={{ .secret }}
 AI_PROVIDERS='{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"{{ .cle_instance }}","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'
 {{ end }}
 EOH
+      }
+      # 22/12/2026 (CASA Config 4, nomad-veridian fiche 58) : certificat de l'AC interne de pg-saas (aucun secret), lu dans
+      # pki/pg-saas-ac-publique (politiques crm-server-lit-ac-pg-saas, crm-worker-lit-ac-pg-saas) : TLS verifie (verify-full).
+      template {
+        data        = <<EOH
+{{ with nomadVar "pki/pg-saas-ac-publique" }}{{ .ca_crt }}{{ end }}
+EOH
+        destination = "secrets/pg-saas-ac.crt"
+        perms       = "644"
+        change_mode = "restart"
       }
       resources {
         cpu        = 1000
@@ -528,7 +538,7 @@ STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
 STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
 STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 PGPASSWORD={{ .PG_SAAS_PASSWORD }}
-PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}
+PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}?sslmode=verify-full&sslrootcert=/secrets/pg-saas-ac.crt
 REDIS_URL=redis://:{{ .REDIS_PASSWORD }}@${var.redis_hote}:${var.redis_port}
 {{ end }}
 {{ with nomadVar "veridian/ia-identite" }}
@@ -536,6 +546,16 @@ VERIDIAN_IA_IDENTITE_SECRET={{ .secret }}
 AI_PROVIDERS='{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"{{ .cle_instance }}","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'
 {{ end }}
 EOH
+      }
+      # 22/12/2026 (CASA Config 4, nomad-veridian fiche 58) : certificat de l'AC interne de pg-saas (aucun secret), lu dans
+      # pki/pg-saas-ac-publique (politiques crm-server-lit-ac-pg-saas, crm-worker-lit-ac-pg-saas) : TLS verifie (verify-full).
+      template {
+        data        = <<EOH
+{{ with nomadVar "pki/pg-saas-ac-publique" }}{{ .ca_crt }}{{ end }}
+EOH
+        destination = "secrets/pg-saas-ac.crt"
+        perms       = "644"
+        change_mode = "restart"
       }
       resources {
         cpu        = 600
