@@ -1,0 +1,70 @@
+# Staging (job Nomad `crm-staging`) : crm.staging.veridian.site, privé au tailnet. Sous Nomad, la base était un
+# Postgres co-localisé ; ici, une petite grappe CloudNativePG `crm-staging-pg` du namespace (posée par la session infra).
+environnement: staging
+image: { tag: staging-592841c }       # image servie par Nomad le 23/12/2026 ; la CI réécrira ce tag
+
+composants:
+  crm:
+    replicas: 1
+    ressources: { cpu: 200m, memoire: 900Mi, memoireMax: 2048Mi }
+    secrets: [crm-staging-app]
+    envSecret: &secrets
+      PGPASSWORD: { secret: crm-staging-pg-app, cle: password }
+      REDIS_PASSWORD: { secret: crm-staging-app }
+      HUB_MAIL_CLIENT_ID: { secret: crm-staging-app, cle: HUB_MAIL_CRM_CLIENT_ID, facultatif: true }
+      HUB_MAIL_CLIENT_SECRET: { secret: crm-staging-app, cle: HUB_MAIL_CRM_CLIENT_SECRET, facultatif: true }
+      VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
+      VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
+    fichiersSecrets: { /ac: crm-staging-pg-ac }
+    env: &env
+      SERVER_URL: https://crm.staging.veridian.site
+      FRONTEND_URL: https://crm.staging.veridian.site
+      HUB_URL: https://hub.staging.veridian.site
+      OUTBOUND_HTTP_ALLOWED_INTERNAL_HOSTS: hub.staging.veridian.site
+      HUB_SERVER_ADMIN_HUB_USER_IDS: 03edb21f-4560-4698-987b-37b5f4d230d1,f4c4ed75-5103-4494-a58d-27f207529fb5
+      HUB_SERVICE_ENABLED: "false"
+      VERIDIAN_AI_DISABLED: "true"
+      VERIDIAN_HUB_MCP_ISSUER: https://hub.staging.veridian.site
+      VERIDIAN_HUB_MCP_AUDIENCE: https://crm.staging.veridian.site/mcp
+      VERIDIAN_LOGIC_FUNCTION_ALLOW: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79
+      VERIDIAN_APP_EDITOR_API_KEY_IDS: e0469d0f-18dc-454b-995e-1dd9df3306bc
+      VERIDIAN_APP_INSTALL_ALLOW: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725,4e8c64ad-e4bd-4633-89cb-746957ef2a81:e3df4b02-559e-4624-b985-3fd49cfd1725,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:79be0014-d023-4aa5-b28b-ef3362692d69
+      VERIDIAN_EDITOR_WORKSPACE_IDS: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b
+      VERIDIAN_BASE_APPS: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:dccc9944-ddb7-4019-a95d-ec27679f70ba,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725
+      PGHOST: crm-staging-pg-rw
+      PG_DATABASE_URL: postgres://twenty:$(PGPASSWORD)@crm-staging-pg-rw:5432/twenty?sslmode=verify-full&sslrootcert=/ac/ca.crt
+      AI_PROVIDERS: '{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"$(VERIDIAN_IA_CLE_INSTANCE)","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'
+    routes:
+      # Recopiée du tag Traefik du job Nomad ; internal-only devient interne.
+      - nom: staging
+        regle: 'Host(`crm.staging.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.staging\.veridian\.site$`)'
+        interne: true
+
+  worker:
+    ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
+    envSecret:
+      APP_SECRET: { secret: crm-staging-app }
+      STORAGE_S3_NAME: { secret: crm-staging-app }
+      STORAGE_S3_REGION: { secret: crm-staging-app }
+      STORAGE_S3_ACCESS_KEY_ID: { secret: crm-staging-app }
+      STORAGE_S3_SECRET_ACCESS_KEY: { secret: crm-staging-app }
+      PGPASSWORD: { secret: crm-staging-pg-app, cle: password }
+      REDIS_PASSWORD: { secret: crm-staging-app }
+      VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
+      VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
+    fichiersSecrets: { /ac: crm-staging-pg-ac }
+    env:
+      <<: *env
+
+  migrer:
+    secrets: [crm-staging-app]
+    envSecret: *secrets
+    fichiersSecrets: { /ac: crm-staging-pg-ac }
+    env:
+      <<: *env
+      DISABLE_CRON_JOBS_REGISTRATION: "false"   # le serveur staging de Nomad inscrivait les crons à chaque démarrage
+
+  redis:
+    ressources: { cpu: 50m, memoire: 64Mi, memoireMax: 256Mi }
+    envSecret:
+      REDIS_PASSWORD: { secret: crm-staging-app }

@@ -1,0 +1,44 @@
+# Secrets du CRM (noms et clés, aucune valeur)
+
+Créés par la session infra depuis les Variables Nomad, mêmes noms de clés. Chaque secret vit dans le namespace de
+l'environnement (`crm` en prod, `crm-staging` en staging).
+
+## `crm-app` (prod, depuis `nomad/jobs/crm`)
+Toutes les clés deviennent des variables d'environnement du serveur et de la migration :
+APP_SECRET, HUB_API_SECRET, HUB_API_SECRET_NEXT (pendant une rotation seulement), HUB_OIDC_CLIENT_ID,
+HUB_OIDC_CLIENT_SECRET, HUB_OIDC_ISSUER, HUB_MAIL_CRM_CLIENT_ID, HUB_MAIL_CRM_CLIENT_SECRET, AUTH_GOOGLE_CLIENT_ID,
+AUTH_GOOGLE_CLIENT_SECRET, AUTH_GOOGLE_APIS_CALLBACK_URL, STORAGE_S3_NAME, STORAGE_S3_REGION, STORAGE_S3_ACCESS_KEY_ID,
+STORAGE_S3_SECRET_ACCESS_KEY, PG_SAAS_PASSWORD (rôle `twenty` de pg-saas), REDIS_PASSWORD (hexadécimal : il entre dans
+REDIS_URL).
+
+Les clés facultatives (HUB_API_SECRET_NEXT, HUB_OIDC_*, HUB_MAIL_CRM_*) peuvent manquer, comme dans la Variable.
+Le worker ne reçoit qu'une liste fermée de ces clés (`valeurs-prod.yaml`), comme sous Nomad : pas de clé du Hub.
+
+## `crm-staging-app` (staging, depuis `nomad/jobs/crm-staging`)
+APP_SECRET, HUB_API_SECRET, HUB_OIDC_CLIENT_ID, HUB_OIDC_CLIENT_SECRET, HUB_OIDC_ISSUER, HUB_MAIL_CRM_CLIENT_ID,
+HUB_MAIL_CRM_CLIENT_SECRET, STORAGE_S3_NAME, STORAGE_S3_REGION, STORAGE_S3_ACCESS_KEY_ID, STORAGE_S3_SECRET_ACCESS_KEY,
+REDIS_PASSWORD.
+
+REDIS_PASSWORD n'existe pas dans la Variable : sous Nomad, il est dérivé de POSTGRES_PASSWORD
+(`sha256Hex("crm-redis-" + POSTGRES_PASSWORD)`). Le Redis de k8s part vide : une valeur neuve en hexadécimal suffit.
+POSTGRES_PASSWORD de la Variable ne sert plus (la base staging devient la grappe CloudNativePG ci-dessous).
+
+## `veridian-ia-identite` (prod et staging, depuis la Variable partagée `veridian/ia-identite`)
+`secret` (devient VERIDIAN_IA_IDENTITE_SECRET), `cle_instance` (entre dans AI_PROVIDERS).
+
+## `pg-saas-ca` (prod, plateforme)
+Certificat de l'AC de pg-saas, monté dans `/ac` (`/ac/ca.crt`). **La seule clé `ca.crt`** : le secret `pg-saas-ca` que
+CloudNativePG crée dans `bases` porte aussi `ca.key`, qui ne doit pas être recopié dans le namespace d'une app.
+
+## Base staging : grappe CloudNativePG `crm-staging-pg` (namespace `crm-staging`, à poser par la session infra)
+- 1 instance, PostgreSQL 16 ou plus, base `twenty`, propriétaire `twenty` (bootstrap `initdb`). Base neuve : la migration
+  (`crm-migrer`) la remplit au premier déploiement (`yarn database:init:prod`). Aucune donnée client.
+- Taille : sous Nomad, 128 Mo de mémoire réservée et 768 Mo au plus ; 5 Gi de disque suffisent.
+- Service lu par le CRM : `crm-staging-pg-rw:5432`, TLS vérifié (`sslmode=verify-full`).
+- `crm-staging-pg-app` : secret de l'opérateur, clé `password` (lue par le CRM). Le nom d'utilisateur est fixé à `twenty`.
+- `crm-staging-pg-ac` : à créer avec la seule clé `ca.crt` de `crm-staging-pg-ca` (même raison que `pg-saas-ca` :
+  `crm-staging-pg-ca` porte `ca.key`).
+
+## Base prod
+Base `twenty`, rôle `twenty`, sur `pg-saas-rw.bases.svc:5432`, TLS vérifié. Budget de connexions inchangé : pool de 8 par
+exemplaire du serveur, 4 pour le worker et la migration.
