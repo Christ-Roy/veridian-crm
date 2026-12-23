@@ -1,4 +1,6 @@
-# Déploiement de la production CRM depuis la CI, par la commande forcée `veridian-ci-deploy` du bastion (verbes plan, deploy).
+# Préparation de la production CRM depuis la CI : tag prod-<sha7> et publication AGPL. Depuis le 23/12/2026, le CRM tourne sur
+# k3s : le déploiement est le commit du tag dans deploy/k8s/valeurs-<env>.yaml, plus aucune étape ne touche Nomad.
+# (Avant : commande forcée `veridian-ci-deploy` du bastion, verbes plan et deploy.)
 # Garde-fous, dans l'ordre : tag = tête de main ou ancêtre suivi seulement de hors produit (.github/scripts/resoudre-deploiement.sh) ;
 # publication AGPL (faite ici si absente) ; dépôt du jobspec (put-job) ; plan ; deploy ;
 # lecture de /client-config qui doit porter le SHA déployé. Jamais --remplace-base (refusé par le bastion en automatique).
@@ -144,73 +146,13 @@ jobs:
             || { echo "::error::AGPL : $SHA7 n'est pas publiée sur veridian-crm-source"; exit 1; }
           echo "AGPL : $SHA7 publiée"
 
-      - name: Clé de déploiement et hôte du bastion
-        env:
-          CLE: ${{ secrets.NOMAD_DEPLOY_SSH_KEY }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: |
-          set -euo pipefail
-          [ -n "$CLE" ] && [ -n "$HOTE" ] || { echo "::error::secret absent (NOMAD_DEPLOY_SSH_KEY ou NOMAD_BASTION_HOST) : MESURE NON ABOUTIE"; exit 2; }
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$CLE" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$HOTE" >> ~/.ssh/known_hosts 2>/dev/null
-
-      - name: Déposer le jobspec (deploy/crm-prod.nomad.hcl, tête de la branche)
+      # 23/12/2026 : le CRM a basculé sur k3s (deploy/k8s, Argo CD). Le job Nomad `crm` est arrêté et ne doit jamais
+      # être relancé à côté de k3s : deux workers joueraient chaque cron deux fois. Plus aucune étape ne touche Nomad.
+      - name: "k3s : l'image prod-<sha7> est prête, le déploiement passe par le tag de deploy/k8s/valeurs-prod.yaml"
         env:
           TAG: ${{ steps.prod.outputs.tag }}
-          TETE: ${{ steps.tag.outputs.tete }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
         run: |
-          set -euo pipefail
-          gh api "repos/$DEPOT/contents/deploy/crm-prod.nomad.hcl?ref=$TETE" -q .content | base64 -d > /tmp/job.nomad.hcl
-          [ -s /tmp/job.nomad.hcl ] || { echo "::error::jobspec illisible : MESURE NON ABOUTIE"; exit 2; }
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "put-job prod $TAG" < /tmp/job.nomad.hcl
-
-      - name: Plan (verbe plan du bastion)
-        env:
-          TAG: ${{ steps.prod.outputs.tag }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: |
-          set -euo pipefail
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ServerAliveInterval=30 \
-            "brunon5@$HOTE" "plan prod $TAG"
-
-      - name: Deploy (verbe deploy du bastion)
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
-        env:
-          TAG: ${{ steps.prod.outputs.tag }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: |
-          set -euo pipefail
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ServerAliveInterval=30 \
-            "brunon5@$HOTE" "deploy prod $TAG"
-
-      - name: "Servi : appVersion de /client-config doit porter le SHA déployé"
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
-        env:
-          SHA7: ${{ steps.tag.outputs.sha7 }}
-        run: |
-          set -euo pipefail
-          for i in $(seq 1 20); do
-            servi=$(curl -fsS --max-time 20 https://crm.app.veridian.site/client-config | python3 -c 'import sys,json; print(json.load(sys.stdin).get("appVersion",""))' || true)
-            case "$servi" in *-veridian-"$SHA7") echo "SERVI : $servi"; exit 0 ;; esac
-            echo "essai $i : sert « $servi », attendu ${SHA7}"; sleep 30
-          done
-          echo "::error::prod ne sert pas $SHA7 après 10 min : déploiement non vérifié"; exit 1
-
-      - name: Retirer le jobspec déposé
-        if: always()
-        env:
-          TAG: ${{ steps.prod.outputs.tag }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: |
-          [ -n "$TAG" ] && [ -f ~/.ssh/id_ed25519 ] || exit 0
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "cleanup prod $TAG" || true
-
-      - name: Nettoyer la clé
-        if: always()
-        run: rm -f ~/.ssh/id_ed25519
-
+          echo "::notice::$TAG prête. Déployer = commit de image.tag dans deploy/k8s/valeurs-prod.yaml (main), Argo CD synchronise. Nomad n'est plus touché."
   # PROMOTION AUTOMATIQUE d'une mise à jour Dependabot (chantier « patch auto », 11/12/2026), même modèle que
   # notifuse-veridian : la fusion automatique relance la CI de staging ; staging déployé et servi, le décideur
   # (.github/scripts/promotion-dependances.py, éprouvé avant chaque décision) dit si tout ce qui sépare la prod servie
@@ -291,66 +233,10 @@ jobs:
           gh api "repos/$DEPOT/contents/.github/scripts/hors-produit.regex?ref=$REF_WF" -q .content | base64 -d > /tmp/hors-produit.regex
           bash /tmp/resoudre.sh staging "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Clé de déploiement et hôte du bastion
-        env:
-          CLE: ${{ secrets.NOMAD_DEPLOY_SSH_KEY }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: |
-          set -euo pipefail
-          [ -n "$CLE" ] && [ -n "$HOTE" ] || { echo "::error::secret absent : MESURE NON ABOUTIE"; exit 2; }
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$CLE" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$HOTE" >> ~/.ssh/known_hosts 2>/dev/null
-
-      - name: Déposer le jobspec (deploy/crm-staging.nomad.hcl, tête de la branche)
+      # 23/12/2026 : crm-staging arrêté sur Nomad par l'infra ; il renaît sur k3s (deploy/k8s/valeurs-staging.yaml).
+      # Sans `id: servi`, la sortie servi reste vide : la promotion Dependabot attend qu'un staging k3s soit servi et éprouvé.
+      - name: "k3s : staging ne se déploie plus sur Nomad"
         env:
           TAG: ${{ steps.tag.outputs.tag }}
-          TETE: ${{ steps.tag.outputs.tete }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
         run: |
-          set -euo pipefail
-          gh api "repos/$DEPOT/contents/deploy/crm-staging.nomad.hcl?ref=$TETE" -q .content | base64 -d > /tmp/job.nomad.hcl
-          [ -s /tmp/job.nomad.hcl ] || { echo "::error::jobspec illisible : MESURE NON ABOUTIE"; exit 2; }
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "put-job staging $TAG" < /tmp/job.nomad.hcl
-
-      - name: Plan staging
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "plan staging $TAG"
-
-      - name: Deploy staging
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o ServerAliveInterval=30 "brunon5@$HOTE" "deploy staging $TAG"
-
-      - name: "Servi en staging : appVersion lue par le bastion (smoke) porte le SHA déployé"
-        id: servi
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.a_blanc) }}
-        env:
-          SHA7: ${{ steps.tag.outputs.sha7 }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: |
-          set -euo pipefail
-          for i in $(seq 1 20); do
-            sortie=$(ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "smoke staging" 2>&1 || true)
-            if printf '%s' "$sortie" | grep -q -- "-veridian-$SHA7\""; then echo "SERVI en staging : $SHA7"; exit 0; fi
-            echo "essai $i : staging ne sert pas encore $SHA7"; sleep 30
-          done
-          echo "::error::staging ne sert pas $SHA7 après 10 min"; exit 1
-
-      - name: Retirer le jobspec déposé
-        if: always()
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-          HOTE: ${{ secrets.NOMAD_BASTION_HOST }}
-        run: |
-          [ -n "$TAG" ] && [ -f ~/.ssh/id_ed25519 ] || exit 0
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes "brunon5@$HOTE" "cleanup staging $TAG" || true
-
-      - name: Nettoyer la clé
-        if: always()
-        run: rm -f ~/.ssh/id_ed25519
-
+          echo "::notice::$TAG prête. Staging sur k3s : tag dans deploy/k8s/valeurs-staging.yaml une fois sa bascule faite."

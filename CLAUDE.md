@@ -111,17 +111,15 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
 - **Image : par la CI** (`veridian-crm-ci.yaml`, nos runners) : `ghcr.io/christ-roy/veridian-crm:<branche>-<sha7>`. Relancer : `gh workflow run veridian-crm-ci.yaml --ref staging`.
 - **Ne déployer qu'un run vert EN ENTIER** : l'image se construit en parallèle des tests (24/11).
 - `[skip ci]` si le produit ne bouge pas : un push normal annule la CI en cours.
-- **Déployer :** tag dans `deploy/crm-staging.nomad.hcl` (source : `~/nomad-veridian/jobs/SOURCES.tsv`), commit, push, puis
-  `echo oui | timeout 280 nomad-v deploy deploy/crm-staging.nomad.hcl` (commit distant requis ; sans `echo oui`, le verrou reste pris).
-- **Prod (job `crm`, source `deploy/crm-prod.nomad.hcl`) :** avancer `main` sur `staging` (ff) et pousser ; CI verte, puis `deploiement-crm.yml` publie l'AGPL, recopie l'image en `prod-<sha7>` et la déploie.
-- **Prod :** base `twenty` sur la grappe `pg-saas` (Patroni, `172.26.64.1:15432`) ; job `crm` : `redis`, `stack` (serveur, prestart qui attend base et Redis) en 2 copies
-  roulantes, santé active Traefik, `shutdown_delay` 30 s ; `worker` 1 copie. Réservations par `infra`. Jamais de base sur `rise`.
-- **pg-saas :** budget 24 connexions (pool 8 serveur, 4 worker) ; check Nomad `base` sans redémarrage ; santé Traefik 3 s.
+- **k3s depuis le 23/12** (`deploy/k8s/`, chart `veridian-app`, Argo CD sur `main`) : déployer = commit de `image.tag` dans
+  `deploy/k8s/valeurs-prod.yaml`. Bascule et retour arrière : `deploy/k8s/RECETTE.md`. `deploiement-crm.yml` ne fait plus que le tag `prod-<sha7>` et l'AGPL.
+- **Nomad arrêté, jamais relancé à côté de k3s** (deux workers = chaque cron joué deux fois). `deploy/*.nomad.hcl` : archive du retour arrière.
+- **Prod :** base `twenty` par `crm-pg.bases.svc` (TLS vérifié), Redis du namespace, 2 serveurs sur 2 zones, worker unique ; la migration inscrit les crons.
+- **pg-saas :** budget 24 connexions (pool 8 serveur, 4 worker).
 - **Piège (08/11) :** `TRUST_PROXY` inclut `100.64.0.0/10` (tailnet), sinon cookie refusé et connexion en boucle.
 - **Piège IA (23/11) :** changer `VERIDIAN_AI_DISABLED` : `scripts/ci/invalider-cache-roles.sh <job>` (cache Redis figé).
 - Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.
-- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, service `garage-s3` ; retour : `STORAGE_TYPE=local`. `stack` : 2 copies, `meta.zone` distinct, sans canari.
-- **Tags Traefik :** à count ≥ 2, un tag existant ne change pas (garde) : ajouter un router neuf.
+- **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, `garage-s3.garage.svc:3900` ; retour : `STORAGE_TYPE=local`.
 
 ## 6. Sync amont
 
