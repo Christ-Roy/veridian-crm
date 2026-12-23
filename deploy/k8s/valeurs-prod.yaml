@@ -15,7 +15,7 @@ composants:
       HUB_MAIL_CLIENT_SECRET: { secret: crm-app, cle: HUB_MAIL_CRM_CLIENT_SECRET, facultatif: true }
       VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
       VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
-    fichiersSecrets: { /ac: pg-saas-ca }
+    fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
     env: &env
       SERVER_URL: https://crm.app.veridian.site
       FRONTEND_URL: https://crm.app.veridian.site
@@ -41,13 +41,15 @@ composants:
       - nom: prod
         regle: 'Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.app\.veridian\.site$`)'
         middlewares: [nouvel-essai]
-      # Route /assets/ du job Nomad (compression + Cache-Control immuable) : non reprise, la plateforme n'a pas ces
-      # deux middlewares (demandés à la session infra). Sans elle, /assets/ passe par la route prod, non compressé.
-      # - nom: assets
-      #   regle: '(Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.app\.veridian\.site$`)) && PathPrefix(`/assets/`)'
-      #   middlewares: [compression, cache-immuable, nouvel-essai]
+      # Route /assets/ du job Nomad : compression et Cache-Control immuable (fichiers du front nommés par empreinte).
+      - nom: assets
+        regle: '(Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.app\.veridian\.site$`)) && PathPrefix(`/assets/`)'
+        middlewares: [compression, cache-immuable, nouvel-essai]
 
   worker:
+    # Éteint tant que le worker de Nomad tourne : deux workers sur la même base joueraient chaque cron deux fois.
+    # Il s'allume à l'étape 4 de la bascule (RECETTE.md), une fois les files de Nomad vidées.
+    eteint: true
     # Le worker du job Nomad ne recevait que ces secrets : pas de clé du Hub ni de l'OIDC.
     envSecret:
       APP_SECRET: { secret: crm-app }
@@ -62,14 +64,14 @@ composants:
       REDIS_PASSWORD: { secret: crm-app }
       VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
       VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
-    fichiersSecrets: { /ac: pg-saas-ca }
+    fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
     env:
       <<: *env
 
   migrer:
     secrets: [crm-app]
     envSecret: *secrets
-    fichiersSecrets: { /ac: pg-saas-ca }
+    fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
     env:
       <<: *env
 

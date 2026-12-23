@@ -15,7 +15,7 @@ composants:
       HUB_MAIL_CLIENT_SECRET: { secret: crm-staging-app, cle: HUB_MAIL_CRM_CLIENT_SECRET, facultatif: true }
       VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
       VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
-    fichiersSecrets: { /ac: crm-staging-pg-ac }
+    fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env: &env
       SERVER_URL: https://crm.staging.veridian.site
       FRONTEND_URL: https://crm.staging.veridian.site
@@ -39,6 +39,10 @@ composants:
       - nom: staging
         regle: 'Host(`crm.staging.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.staging\.veridian\.site$`)'
         interne: true
+      - nom: assets
+        regle: '(Host(`crm.staging.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.staging\.veridian\.site$`)) && PathPrefix(`/assets/`)'
+        middlewares: [compression, cache-immuable]
+        interne: true
 
   worker:
     ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
@@ -52,17 +56,16 @@ composants:
       REDIS_PASSWORD: { secret: crm-staging-app }
       VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
       VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
-    fichiersSecrets: { /ac: crm-staging-pg-ac }
+    fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env:
       <<: *env
 
   migrer:
     secrets: [crm-staging-app]
     envSecret: *secrets
-    fichiersSecrets: { /ac: crm-staging-pg-ac }
+    fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env:
       <<: *env
-      DISABLE_CRON_JOBS_REGISTRATION: "false"   # le serveur staging de Nomad inscrivait les crons à chaque démarrage
 
   redis:
     ressources: { cpu: 50m, memoire: 64Mi, memoireMax: 256Mi }

@@ -27,8 +27,8 @@ POSTGRES_PASSWORD de la Variable ne sert plus (la base staging devient la grappe
 `secret` (devient VERIDIAN_IA_IDENTITE_SECRET), `cle_instance` (entre dans AI_PROVIDERS).
 
 ## `pg-saas-ca` (prod, plateforme)
-Certificat de l'AC de pg-saas, monté dans `/ac` (`/ac/ca.crt`). **La seule clé `ca.crt`** : le secret `pg-saas-ca` que
-CloudNativePG crée dans `bases` porte aussi `ca.key`, qui ne doit pas être recopié dans le namespace d'une app.
+Certificat de l'AC de pg-saas : seule la clé `ca.crt` est montée (`/ac/ca.crt`, `cles: [ca.crt]`). La copie posée dans
+le namespace ne doit de toute façon porter que `ca.crt` : le secret que CloudNativePG crée dans `bases` porte aussi `ca.key`.
 
 ## Base staging : petite grappe CloudNativePG (à poser par la session infra)
 - 1 instance, PostgreSQL 16 ou plus, base `twenty`, propriétaire `twenty` (bootstrap `initdb`). Base neuve : la migration
