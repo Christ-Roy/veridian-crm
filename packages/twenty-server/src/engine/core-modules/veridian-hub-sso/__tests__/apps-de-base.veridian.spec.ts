@@ -78,6 +78,7 @@ describe('apps de base posées avant de rendre un espace neuf', () => {
         provisionTenant: jest.fn(async () => ({ status: 'ok', created, workspaceId: WS, ownerUserId: 'u', magicLink: 'm' })),
       },
       veridianAppsDeBaseService: { attendrePosees },
+      logger: { warn: jest.fn(), log: jest.fn() },
     });
 
     return {
@@ -106,6 +107,23 @@ describe('apps de base posées avant de rendre un espace neuf', () => {
     expect(attendrePosees).toHaveBeenCalledWith(WS);
     expect(r.code).toBe(200);
     expect(r.corps).toMatchObject({ base_apps_ready: true, workspace_id: WS, created: true });
+  });
+
+  it('lecture des apps en échec : l’espace est rendu, base_apps_ready à faux, jamais une erreur', async () => {
+    const attendrePosees = jest.fn(async () => {
+      throw new Error('base injoignable');
+    });
+    const { r, appeler } = route(true, attendrePosees);
+
+    await appeler();
+    expect(r.code).toBe(200);
+    expect(r.corps).toMatchObject({ base_apps_ready: false, workspace_id: WS, created: true });
+  });
+
+  it('une app qui ne se pose jamais : rendu au délai avec base_apps_ready à faux', async () => {
+    const { s, attendre, maintenant } = service([0]);
+
+    await expect(s.attendrePosees(WS, { attendre, maintenant })).resolves.toMatchObject({ posees: false, manquantes: 3 });
   });
 
   it('provision d’un espace existant : aucune attente, contrat inchangé', async () => {

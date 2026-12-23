@@ -531,7 +531,11 @@ export class VeridianHubSsoController {
     // Espace neuf : la réponse attend ses apps de base, l'espace est stable quand on y entre (Hub d'accord, 23/12).
     // Un retard ne fait jamais échouer la création : l'espace existe, la réponse le dit.
     const appsDeBase = result.created
-      ? await this.veridianAppsDeBaseService.attendrePosees(result.workspaceId)
+      ? await this.veridianAppsDeBaseService.attendrePosees(result.workspaceId).catch((error: unknown) => {
+          this.logger.warn(`apps_de_base_illisibles workspace=${result.workspaceId} ${error instanceof Error ? error.message : String(error)}`);
+
+          return { posees: false };
+        })
       : undefined;
 
     return response.status(200).json({
