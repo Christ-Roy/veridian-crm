@@ -55,6 +55,7 @@ n'y figure ; `scripts/ci/check-ee-integrity.sh` le prouve à chaque push.
 | `filterAndSortNavigationMenuItems.ts`, `useNavigationMenuItemsByFolder.ts`, `useIsLogConsoleAllowed.ts`, `SidePanelWorkflowSelectAction.tsx` (`twenty-front`) | Campaigns et Listes retirés du menu (et leur dossier vidé), console Logs sans ClickHouse masquée, action Code absente | pas de menu mort : envoi de Twenty sur `LOG` (Notifuse fait foi), logs dans ClickHouse que nous n'avons pas, code client jamais exécuté | `patch-survival.sh`, parcours |
 | `workflow-version-step-operations.workspace-service.ts` + `veridian-coupures/` | étapes Code, fonction et IA refusées à la création quand elles ne peuvent pas s'exécuter | pas d'exécution de code client en multi-client (parente, 08/11/2026) | `actions-coupees.veridian.spec.ts`, `patch-survival.sh` |
 | `.github/workflows/` | workflows amont supprimés, un seul `veridian-crm-ci.yaml` | loi 7, aucun runner hébergé | à revérifier à chaque sync |
+| `api/graphql/metadata.module-factory.ts` | plugin `useJournalOperationsLentes('metadata')` en tête de liste (`core-modules/veridian-observabilite/`, neuf) | 23/12/2026 : une requête /metadata de 44 s au premier passage d'un espace, sans aucune trace ; toute opération de plus de `VERIDIAN_GRAPHQL_LENT_MS` (5000) se nomme : opération, champs racine, durée totale et part du résolveur, espace | `journal-operations-lentes.veridian.spec.ts` (lit aussi le branchement) |
 
 ## Code neuf
 

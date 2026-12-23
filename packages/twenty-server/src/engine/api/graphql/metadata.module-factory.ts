@@ -19,6 +19,7 @@ import { useValidateGraphqlQueryComplexity } from 'src/engine/core-modules/graph
 import { type I18nService } from 'src/engine/core-modules/i18n/i18n.service';
 import { type MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
 import { type TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { useJournalOperationsLentes } from 'src/engine/core-modules/veridian-observabilite/use-journal-operations-lentes.hook';
 import { type DataloaderService } from 'src/engine/dataloaders/dataloader.service';
 import { renderApolloPlayground } from 'src/engine/utils/render-apollo-playground.util';
 import { type WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
@@ -46,6 +47,8 @@ export const metadataModuleFactory = async (
     },
     resolvers: { JSON: GraphQLJSON },
     plugins: [
+      // Veridian (23/12/2026) : opération de plus de 5 s nommée dans le journal.
+      useJournalOperationsLentes('metadata'),
       ...(Sentry.isInitialized() ? [useSentryTracing()] : []),
       useGraphQLErrorHandlerHook({
         metricsService: metricsService,
