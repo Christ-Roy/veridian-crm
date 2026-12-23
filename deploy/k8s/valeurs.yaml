@@ -102,7 +102,9 @@ composants:
     socle: true                       # sain avant crm-migrer (cache:flush, inscription des crons)
     utilisateur: 999                  # redis de l'image officielle ; le volume Nomad appartient à 999:999
     groupe: 999
-    image: { depot: ghcr.io/veridian-site/redis, tag: "7-20261126-cc2a313", digest: "sha256:f93473b0a94e5a62fe4988050e92984396381c69246b6c827a157d54788ab726" }
+    # Tag seul pendant la migration : l'image est importée du Docker d'ovh-prod (scripts/importer-image.sh), dont le digest
+    # diffère de celui du registre (sha256:f93473b0…ab726), et le namespace n'a pas encore de secret ghcr pour la tirer.
+    image: { depot: ghcr.io/veridian-site/redis, tag: "7-20261126-cc2a313" }
     commande: [redis-server]
     args: [--requirepass, $(REDIS_PASSWORD), --appendonly, "yes", --maxmemory-policy, noeviction, --loglevel, warning]
     ports: { redis: 6379 }
