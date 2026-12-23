@@ -22,10 +22,12 @@ permissions:
 # Un push n'annule plus le run en cours (24/11/2026 : 4 runs annulés d'affilée, aucune image pendant 40 min). Il attend ;
 # GitHub ne garde que le plus récent en attente. Runs courts : image et sabotages partent en parallèle.
 concurrency:
-  group: veridian-crm-ci-${{ github.ref }}
+  # Une seule CI Dependabot à la fois (infra, 23/12/2026 : quatre PR empilaient chacune une trentaine de jobs sur les runners
+  # du compte et bloquaient les autres apps) : ses PR partagent un groupe, sans annuler celle qui tourne.
+  group: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'veridian-crm-ci-dependabot' || format('veridian-crm-ci-{0}', github.ref) }}
   # Une CI de PR dépassée par un nouveau push de la même PR est annulée (file des runners, 11/12/2026) ; staging et main
   # ne sont jamais annulés.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' }}
 
 env:
   IMAGE: ghcr.io/christ-roy/veridian-crm
@@ -64,6 +66,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 6   # runners du compte partagés entre toutes les apps (infra, 23/12/2026)
       matrix:
         # Chaque comportement du §6bis.8.0 est retiré tour à tour : la spec doit casser à chaque fois.
         script:
@@ -146,6 +149,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 6   # runners du compte partagés entre toutes les apps (infra, 23/12/2026)
       matrix:
         include:
           - { nom: shared, paquet: twenty-shared, shard: '', cible: serveur }
