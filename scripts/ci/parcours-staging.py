@@ -25,7 +25,10 @@ if ETAT_IA not in ('coupee', 'allumee'):
     sys.exit(2)
 SECRET = os.environ.get("HUB_API_SECRET", "")
 DOMAINE = urlparse(BASE).hostname
-EMAIL = f"e2e-parcours+{int(time.time())}@veridian.site"
+# Mode emprunt (prod, OIDC, 23/12/2026) : le compte e2e-…@test.veridian.site est créé et retiré par parcours-node02.sh,
+# le lien d'emprunt du Hub arrive sur stdin ; les contrôles du rebond HMAC (coupé en prod, 410) sont sautés.
+EMPRUNT = os.environ.get("PARCOURS_ENTREE") == "emprunt"
+EMAIL = os.environ["PARCOURS_EMAIL"] if EMPRUNT else f"e2e-parcours+{int(time.time())}@veridian.site"
 MDP = "Parcours-Staging-2026!x"
 echecs = []
 
@@ -87,7 +90,7 @@ def refus(requete, variables):
         return "Identity is managed" in str(e) or "FORBIDDEN" in str(e)
 
 
-if not SECRET:
+if not SECRET and not EMPRUNT:
     print("NON ABOUTI : HUB_API_SECRET absent")
     sys.exit(2)
 
@@ -100,7 +103,7 @@ nettoye = []
 
 
 def nettoyer():
-    if nettoye:
+    if nettoye or EMPRUNT:
         return
     nettoye.append(True)
     for locataire, _ in locataires:
@@ -121,6 +124,18 @@ def arret(*_):
 
 
 atexit.register(nettoyer)
+
+
+def plantage(t, v, tb):
+    # Un plantage n'est pas un « faux » : non abouti (2), compte retiré quand même.
+    import traceback
+    traceback.print_exception(t, v, tb)
+    print(f"NON ABOUTI : exception {t.__name__}", flush=True)
+    nettoyer()
+    os._exit(2)
+
+
+sys.excepthook = plantage
 signal.signal(signal.SIGTERM, arret)
 
 # ── 1. identité fermée : le Hub seul
@@ -129,93 +144,100 @@ controle("connexion par mot de passe refusée", refus("mutation($e:String!,$p:St
 code, _ = signe("/api/tenants/provision", {"tenant_id": str(uuid.uuid4())}, signer=False)
 controle("provisioning sans signature : 401", code == 401, str(code))
 
-# ── 2. workspaces provisionnés par le Hub
-for i in range(1, NB + 1):
-    debut = time.time()
-    locataire = str(uuid.uuid4())
-    code, texte = signe("/api/tenants/provision", {"tenant_id": locataire, "owner_email": EMAIL, "workspace_name": f"Parcours {i}", "plan": "free", "metadata": {"hub_user_id": HUB_ID}})
-    if code != 200:
-        controle(f"workspace {i}/{NB}", False, f"{code} {texte[:300]}")
-        print("VERDICT : échec du provisioning")
-        sys.exit(1)
-    locataires.append((locataire, json.loads(texte)))
-    print(f"workspace {i}/{NB} actif en {time.time() - debut:.0f}s : {locataires[-1][1]['workspace_id']}", flush=True)
-if NB > 5:
-    controle(f"{NB} workspaces d'un coup, au-delà de l'ancienne limite de 5", True)
-code, texte = signe("/api/tenants/provision", {"tenant_id": locataires[0][0], "owner_email": EMAIL, "workspace_name": "Parcours 1", "plan": "free", "metadata": {"hub_user_id": HUB_ID}})
-controle("provisioning idempotent", code == 200 and json.loads(texte)["created"] is False, f"{code}")
-code, _ = signe("/api/tenants/provision", {"tenant_id": locataires[0][0], "owner_email": "e2e-autre@veridian.site", "workspace_name": "x", "plan": "free", "metadata": {"hub_user_id": str(uuid.uuid4())}})
-controle("autre propriétaire : 409", code == 409, str(code))
+if not EMPRUNT:
+    # ── 2. workspaces provisionnés par le Hub
+    for i in range(1, NB + 1):
+        debut = time.time()
+        locataire = str(uuid.uuid4())
+        code, texte = signe("/api/tenants/provision", {"tenant_id": locataire, "owner_email": EMAIL, "workspace_name": f"Parcours {i}", "plan": "free", "metadata": {"hub_user_id": HUB_ID}})
+        if code != 200:
+            controle(f"workspace {i}/{NB}", False, f"{code} {texte[:300]}")
+            print("VERDICT : échec du provisioning")
+            sys.exit(1)
+        locataires.append((locataire, json.loads(texte)))
+        print(f"workspace {i}/{NB} actif en {time.time() - debut:.0f}s : {locataires[-1][1]['workspace_id']}", flush=True)
+    if NB > 5:
+        controle(f"{NB} workspaces d'un coup, au-delà de l'ancienne limite de 5", True)
+    code, texte = signe("/api/tenants/provision", {"tenant_id": locataires[0][0], "owner_email": EMAIL, "workspace_name": "Parcours 1", "plan": "free", "metadata": {"hub_user_id": HUB_ID}})
+    controle("provisioning idempotent", code == 200 and json.loads(texte)["created"] is False, f"{code}")
+    code, _ = signe("/api/tenants/provision", {"tenant_id": locataires[0][0], "owner_email": "e2e-autre@veridian.site", "workspace_name": "x", "plan": "free", "metadata": {"hub_user_id": str(uuid.uuid4())}})
+    controle("autre propriétaire : 409", code == 409, str(code))
 
-# ── 3. refus du contrat
-code, _ = rebond(HUB_ID, EMAIL, signer=False)
-controle("rebond sans signature : 401", code == 401, str(code))
-code, texte = rebond(str(uuid.uuid4()), f"e2e-inconnu+{int(time.time())}@veridian.site")
-controle("inconnu : 400 user_not_in_app", code == 400 and "user_not_in_app" in texte, f"{code} {texte[:80]}")
-code, texte = rebond(str(uuid.uuid4()), EMAIL)
-controle("email connu lié à un autre hub_user_id : refusé", code == 400, f"{code} {texte[:80]}")
-code, texte = rebond(HUB_ID, "e2e-email-change@veridian.site")
-controle("hub_user_id prime sur l'email", code == 200, str(code))
-code, texte = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "name": "Parcours Hub"})
-controle("nom poussé par le Hub", code == 200, f"{code} {texte[:80]}")
-code, texte = signe("/api/hub/users/sync", {"hub_user_id": str(uuid.uuid4()), "name": "Personne"})
-controle("sync inconnu : 404 user_not_in_app", code == 404 and "user_not_in_app" in texte, f"{code} {texte[:80]}")
-
-
-def lecture(chemin, charge_signee=None):
-    return http(BASE + chemin, None, entetes_v2("GET", BASE + chemin))
+    # ── 3. refus du contrat
+    code, _ = rebond(HUB_ID, EMAIL, signer=False)
+    controle("rebond sans signature : 401", code == 401, str(code))
+    code, texte = rebond(str(uuid.uuid4()), f"e2e-inconnu+{int(time.time())}@veridian.site")
+    controle("inconnu : 400 user_not_in_app", code == 400 and "user_not_in_app" in texte, f"{code} {texte[:80]}")
+    code, texte = rebond(str(uuid.uuid4()), EMAIL)
+    controle("email connu lié à un autre hub_user_id : refusé", code == 400, f"{code} {texte[:80]}")
+    code, texte = rebond(HUB_ID, "e2e-email-change@veridian.site")
+    controle("hub_user_id prime sur l'email", code == 200, str(code))
+    code, texte = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "name": "Parcours Hub"})
+    controle("nom poussé par le Hub", code == 200, f"{code} {texte[:80]}")
+    code, texte = signe("/api/hub/users/sync", {"hub_user_id": str(uuid.uuid4()), "name": "Personne"})
+    controle("sync inconnu : 404 user_not_in_app", code == 404 and "user_not_in_app" in texte, f"{code} {texte[:80]}")
 
 
-code, _ = http(BASE + "/api/hub/users")
-controle("GET /api/hub/users sans signature : 401", code == 401, str(code))
-code, texte = lecture("/api/hub/users", "")
-vu = next((u for u in json.loads(texte).get("users", []) if u["hub_user_id"] == HUB_ID), None) if code == 200 else None
-controle("GET /api/hub/users liste le compte", bool(vu) and vu["name"] == "Parcours Hub", f"{code} {vu}")
-requete = "/api/users/by-email?email=" + urllib.parse.quote(EMAIL, safe="")
-code, texte = lecture(requete, "")
-controle("GET /api/users/by-email", code == 200 and json.loads(texte).get("found") is True and len(json.loads(texte)["workspaces"]) == NB, f"{code} {texte[:120]}")
+    def lecture(chemin, charge_signee=None):
+        return http(BASE + chemin, None, entetes_v2("GET", BASE + chemin))
 
-# ── 2bis. plan posé par le Hub (CONTRAT-BILLING v2 §3) : stocké, relu, rien de limité
-t0 = locataires[0][0]
-def plan_hub(plan, source="stripe", cle=None, **extra):
-    corps = {"contract_version": "2.0", "tenant_id": t0, "plan": plan, "plan_source": source,
-             "effective_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "stripe_subscription_id": None,
-             "idempotency_key": cle or str(uuid.uuid4()), "reason": "parcours"}
-    corps.update(extra)
-    return signe("/api/tenants/update-plan", corps)
-def plan_lu():
-    c, t = lecture(requete, "")
-    w = [x for x in json.loads(t).get("workspaces", []) if x.get("tenant_id") == t0] if c == 200 else []
-    return (w[0].get("plan"), w[0].get("plan_source")) if w else (None, None)
-code, _ = signe("/api/tenants/update-plan", {"tenant_id": t0}, signer=False)
-controle("update-plan sans signature : 401", code == 401, str(code))
-cle = str(uuid.uuid4())
-code, texte = plan_hub("pro", cle=cle)
-controle("update-plan pro : 200 et previous_plan", code == 200 and json.loads(texte).get("previous_plan") == "free", f"{code} {texte[:140]}")
-controle("plan relu par le Hub : pro", plan_lu() == ("pro", "stripe"), str(plan_lu()))
-code2, texte2 = plan_hub("pro", cle=cle)
-controle("rejeu de la même clé : même réponse", code2 == 200 and json.loads(texte2) == json.loads(texte), f"{code2} {texte2[:80]}")
-controle("plan hors enum : 400 invalid_plan", plan_hub("freemium")[0] == 400)
-controle("version majeure inconnue : 400", plan_hub("pro", contract_version="3.0")[0] == 400)
-controle("tenant inconnu : 404", signe("/api/tenants/update-plan", {"contract_version": "2.0", "tenant_id": str(uuid.uuid4()), "plan": "pro", "plan_source": "stripe", "effective_at": "2026-11-08T00:00:00Z", "idempotency_key": str(uuid.uuid4())})[0] == 404)
-code, _ = plan_hub("business", "grant_manual")
-code2, texte2 = plan_hub("free", "downgrade_auto")
-controle("plan offert immunisé : 409 plan_source_immutable", code == 200 and code2 == 409 and "plan_source_immutable" in texte2, f"{code} {code2}")
-controle("plan offert conservé", plan_lu() == ("business", "grant_manual"), str(plan_lu()))
-controle("retour free par grant_manual", plan_hub("free", "grant_manual")[0] == 200 and plan_lu()[0] == "free", str(plan_lu()))
 
-# ── 3. lien signé, navigateur
-cible = BASE + "/objects/people"
-code, texte = signe("/api/sso/issue-magic-link", {"hub_user_id": HUB_ID, "email": EMAIL, "next": "https://evil.example/x"})
-controle("next hors origine ignoré", code == 200 and "evil" not in texte and "next=" not in texte, texte[:100])
-code, texte = signe("/api/sso/issue-magic-link", {"hub_user_id": HUB_ID, "email": EMAIL, "next": cible})
-controle("next sur l'origine conservé", code == 200 and "next=%2Fobjects%2Fpeople" in texte, texte[-60:])
-code, texte = rebond(HUB_ID, EMAIL)
-lien = json.loads(texte).get("magic_link_url", "") if code == 200 else ""
-controle("signature valide : 200 et lien /auth/token", code == 200 and "/auth/token?t=" in lien, f"{code} {lien[:60]}")
-if not lien:
-    print("NON ABOUTI : aucun lien")
-    sys.exit(2)
+    code, _ = http(BASE + "/api/hub/users")
+    controle("GET /api/hub/users sans signature : 401", code == 401, str(code))
+    code, texte = lecture("/api/hub/users", "")
+    vu = next((u for u in json.loads(texte).get("users", []) if u["hub_user_id"] == HUB_ID), None) if code == 200 else None
+    controle("GET /api/hub/users liste le compte", bool(vu) and vu["name"] == "Parcours Hub", f"{code} {vu}")
+    requete = "/api/users/by-email?email=" + urllib.parse.quote(EMAIL, safe="")
+    code, texte = lecture(requete, "")
+    controle("GET /api/users/by-email", code == 200 and json.loads(texte).get("found") is True and len(json.loads(texte)["workspaces"]) == NB, f"{code} {texte[:120]}")
+
+    # ── 2bis. plan posé par le Hub (CONTRAT-BILLING v2 §3) : stocké, relu, rien de limité
+    t0 = locataires[0][0]
+    def plan_hub(plan, source="stripe", cle=None, **extra):
+        corps = {"contract_version": "2.0", "tenant_id": t0, "plan": plan, "plan_source": source,
+                 "effective_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "stripe_subscription_id": None,
+                 "idempotency_key": cle or str(uuid.uuid4()), "reason": "parcours"}
+        corps.update(extra)
+        return signe("/api/tenants/update-plan", corps)
+    def plan_lu():
+        c, t = lecture(requete, "")
+        w = [x for x in json.loads(t).get("workspaces", []) if x.get("tenant_id") == t0] if c == 200 else []
+        return (w[0].get("plan"), w[0].get("plan_source")) if w else (None, None)
+    code, _ = signe("/api/tenants/update-plan", {"tenant_id": t0}, signer=False)
+    controle("update-plan sans signature : 401", code == 401, str(code))
+    cle = str(uuid.uuid4())
+    code, texte = plan_hub("pro", cle=cle)
+    controle("update-plan pro : 200 et previous_plan", code == 200 and json.loads(texte).get("previous_plan") == "free", f"{code} {texte[:140]}")
+    controle("plan relu par le Hub : pro", plan_lu() == ("pro", "stripe"), str(plan_lu()))
+    code2, texte2 = plan_hub("pro", cle=cle)
+    controle("rejeu de la même clé : même réponse", code2 == 200 and json.loads(texte2) == json.loads(texte), f"{code2} {texte2[:80]}")
+    controle("plan hors enum : 400 invalid_plan", plan_hub("freemium")[0] == 400)
+    controle("version majeure inconnue : 400", plan_hub("pro", contract_version="3.0")[0] == 400)
+    controle("tenant inconnu : 404", signe("/api/tenants/update-plan", {"contract_version": "2.0", "tenant_id": str(uuid.uuid4()), "plan": "pro", "plan_source": "stripe", "effective_at": "2026-11-08T00:00:00Z", "idempotency_key": str(uuid.uuid4())})[0] == 404)
+    code, _ = plan_hub("business", "grant_manual")
+    code2, texte2 = plan_hub("free", "downgrade_auto")
+    controle("plan offert immunisé : 409 plan_source_immutable", code == 200 and code2 == 409 and "plan_source_immutable" in texte2, f"{code} {code2}")
+    controle("plan offert conservé", plan_lu() == ("business", "grant_manual"), str(plan_lu()))
+    controle("retour free par grant_manual", plan_hub("free", "grant_manual")[0] == 200 and plan_lu()[0] == "free", str(plan_lu()))
+
+    # ── 3. lien signé, navigateur
+    cible = BASE + "/objects/people"
+    code, texte = signe("/api/sso/issue-magic-link", {"hub_user_id": HUB_ID, "email": EMAIL, "next": "https://evil.example/x"})
+    controle("next hors origine ignoré", code == 200 and "evil" not in texte and "next=" not in texte, texte[:100])
+    code, texte = signe("/api/sso/issue-magic-link", {"hub_user_id": HUB_ID, "email": EMAIL, "next": cible})
+    controle("next sur l'origine conservé", code == 200 and "next=%2Fobjects%2Fpeople" in texte, texte[-60:])
+    code, texte = rebond(HUB_ID, EMAIL)
+    lien = json.loads(texte).get("magic_link_url", "") if code == 200 else ""
+    controle("signature valide : 200 et lien /auth/token", code == 200 and "/auth/token?t=" in lien, f"{code} {lien[:60]}")
+    if not lien:
+        print("NON ABOUTI : aucun lien")
+        sys.exit(2)
+
+else:
+    lien = os.environ.pop("PARCOURS_LIEN", "") or sys.stdin.readline().strip()
+    if not lien.startswith("https://"):
+        print("NON ABOUTI : lien d'emprunt absent (PARCOURS_LIEN ou stdin)")
+        sys.exit(2)
 
 hotes = {}
 
@@ -462,8 +484,8 @@ with sync_playwright() as p:
     controle("général : pas de suppression du workspace", not visible("Delete workspace"))
 
     page.goto(racine + "/objects/people", wait_until="domcontentloaded")
-    page.get_by_text(re.compile(r"^Parcours \d+$")).locator("visible=true").first.wait_for(timeout=60000)
-    page.get_by_text(re.compile(r"^Parcours \d+$")).locator("visible=true").first.click(timeout=15000)
+    page.get_by_text(re.compile(r"^Parcours (\d+|prod)$")).locator("visible=true").first.wait_for(timeout=60000)
+    page.get_by_text(re.compile(r"^Parcours (\d+|prod)$")).locator("visible=true").first.click(timeout=15000)
     page.get_by_role("button", name="More options").first.wait_for(timeout=15000)
     page.wait_for_timeout(1500)
     lignes = page.locator("body").inner_text().splitlines()
@@ -517,101 +539,117 @@ with sync_playwright() as p:
       body: JSON.stringify({query: '{currentUser{email}}'})})).text()"""
     controle("lecture de session : connecté", EMAIL in page.evaluate(lire), page.evaluate(lire)[:80])
 
-    code, _ = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "revoke_sessions": True})
-    page.goto(racine + "/objects/people", wait_until="domcontentloaded")
-    # Jusqu'à 90 s pour le renvoi au Hub (15 s fixes ne suffisaient pas sur un bastion à 17 de charge, 10/11/2026).
-    hote_hub = os.environ.get("HUB_HOTE", "app.veridian.site")
-    for _ in range(90):
-        hote = urlparse(page.url).hostname or ""
-        if hote.startswith("hub.") or hote == hote_hub:
-            break
-        page.wait_for_timeout(1000)
-    controle("revoke_sessions : session coupée", code == 200 and (urlparse(page.url).hostname.startswith("hub.") or urlparse(page.url).hostname == os.environ.get("HUB_HOTE", "app.veridian.site")), f"{code} {page.url[:80]}")
+    if not EMPRUNT:  # rebond HMAC (staging) : révocation, déconnexion, domaine nu
+        code, _ = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "revoke_sessions": True})
+        page.goto(racine + "/objects/people", wait_until="domcontentloaded")
+        # Jusqu'à 90 s pour le renvoi au Hub (15 s fixes ne suffisaient pas sur un bastion à 17 de charge, 10/11/2026).
+        hote_hub = os.environ.get("HUB_HOTE", "app.veridian.site")
+        for _ in range(90):
+            hote = urlparse(page.url).hostname or ""
+            if hote.startswith("hub.") or hote == hote_hub:
+                break
+            page.wait_for_timeout(1000)
+        controle("revoke_sessions : session coupée", code == 200 and (urlparse(page.url).hostname.startswith("hub.") or urlparse(page.url).hostname == os.environ.get("HUB_HOTE", "app.veridian.site")), f"{code} {page.url[:80]}")
 
-    # Reconnexion, puis déconnexion explicite.
-    ctx.clear_cookies()
-    _, texte = rebond(HUB_ID, EMAIL)
-    page.goto(json.loads(texte)["magic_link_url"], wait_until="domcontentloaded")
-    # Reconnexion attendue sur son résultat (la session lue), pas sur 12 s fixes.
-    def reconnecte():
-        try:
-            return "crm." in (urlparse(page.url).hostname or "") and EMAIL in page.evaluate(lire)
-        except Exception:
-            return False
+        # Reconnexion, puis déconnexion explicite.
+        ctx.clear_cookies()
+        _, texte = rebond(HUB_ID, EMAIL)
+        page.goto(json.loads(texte)["magic_link_url"], wait_until="domcontentloaded")
+        # Reconnexion attendue sur son résultat (la session lue), pas sur 12 s fixes.
+        def reconnecte():
+            try:
+                return "crm." in (urlparse(page.url).hostname or "") and EMAIL in page.evaluate(lire)
+            except Exception:
+                return False
 
-    for _ in range(90):
-        if reconnecte():
-            break
-        page.wait_for_timeout(1000)
-    page.goto(racine + "/settings/profile", wait_until="domcontentloaded")
-    # L'élément lui-même, pas un délai fixe : 9 s n'ont pas suffi en prod le 09/11/2026.
-    page.locator("#nav-item-logout").click(timeout=60000)
-    page.wait_for_timeout(9000)
-    corps = page.inner_text("body")
-    controle("déconnexion : page locale, pas de rebond", "Continuer" in corps and urlparse(page.url).hostname == urlparse(racine).hostname, page.url[:90])
-    href = page.get_by_role("link", name="Continuer").get_attribute("href")
-    controle("Continuer : rebond sans auto", "bounce/prepare" in href and "auto=1" not in href, href[:110])
-    page.goto(racine + "/objects/people", wait_until="domcontentloaded")
-    page.wait_for_timeout(9000)
-    controle("après déconnexion : toujours pas de rebond", "Continuer" in page.inner_text("body") and urlparse(page.url).hostname != "hub.staging.veridian.site", page.url[:90])
+        for _ in range(90):
+            if reconnecte():
+                break
+            page.wait_for_timeout(1000)
+        page.goto(racine + "/settings/profile", wait_until="domcontentloaded")
+        # L'élément lui-même, pas un délai fixe : 9 s n'ont pas suffi en prod le 09/11/2026.
+        page.locator("#nav-item-logout").click(timeout=60000)
+        page.wait_for_timeout(9000)
+        corps = page.inner_text("body")
+        controle("déconnexion : page locale, pas de rebond", "Continuer" in corps and urlparse(page.url).hostname == urlparse(racine).hostname, page.url[:90])
+        href = page.get_by_role("link", name="Continuer").get_attribute("href")
+        controle("Continuer : rebond sans auto", "bounce/prepare" in href and "auto=1" not in href, href[:110])
+        page.goto(racine + "/objects/people", wait_until="domcontentloaded")
+        page.wait_for_timeout(9000)
+        controle("après déconnexion : toujours pas de rebond", "Continuer" in page.inner_text("body") and urlparse(page.url).hostname != "hub.staging.veridian.site", page.url[:90])
 
-    # Domaine nu, navigateur vierge : le chemin d'un utilisateur qui ne connaît pas son espace.
-    nu = nav.new_context(viewport={"width": 1400, "height": 900})
-    nu.on("request", note)
-    pn = nu.new_page()
-    navs = []
-    pn.on("request", lambda q: navs.append(q.url) if q.is_navigation_request() else None)
-    pn.goto(BASE + "/settings/profile", wait_until="commit", timeout=120000)
-    # Jusqu'à 90 s pour le rebond (25 s fixes ne suffisaient pas sur un bastion saturé, 09/11/2026),
-    # puis 10 s de plus pour qu'une boucle éventuelle ait le temps de se montrer.
-    for _ in range(90):
-        if any("bounce/prepare" in u for u in navs):
-            break
-        pn.wait_for_timeout(1000)
-    pn.wait_for_timeout(10000)
-    vers_hub = [u for u in navs if "bounce/prepare" in u]
-    controle("domaine nu : pas de boucle", len(navs) < 12, f"{len(navs)} navigations")
-    controle("domaine nu : rebond auto vers la page demandée", bool(vers_hub) and "auto=1" in vers_hub[0] and "settings%2Fprofile" in vers_hub[0], (vers_hub or [pn.url])[0][:150])
-    nu.close()
+        # Domaine nu, navigateur vierge : le chemin d'un utilisateur qui ne connaît pas son espace.
+        nu = nav.new_context(viewport={"width": 1400, "height": 900})
+        nu.on("request", note)
+        pn = nu.new_page()
+        navs = []
+        pn.on("request", lambda q: navs.append(q.url) if q.is_navigation_request() else None)
+        pn.goto(BASE + "/settings/profile", wait_until="commit", timeout=120000)
+        # Jusqu'à 90 s pour le rebond (25 s fixes ne suffisaient pas sur un bastion saturé, 09/11/2026),
+        # puis 10 s de plus pour qu'une boucle éventuelle ait le temps de se montrer.
+        for _ in range(90):
+            if any("bounce/prepare" in u for u in navs):
+                break
+            pn.wait_for_timeout(1000)
+        pn.wait_for_timeout(10000)
+        vers_hub = [u for u in navs if "bounce/prepare" in u]
+        controle("domaine nu : pas de boucle", len(navs) < 12, f"{len(navs)} navigations")
+        controle("domaine nu : rebond auto vers la page demandée", bool(vers_hub) and "auto=1" in vers_hub[0] and "settings%2Fprofile" in vers_hub[0], (vers_hub or [pn.url])[0][:150])
+        nu.close()
 
-    # Domaine nu jusqu'à la page demandée : le Hub est simulé par l'appel signé qu'il ferait.
-    arrivee = nav.new_context(viewport={"width": 1400, "height": 900})
-    arrivee.on("request", note)
+        # Domaine nu jusqu'à la page demandée : le Hub est simulé par l'appel signé qu'il ferait.
+        arrivee = nav.new_context(viewport={"width": 1400, "height": 900})
+        arrivee.on("request", note)
 
-    def hub_simule(route):
-        rep = route.fetch(max_redirects=0)
-        cible = rep.headers.get("location", "")
-        if "bounce/prepare" not in cible:
-            route.fulfill(response=rep)
-            return
-        demande = urllib.parse.parse_qs(urlparse(cible).query).get("next", [""])[0]
-        _, corps_lien = signe("/api/sso/issue-magic-link", {"hub_user_id": HUB_ID, "email": EMAIL, "next": demande})
-        route.fulfill(status=302, headers={**rep.headers, "location": json.loads(corps_lien)["magic_link_url"]})
+        def hub_simule(route):
+            rep = route.fetch(max_redirects=0)
+            cible = rep.headers.get("location", "")
+            if "bounce/prepare" not in cible:
+                route.fulfill(response=rep)
+                return
+            demande = urllib.parse.parse_qs(urlparse(cible).query).get("next", [""])[0]
+            _, corps_lien = signe("/api/sso/issue-magic-link", {"hub_user_id": HUB_ID, "email": EMAIL, "next": demande})
+            route.fulfill(status=302, headers={**rep.headers, "location": json.loads(corps_lien)["magic_link_url"]})
 
-    arrivee.route("**/welcome*", hub_simule)
-    pa = arrivee.new_page()
-    pa.goto(BASE + "/settings/profile", wait_until="commit", timeout=120000)
-    for _ in range(45):
-        pa.wait_for_timeout(2000)
-        if urlparse(pa.url).path == "/settings/profile" and urlparse(pa.url).hostname != urlparse(BASE).hostname:
-            break
-    controle("domaine nu : arrivée connectée sur la page demandée", urlparse(pa.url).path == "/settings/profile" and EMAIL in pa.evaluate(lire), pa.url[:90])
-    arrivee.close()
+        arrivee.route("**/welcome*", hub_simule)
+        pa = arrivee.new_page()
+        pa.goto(BASE + "/settings/profile", wait_until="commit", timeout=120000)
+        for _ in range(45):
+            pa.wait_for_timeout(2000)
+            if urlparse(pa.url).path == "/settings/profile" and urlparse(pa.url).hostname != urlparse(BASE).hostname:
+                break
+        controle("domaine nu : arrivée connectée sur la page demandée", urlparse(pa.url).path == "/settings/profile" and EMAIL in pa.evaluate(lire), pa.url[:90])
+        arrivee.close()
 
-    # Un seul essai automatique : navigateur vierge, deux passages.
-    neuf = nav.new_context(viewport={"width": 1400, "height": 900})
-    neuf.on("request", note)
-    p3 = neuf.new_page()
-    p3.set_default_navigation_timeout(180000)
-    rebonds = []
-    p3.on("request", lambda q: rebonds.append(q.url) if "bounce/prepare" in q.url else None)
-    p3.goto(racine + "/objects/people", wait_until="domcontentloaded")
-    p3.wait_for_timeout(12000)
-    controle("sans session : rebond auto vers la page demandée", bool(rebonds) and "auto=1" in rebonds[0] and "objects%2Fpeople" in rebonds[0], (rebonds or [p3.url])[0][:150])
-    p3.goto(racine + "/objects/people", wait_until="domcontentloaded")
-    p3.wait_for_timeout(12000)
-    controle("second passage : page locale", "Continuer" in p3.inner_text("body"), p3.url[:90])
-    neuf.close()
+        # Un seul essai automatique : navigateur vierge, deux passages.
+        neuf = nav.new_context(viewport={"width": 1400, "height": 900})
+        neuf.on("request", note)
+        p3 = neuf.new_page()
+        p3.set_default_navigation_timeout(180000)
+        rebonds = []
+        p3.on("request", lambda q: rebonds.append(q.url) if "bounce/prepare" in q.url else None)
+        p3.goto(racine + "/objects/people", wait_until="domcontentloaded")
+        p3.wait_for_timeout(12000)
+        controle("sans session : rebond auto vers la page demandée", bool(rebonds) and "auto=1" in rebonds[0] and "objects%2Fpeople" in rebonds[0], (rebonds or [p3.url])[0][:150])
+        p3.goto(racine + "/objects/people", wait_until="domcontentloaded")
+        p3.wait_for_timeout(12000)
+        controle("second passage : page locale", "Continuer" in p3.inner_text("body"), p3.url[:90])
+        neuf.close()
+    else:
+        # OIDC (prod depuis le 23/12/2026) : un navigateur sans session part se connecter au Hub.
+        neuf = nav.new_context(viewport={"width": 1400, "height": 900})
+        neuf.on("request", note)
+        p3 = neuf.new_page()
+        p3.set_default_navigation_timeout(180000)
+        vers_hub = []
+        p3.on("request", lambda q: vers_hub.append(q.url) if q.is_navigation_request() and "/authorize" in q.url else None)
+        p3.goto(racine + "/objects/people", wait_until="domcontentloaded")
+        for _ in range(60):
+            if vers_hub or (urlparse(p3.url).hostname or "") == os.environ.get("HUB_HOTE", "app.veridian.site"):
+                break
+            p3.wait_for_timeout(1000)
+        controle("sans session : connexion par le Hub (OIDC)", bool(vers_hub) or (urlparse(p3.url).hostname or "") == os.environ.get("HUB_HOTE", "app.veridian.site"), (vers_hub or [p3.url])[0].split("?")[0][:110])
+        neuf.close()
     nav.close()
 
 print(f"CONSOLE {len(console_erreurs)} erreur(s)", json.dumps(sorted(set(console_erreurs))[:15], ensure_ascii=False))
@@ -619,14 +657,15 @@ controle("navigateur : aucune exception de page non attrapée", not exceptions_p
 externes = {h: n for h, n in hotes.items() if h and not h.endswith(".veridian.site")}
 print("HOTES NAVIGATEUR", json.dumps(hotes))
 controle("navigateur : aucun hôte tiers", not externes, str(externes))
-code, _ = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "deleted": True})
-code2, _ = rebond(HUB_ID, EMAIL)
-controle("compte supprimé par le Hub : plus de lien", code == 200 and code2 == 400, f"{code} {code2}")
-code, texte = lecture("/api/hub/users", "")
-controle("compte de test retiré de la liste", code == 200 and EMAIL not in texte, str(code))
-# Contrôle d'absence (parente, 09/11/2026) : aucun compte de parcours ne survit, ni celui-ci ni un d'un passage tué.
-restes = sorted(set(re.findall(r"parcours\+\d+@veridian\.site", texte)))
-controle("aucun compte parcours+* restant", code == 200 and not restes, str(restes)[:200])
+if not EMPRUNT:  # en mode emprunt, le compte e2e est retiré par parcours-node02.sh (hub delete-tenant)
+    code, _ = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "deleted": True})
+    code2, _ = rebond(HUB_ID, EMAIL)
+    controle("compte supprimé par le Hub : plus de lien", code == 200 and code2 == 400, f"{code} {code2}")
+    code, texte = lecture("/api/hub/users", "")
+    controle("compte de test retiré de la liste", code == 200 and EMAIL not in texte, str(code))
+    # Contrôle d'absence (parente, 09/11/2026) : aucun compte de parcours ne survit, ni celui-ci ni un d'un passage tué.
+    restes = sorted(set(re.findall(r"parcours\+\d+@veridian\.site", texte)))
+    controle("aucun compte parcours+* restant", code == 200 and not restes, str(restes)[:200])
 print(f"EMAIL {EMAIL}")
 print(f"VERDICT : {'ÉCHEC ' + str(echecs) if echecs else 'parcours réussi'}")
 sys.exit(1 if echecs else 0)
