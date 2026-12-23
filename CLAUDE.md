@@ -88,7 +88,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `adresses-personnes.sh` (pre-push, CI) | aucune adresse de personne dans ce dépôt PUBLIC | trois cas, code 1 |
 | `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation (VER-173), 3 apps de base et drapeaux natifs à la naissance | jetable, prod (26/11) |
 | `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur publie | sabotages (30/11) |
-| `preuve-stockage-s3.py` | fichier relu à l'identique sur Garage | ECONNREFUSED (30/11) |
+| `preuve-stockage-s3.py`, `preuve-piece-jointe.py [--espace]` | fichier, et pièce jointe d'une fiche réelle, relus à l'identique sur Garage | ECONNREFUSED (30/11) |
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
 | `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub | sabotage |
 | `initiative-ia.veridian.spec.ts`, `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages (29/11) |
