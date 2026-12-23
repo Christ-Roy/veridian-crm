@@ -88,6 +88,17 @@ def main():
         relu = lire(url if url.startswith("http") else api.base + url)
         egal = hashlib.sha256(relu).hexdigest() == empreinte
         print(("OK    " if egal else "ECHEC ") + f"pièce jointe relue à l'identique par sa fiche ({len(relu)} octets sur {len(contenu)})")
+
+        anciennes = api.appel("GET", f"/rest/attachments?limit=3&order_by=createdAt[AscNullsLast]&filter=createdAt[lt]:{datetime.now():%Y-%m-%d}")["data"]["attachments"]
+        anciennes = [x for x in anciennes if (x.get("file") or [{}])[0].get("url")]
+        if not anciennes:
+            print("NON ABOUTI : aucune ancienne pièce jointe avec fichier à relire")
+            return 2
+        for x in anciennes:
+            u = x["file"][0]["url"]
+            octets = len(lire(u if u.startswith("http") else api.base + u))
+            egal &= octets > 0
+            print(("OK    " if octets else "ECHEC ") + f"ancienne pièce jointe du {x['createdAt'][:10]} relue ({octets} octets)")
         return 0 if egal else 1
     except (urllib.error.URLError, RuntimeError, StopIteration, KeyError) as e:
         detail = e.read().decode(errors="replace")[:300] if isinstance(e, urllib.error.HTTPError) else ""
