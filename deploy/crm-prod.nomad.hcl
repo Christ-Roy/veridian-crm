@@ -124,6 +124,19 @@ job "crm" {
         "traefik.http.routers.crm.middlewares=retry-idempotent@file", # en dernier : rejoue GET/HEAD seulement (fiche 34)
         # 30/11/2026 : front servi brut (index.js 1,16 Mo sans gzip) et en max-age=0 ; compression Traefik sur /assets/ (router neuf : le router crm ne change pas, garde canari),
         # et cache immuable d'un an sur /assets/ (noms à empreinte Vite).
+        # 21/12/2026 : X-Robots-Tag noindex (Search Console : pages d'app indexées en double). Routeur AJOUTÉ sous un
+        # nouveau nom (nomad-veridian scripts/garde-tags-canari.py : jamais modifier un nom existant quand count >= 2),
+        # même règle et mêmes middlewares que `crm`, priorité 90 : devant `crm` (85 = longueur de sa règle), derrière
+        # `crm-assets` (114).
+        "traefik.http.middlewares.crm-noindex.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow",
+        "traefik.http.routers.crm-ui.rule=Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\\.crm\\.app\\.veridian\\.site$`)",
+        "traefik.http.routers.crm-ui.priority=90",
+        "traefik.http.routers.crm-ui.service=crm",
+        "traefik.http.routers.crm-ui.entrypoints=websecure",
+        "traefik.http.routers.crm-ui.tls.certresolver=letsencrypt",
+        "traefik.http.routers.crm-ui.tls.domains[0].main=crm.app.veridian.site",
+        "traefik.http.routers.crm-ui.tls.domains[0].sans=*.crm.app.veridian.site",
+        "traefik.http.routers.crm-ui.middlewares=crm-noindex,retry-idempotent@file", # retry en dernier (fiche 34)
         "traefik.http.middlewares.crm-compress.compress=true",
         "traefik.http.middlewares.crm-assets-cache.headers.customresponseheaders.Cache-Control=public, max-age=31536000, immutable",
         "traefik.http.routers.crm-assets.rule=(Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\\.crm\\.app\\.veridian\\.site$`)) && PathPrefix(`/assets/`)",
@@ -324,7 +337,7 @@ HUB_SERVICE_JWKS_URL=https://app.veridian.site/.well-known/jwks.json
 # (CONTRAT-HUB §6bis.8.3), l'entrée ordinaire reçoit 410 rebond_coupe. Retour : retirer cette ligne et redéployer.
 VERIDIAN_REBOND_COUPE=true
 PGPASSWORD={{ .PG_SAAS_PASSWORD }}
-PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}
+PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}?sslmode=verify-full&sslrootcert=/secrets/pg-saas-ac.crt
 REDIS_URL=redis://:{{ .REDIS_PASSWORD }}@${var.redis_hote}:${var.redis_port}
 {{ end }}
 {{ with nomadVar "veridian/ia-identite" }}
@@ -332,6 +345,16 @@ VERIDIAN_IA_IDENTITE_SECRET={{ .secret }}
 AI_PROVIDERS='{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"{{ .cle_instance }}","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'
 {{ end }}
 EOH
+      }
+      # 22/12/2026 (CASA Config 4, nomad-veridian fiche 58) : certificat de l'AC interne de pg-saas (aucun secret), lu dans
+      # pki/pg-saas-ac-publique (politiques crm-server-lit-ac-pg-saas, crm-worker-lit-ac-pg-saas) : TLS verifie (verify-full).
+      template {
+        data        = <<EOH
+{{ with nomadVar "pki/pg-saas-ac-publique" }}{{ .ca_crt }}{{ end }}
+EOH
+        destination = "secrets/pg-saas-ac.crt"
+        perms       = "644"
+        change_mode = "restart"
       }
       resources {
         cpu        = 1000
@@ -515,7 +538,7 @@ STORAGE_S3_REGION={{ .STORAGE_S3_REGION }}
 STORAGE_S3_ACCESS_KEY_ID={{ .STORAGE_S3_ACCESS_KEY_ID }}
 STORAGE_S3_SECRET_ACCESS_KEY={{ .STORAGE_S3_SECRET_ACCESS_KEY }}
 PGPASSWORD={{ .PG_SAAS_PASSWORD }}
-PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}
+PG_DATABASE_URL=postgres://twenty:{{ .PG_SAAS_PASSWORD }}@${var.pg_hote}:${var.pg_port}/${var.pg_base}?sslmode=verify-full&sslrootcert=/secrets/pg-saas-ac.crt
 REDIS_URL=redis://:{{ .REDIS_PASSWORD }}@${var.redis_hote}:${var.redis_port}
 {{ end }}
 {{ with nomadVar "veridian/ia-identite" }}
@@ -523,6 +546,16 @@ VERIDIAN_IA_IDENTITE_SECRET={{ .secret }}
 AI_PROVIDERS='{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"{{ .cle_instance }}","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'
 {{ end }}
 EOH
+      }
+      # 22/12/2026 (CASA Config 4, nomad-veridian fiche 58) : certificat de l'AC interne de pg-saas (aucun secret), lu dans
+      # pki/pg-saas-ac-publique (politiques crm-server-lit-ac-pg-saas, crm-worker-lit-ac-pg-saas) : TLS verifie (verify-full).
+      template {
+        data        = <<EOH
+{{ with nomadVar "pki/pg-saas-ac-publique" }}{{ .ca_crt }}{{ end }}
+EOH
+        destination = "secrets/pg-saas-ac.crt"
+        perms       = "644"
+        change_mode = "restart"
       }
       resources {
         cpu        = 600
