@@ -243,6 +243,10 @@ with sync_playwright() as p:
     nav = p.chromium.launch(headless=True)
     ctx = nav.new_context(viewport={"width": 1400, "height": 900})
     ctx.on("request", note)
+    # Console et exceptions de page (infra, 23/12/2026) : relevées sur tout le parcours, par page.
+    console_erreurs, exceptions_page = [], []
+    ctx.on("console", lambda m: console_erreurs.append(f"{urlparse(m.page.url).path if m.page else '?'} {m.text[:160]}") if m.type == "error" else None)
+    ctx.on("weberror", lambda e: exceptions_page.append(str(e.error)[:200]))
     graphql = []
     ctx.on("request", lambda q: graphql.append(q.headers) if q.url.endswith("/graphql") and q.method == "POST" else None)
     page = ctx.new_page()
@@ -493,6 +497,20 @@ with sync_playwright() as p:
         pass
     page.screenshot(path=f"{OUT}/2-personnes.png")
     controle("personne créée et relue après rechargement", page.get_by_text("PersonneParcours").count() > avant)
+    # Kanban (infra, 23/12/2026) : la vue « By Stage » des opportunités s'ouvre et montre ses colonnes.
+    colonnes = []
+    try:
+        page.goto(racine + "/objects/opportunities", wait_until="domcontentloaded")
+        attendre_rendu(page)
+        page.get_by_text(re.compile(r"^All Opportunities$")).first.click(timeout=30000)
+        page.get_by_text(re.compile(r"^By Stage$")).first.click(timeout=30000)
+        page.wait_for_timeout(4000)
+        corps_kanban = page.inner_text("body")
+        colonnes = [c for c in ("New", "Screening", "Meeting", "Proposal", "Customer") if re.search(rf"\b{c}\b", corps_kanban)]
+    except Exception as e:
+        colonnes = [f"erreur : {e}"[:120]]
+    page.screenshot(path=f"{OUT}/2b-kanban.png")
+    controle("kanban des opportunités : colonnes d'étape affichées", len([c for c in colonnes if not c.startswith("erreur")]) >= 3, str(colonnes))
     # Lecture de session, celle que la batterie du Hub utilise.
     lire = """async () => (await fetch('/metadata', {method: 'POST', credentials: 'include',
       headers: {'content-type': 'application/json', 'x-twenty-session-cookie': '1'},
@@ -596,6 +614,8 @@ with sync_playwright() as p:
     neuf.close()
     nav.close()
 
+print(f"CONSOLE {len(console_erreurs)} erreur(s)", json.dumps(sorted(set(console_erreurs))[:15], ensure_ascii=False))
+controle("navigateur : aucune exception de page non attrapée", not exceptions_page, str(exceptions_page[:3]))
 externes = {h: n for h, n in hotes.items() if h and not h.endswith(".veridian.site")}
 print("HOTES NAVIGATEUR", json.dumps(hotes))
 controle("navigateur : aucun hôte tiers", not externes, str(externes))

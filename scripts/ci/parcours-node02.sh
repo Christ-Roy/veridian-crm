@@ -24,7 +24,14 @@ ssh -o ConnectTimeout=10 node02 "
 scp -q "$(dirname "$0")/parcours-staging.py" node02:/tmp/parcours-staging.py || exit 2
 
 set -a; source ~/credentials/.all-creds.env >/dev/null 2>&1; set +a
-printf '%s\n' "${!SECRET_VAR}" | ssh -o ConnectTimeout=10 node02 "
+# Depuis la bascule k3s (23/12/2026), le secret de prod vit dans le secret crm-app, plus dans ~/credentials.
+SECRET="${!SECRET_VAR:-}"
+if [ -z "$SECRET" ] && [ "$CIBLE" = prod ]; then
+  SECRET=$(KUBECONFIG=${KUBECONFIG:-$HOME/.kube/veridian.yaml} "${KUBECTL:-$HOME/.local/opt/k8s/kubectl}" -n crm get secret crm-app \
+    -o jsonpath='{.data.HUB_API_SECRET}' 2>/dev/null | base64 -d)
+fi
+[ -n "$SECRET" ] || { echo "NON ABOUTI : secret du Hub introuvable ($SECRET_VAR, ni secret crm-app)"; exit 2; }
+printf '%s\n' "$SECRET" | ssh -o ConnectTimeout=10 node02 "
   IFS= read -r HUB_API_SECRET; export HUB_API_SECRET
   rm -rf /tmp/parcours-out; mkdir -p /tmp/parcours-out
   nice -n 10 $VENV/bin/python -u /tmp/parcours-staging.py $URL /tmp/parcours-out $NB $ETAT &
