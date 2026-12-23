@@ -13,6 +13,7 @@ import json
 import re
 import sys
 import time
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -22,6 +23,12 @@ import twenty_admin as ta  # noqa: E402
 FRONT = Path(__file__).resolve().parents[2] / "packages/twenty-front/src/modules"
 APPS_DE_BASE = ("1a1ab23e-60e5-4eca-be1f-718c96055c79", "dccc9944-ddb7-4019-a95d-ec27679f70ba",
                 "e3df4b02-559e-4624-b985-3fd49cfd1725")
+
+
+class Http:
+    """Appels avec la seule clé de l'espace : ta.Client exige le secret HMAC du Hub, absent du bastion en prod."""
+    ouvreur = urllib.request.build_opener()
+    http = ta.Client.http
 
 
 def gabarit(fichier, nom):
@@ -71,7 +78,7 @@ def main():
         v = ta.lire_creds()
         pf = ta.prefixe(a.env, espace)
         url, cle = v[f"{pf}_API_URL"], v[f"{pf}_API_KEY"]
-        c = ta.Client(a.env)
+        c = Http()
         fin = time.monotonic() + a.duree
         while time.monotonic() < fin:
             ligne = []
@@ -88,6 +95,9 @@ def main():
         return 0
     except ta.Echec as e:
         print(f"NON ABOUTI {e}")
+        return 2
+    except Exception as e:
+        print(f"NON ABOUTI {type(e).__name__} : {str(e)[:200]}")
         return 2
     finally:
         if espace:
