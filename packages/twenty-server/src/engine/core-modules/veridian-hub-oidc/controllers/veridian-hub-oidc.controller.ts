@@ -9,6 +9,8 @@ import {
   HUB_OIDC_ID_TOKEN_COOKIE,
   HUB_OIDC_ID_TOKEN_COOKIE_TTL_S,
   HUB_OIDC_LOGOUT_JTI_TTL_MS,
+  HUB_OIDC_NO_SPACE_COOKIE,
+  HUB_OIDC_NO_SPACE_COOKIE_TTL_S,
   HUB_OIDC_RETURN_PATH,
   HUB_OIDC_START_PATH,
   HUB_OIDC_TRANSACTION_COOKIE,
@@ -108,6 +110,10 @@ export class VeridianHubOidcController {
       ...(server.hostname === 'localhost' ? {} : { domain: server.hostname }),
       ...(maxAge === undefined ? {} : { maxAge }),
     };
+  }
+
+  private hubUrl(): string | null {
+    return process.env.HUB_URL?.trim().replace(/\/+$/, '') || null;
   }
 
   private redirectUri(): string {
@@ -263,16 +269,18 @@ export class VeridianHubOidcController {
       });
     }
 
+    const emailProven = claims.claims.email_verified === true;
     const outcome = await this.sessionService.openSession({
       hubUserId,
       email,
-      emailProven: claims.claims.email_verified === true,
+      emailProven,
       next: transaction.next,
       orgsCount: orgs.length,
     });
 
     switch (outcome.kind) {
       case 'redirect':
+        response.clearCookie(HUB_OIDC_NO_SPACE_COOKIE, this.cookieOptions());
         if (claims.idToken) {
           await this.attachPoignees(hubUserId, claims.idToken);
           response.cookie(
@@ -288,11 +296,30 @@ export class VeridianHubOidcController {
           title: 'Espace suspendu',
           message: 'Cet espace est suspendu. Contactez votre administrateur Veridian.',
         });
-      case 'no_space':
+      case 'no_space': {
+        const hubUrl = this.hubUrl();
+
+        // Première ouverture par l'OIDC seul (carte du Hub, favori) : le rebond du Hub crée l'espace puis renvoie à /welcome.
+        if (hubUrl && emailProven && !readCookie(request, HUB_OIDC_NO_SPACE_COOKIE)) {
+          response.cookie(
+            HUB_OIDC_NO_SPACE_COOKIE,
+            '1',
+            this.cookieOptions(HUB_OIDC_NO_SPACE_COOKIE_TTL_S * 1000),
+          );
+
+          return response.redirect(
+            `${hubUrl}/login?next=${encodeURIComponent(new URL('/', this.serverUrl()).toString())}`,
+          );
+        }
+
+        response.clearCookie(HUB_OIDC_NO_SPACE_COOKIE, this.cookieOptions());
+
         return this.page(response, 404, {
           title: 'Aucun espace',
           message: 'Aucun espace Veridian n’est rattaché à ce compte.',
+          ...(hubUrl ? { buttonUrl: `${hubUrl}/dashboard`, buttonLabel: 'Retour au Hub' } : {}),
         });
+      }
       case 'rate_limited':
         return this.page(response, 429, {
           title: 'Trop de tentatives',

@@ -119,15 +119,63 @@ describe('retour OIDC du CRM contre le faux Hub (VER-275)', () => {
     return { response, url, state: url.searchParams.get('state') ?? '', cookie: response.cookies[COOKIE_TX] };
   };
 
-  const retour = (state: string, cookie: string | undefined, extra: Record<string, string> = {}) => {
+  const retour = (state: string, cookie: string | undefined, extra: Record<string, string> = {}, autresCookies = '') => {
     const response = makeResponse();
     // Le Hub annonce authorization_response_iss_parameter_supported : il renvoie iss, que la bibliothèque exige.
     const query = { code: 'code-ok', state, iss: hub.url, ...extra };
+    const entete = `${COOKIE_TX}=${encodeURIComponent(cookie ?? '')}${autresCookies ? `; ${autresCookies}` : ''}`;
 
     return controller
-      .return(query, { headers: { cookie: `${COOKIE_TX}=${encodeURIComponent(cookie ?? '')}` } } as never, response as never)
+      .return(query, { headers: { cookie: entete } } as never, response as never)
       .then(() => response);
   };
+
+  // Carte du Hub qui mène droit au CRM (OIDC seul) : sans espace, un passage par le rebond du Hub, qui le crée. Jamais deux.
+  describe('compte sans espace', () => {
+    const HUB = 'https://hub.test.example';
+
+    beforeEach(() => {
+      process.env.HUB_URL = `${HUB}/`;
+      openSession.mockResolvedValue({ kind: 'no_space' });
+    });
+
+    it('première fois : renvoyé au rebond du Hub, qui crée l’espace', async () => {
+      const { state, cookie } = await depart();
+      const response = await retour(state, cookie);
+
+      expect(response.redirectedTo).toBe(`${HUB}/login?next=${encodeURIComponent(`${SERVER}/`)}`);
+      expect(response.cookies.veridian_hub_oidc_sans_espace).toBe('1');
+    });
+
+    it('déjà passé par le Hub : page « Aucun espace » avec un retour au Hub, pas de boucle', async () => {
+      const { state, cookie } = await depart();
+      const response = await retour(state, cookie, {}, 'veridian_hub_oidc_sans_espace=1');
+
+      expect(response.statusCode).toBe(404);
+      expect(response.redirectedTo).toBeUndefined();
+      expect(String(response.body)).toContain(`${HUB}/dashboard`);
+      expect(response.cleared).toContain('veridian_hub_oidc_sans_espace');
+    });
+
+    it('adresse non prouvée : aucun passage par le Hub', async () => {
+      const { state, cookie } = await depart();
+
+      hub.idClaims = { email_verified: false };
+      const response = await retour(state, cookie);
+
+      expect(response.statusCode).toBe(404);
+      expect(response.redirectedTo).toBeUndefined();
+    });
+
+    it('espace créé au retour : le cookie de passage est retiré', async () => {
+      openSession.mockResolvedValue({ kind: 'redirect', url: `${SERVER}/auth/token?t=jeton` });
+      const { state, cookie } = await depart();
+      const response = await retour(state, cookie, {}, 'veridian_hub_oidc_sans_espace=1');
+
+      expect(response.redirectedTo).toBe(`${SERVER}/auth/token?t=jeton`);
+      expect(response.cleared).toContain('veridian_hub_oidc_sans_espace');
+    });
+  });
 
   it('départ : prompt=none seulement pour la connexion silencieuse', async () => {
     const silencieux = await depart('1');
