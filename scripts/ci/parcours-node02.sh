@@ -70,6 +70,16 @@ print(" ".join(x["email"] for x in json.loads(t[t.index("{"):])["tenants"] if (x
   python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), separators=(",",":")))' "$COOKIE" \
     | lancer "IFS= read -r PARCOURS_COOKIE; export PARCOURS_COOKIE; PARCOURS_ENTREE=session PARCOURS_EMAIL=$EMAIL"
   rm -f "$COOKIE"
+  # Naissance (23/12/2026) : l'espace neuf du compte d'épreuve naît avec « Create company… » désactivé.
+  N=$(KUBECONFIG=${KUBECONFIG:-$HOME/.kube/veridian.yaml} "${KUBECTL:-$HOME/.local/opt/k8s/kubectl}" -n bases exec -i pg-saas-1 -c postgres -- \
+    psql -X -q -d twenty -At -c "select string_agg(v.status, ',') from core.\"workflowVersion\" v join core.workflow w on w.id = v.\"coreWorkflowId\"
+      join core.\"userWorkspace\" uw on uw.\"workspaceId\" = v.\"workspaceId\" join core.\"user\" u on u.id = uw.\"userId\"
+      where w.name = 'Create company when adding a new person' and u.email = '$EMAIL'" 2>&1)
+  case "$N" in
+    DEACTIVATED) echo "OK    naissance : « Create company » désactivé dans l'espace neuf" >> "$D/sortie.txt" ;;
+    *ACTIVE*) echo "ECHEC naissance : « Create company » actif dans l'espace neuf ($N)" >> "$D/sortie.txt"; echo code=1 >> "$D/sortie.txt" ;;
+    *) echo "NON ABOUTI naissance : lecture impossible ($N)" >> "$D/sortie.txt" ;;
+  esac
   trap - EXIT; retirer
 else
   set -a; source ~/credentials/.all-creds.env >/dev/null 2>&1; set +a
