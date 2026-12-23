@@ -39,7 +39,13 @@ lancer() {  # $1 = variables d'environnement du parcours ; stdin = secret ou lie
   scp -q 'node02:/tmp/parcours-out/*.png' "$D/" 2>/dev/null || true
 }
 
+# Zéro sonnerie (parente, 23/12/2026) : un passage n'emploie que la clé courante (compte e2e marqué) ; le total
+# hubadmin de `ops sonneries` (demandes créées sur 24 h) ne doit pas bouger.
+sonneries_hubadmin() {
+  timeout 60 ops sonneries 2>/dev/null | awk '/lease hubadmin/ {print $4+$6+$8; t=1} END {if (!t) print 0}'
+}
 if [ "$CIBLE" = prod ]; then
+  SONNERIES_AVANT=$(sonneries_hubadmin)
   EMAIL="e2e-parcours-$(date +%Y%m%d%H%M%S)@test.veridian.site"
   retirer() {
     hub delete-tenant "$EMAIL" --confirm --motif "parcours de prod du CRM" > "$D/retrait.txt" 2>&1
@@ -81,6 +87,12 @@ print(" ".join(x["email"] for x in json.loads(t[t.index("{"):])["tenants"] if (x
     *) echo "NON ABOUTI naissance : lecture impossible ($N)" >> "$D/sortie.txt" ;;
   esac
   trap - EXIT; retirer
+  SONNERIES_APRES=$(sonneries_hubadmin)
+  if [ -n "$SONNERIES_AVANT" ] && [ -n "$SONNERIES_APRES" ] && [ "$SONNERIES_APRES" -le "$SONNERIES_AVANT" ]; then
+    echo "OK    zéro sonnerie : hubadmin $SONNERIES_AVANT avant, $SONNERIES_APRES après" | tee -a "$D/sortie.txt"
+  else
+    echo "ECHEC sonneries hubadmin : ${SONNERIES_AVANT:-?} avant, ${SONNERIES_APRES:-?} après" | tee -a "$D/sortie.txt"; echo code=1 >> "$D/sortie.txt"
+  fi
 else
   set -a; source ~/credentials/.all-creds.env >/dev/null 2>&1; set +a
   SECRET="${!SECRET_VAR:-}"
