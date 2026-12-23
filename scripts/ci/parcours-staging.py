@@ -256,9 +256,23 @@ def attendre_rendu(page, seuil=200, delai=60):
     raise TimeoutError(f"moins de {seuil} caractères après {delai} s")
 
 
+tiers_par_page, hub_tiers = {}, {}
+
+
 def note(req):
     h = urlparse(req.url).hostname or ""
     hotes[h] = hotes.get(h, 0) + 1
+    if h and not h.endswith(".veridian.site"):
+        try:
+            origine = req.frame.url.split("?")[0][:90]
+        except Exception:
+            origine = "?"
+        # Le silence réseau est celui du CRM : la page de connexion du Hub (bouton Google) relève du Hub, notée à part.
+        if (urlparse(origine).hostname or "") == os.environ.get("HUB_HOTE", "app.veridian.site"):
+            hub_tiers[f"{h} depuis {origine}"] = hub_tiers.get(f"{h} depuis {origine}", 0) + 1
+            return
+        tiers_par_page.setdefault(f"{h} depuis {origine}", 0)
+        tiers_par_page[f"{h} depuis {origine}"] += 1
 
 
 with sync_playwright() as p:
@@ -268,7 +282,7 @@ with sync_playwright() as p:
     # Console et exceptions de page (infra, 23/12/2026) : relevées sur tout le parcours, par page.
     console_erreurs, exceptions_page = [], []
     ctx.on("console", lambda m: console_erreurs.append(f"{urlparse(m.page.url).path if m.page else '?'} {m.text[:160]}") if m.type == "error" else None)
-    ctx.on("weberror", lambda e: exceptions_page.append(str(e.error)[:200]))
+    ctx.on("weberror", lambda e: exceptions_page.append(f"{urlparse(e.page.url).path if e.page else '?'} : {str(e.error)[:200]}"))
     graphql = []
     ctx.on("request", lambda q: graphql.append(q.headers) if q.url.endswith("/graphql") and q.method == "POST" else None)
     page = ctx.new_page()
@@ -524,10 +538,14 @@ with sync_playwright() as p:
     try:
         page.goto(racine + "/objects/opportunities", wait_until="domcontentloaded")
         attendre_rendu(page)
-        page.get_by_text(re.compile(r"^All Opportunities$")).first.click(timeout=30000)
-        page.get_by_text(re.compile(r"^By Stage$")).first.click(timeout=30000)
-        page.wait_for_timeout(4000)
+        page.wait_for_timeout(3000)
         corps_kanban = page.inner_text("body")
+        # « By Stage » est la vue par défaut d'un espace neuf (mesuré le 23/12/2026) ; sinon on la choisit.
+        if not re.search(r"^By Stage", corps_kanban, re.M):
+            page.get_by_text(re.compile(r"^All Opportunities")).first.click(timeout=30000)
+            page.get_by_text(re.compile(r"^By Stage$")).first.click(timeout=30000)
+            page.wait_for_timeout(4000)
+            corps_kanban = page.inner_text("body")
         colonnes = [c for c in ("New", "Screening", "Meeting", "Proposal", "Customer") if re.search(rf"\b{c}\b", corps_kanban)]
     except Exception as e:
         colonnes = [f"erreur : {e}"[:120]]
@@ -642,7 +660,7 @@ with sync_playwright() as p:
         p3 = neuf.new_page()
         p3.set_default_navigation_timeout(180000)
         vers_hub = []
-        p3.on("request", lambda q: vers_hub.append(q.url) if q.is_navigation_request() and "/authorize" in q.url else None)
+        p3.on("request", lambda q: vers_hub.append(q.url) if q.is_navigation_request() and re.search(r"/oidc/auth|/authorize", q.url) else None)
         p3.goto(racine + "/objects/people", wait_until="domcontentloaded")
         for _ in range(60):
             if vers_hub or (urlparse(p3.url).hostname or "") == os.environ.get("HUB_HOTE", "app.veridian.site"):
@@ -656,7 +674,8 @@ print(f"CONSOLE {len(console_erreurs)} erreur(s)", json.dumps(sorted(set(console
 controle("navigateur : aucune exception de page non attrapée", not exceptions_page, str(exceptions_page[:3]))
 externes = {h: n for h, n in hotes.items() if h and not h.endswith(".veridian.site")}
 print("HOTES NAVIGATEUR", json.dumps(hotes))
-controle("navigateur : aucun hôte tiers", not externes, str(externes))
+print("HOTES TIERS DES PAGES DU HUB (hors périmètre CRM)", json.dumps(hub_tiers, ensure_ascii=False))
+controle("navigateur : aucun hôte tiers depuis le CRM", not tiers_par_page, str(tiers_par_page)[:400])
 if not EMPRUNT:  # en mode emprunt, le compte e2e est retiré par parcours-node02.sh (hub delete-tenant)
     code, _ = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "deleted": True})
     code2, _ = rebond(HUB_ID, EMAIL)
