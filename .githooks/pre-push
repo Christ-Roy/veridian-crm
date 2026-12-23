@@ -179,7 +179,9 @@ echo "$cible" > "$marque"
 rel="${arbre#"$repo_root"/}"
 journal=$(mktemp)
 rc=0
-(cd "$repo_root" && lourd-si-bastion bash "$rel/scripts/ci/motifs-sabotages.sh" --arbre "$rel") >"$journal" 2>&1 || rc=$?
+# LOURD_SANS_DEPS (23/12/2026) : lourd sous k3s installait toutes les dépendances avec leurs scripts de build et mourait
+# au plafond de 5000Mi (code 137) avant le premier motif ; les motifs n'ont besoin que de bash et python.
+(cd "$repo_root" && LOURD_SANS_DEPS=1 lourd-si-bastion bash "$rel/scripts/ci/motifs-sabotages.sh" --arbre "$rel") >"$journal" 2>&1 || rc=$?
 # Où ça a tourné : la ligne de placement de lourd, pour que la sortie du push prouve que le bastion n'a pas calculé.
 grep -m 3 -i -E "lourd|nœud|noeud|dispatch|rise|node02" "$journal" | sed 's/^/pre-push (motifs) : /' || true
 grep -E "MOTIF|NON ABOUTI" "$journal" | tail -5 || true
