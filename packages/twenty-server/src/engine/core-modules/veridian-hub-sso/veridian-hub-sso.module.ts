@@ -3,6 +3,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AppTokenEntity } from 'src/engine/core-modules/app-token/app-token.entity';
+import { ApplicationRegistrationEntity } from 'src/engine/core-modules/application/application-registration/application-registration.entity';
+import { ApplicationEntity } from 'src/engine/core-modules/application/application.entity';
 import { CoreEntityCacheModule } from 'src/engine/core-entity-cache/core-entity-cache.module';
 import { AuthModule } from 'src/engine/core-modules/auth/auth.module';
 import { TokenModule } from 'src/engine/core-modules/auth/token/token.module';
@@ -23,6 +25,7 @@ import { VeridianHubSsoController } from 'src/engine/core-modules/veridian-hub-s
 import { ClosedWhenSuspendedGuard } from 'src/engine/core-modules/veridian-hub-sso/guards/closed-when-suspended.guard';
 import { HubOnlyIdentityGuard } from 'src/engine/core-modules/veridian-hub-sso/guards/hub-only-identity.guard';
 import { WorkspaceMemberIdentityPreQueryHook } from 'src/engine/core-modules/veridian-hub-sso/query-hooks/workspace-member-identity.pre-query.hook';
+import { VeridianAppsDeBaseService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-apps-de-base.service';
 import { VeridianHubMemberAccessService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-member-access.service';
 import { VeridianHubOrganisationService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-organisation.service';
 import { VeridianHubRoleService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-role.service';
@@ -47,6 +50,8 @@ import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-
       KeyValuePairEntity,
       RoleEntity,
       AppTokenEntity,
+      ApplicationEntity,
+      ApplicationRegistrationEntity,
     ]),
     CacheLockModule,
     FileCorePictureModule,
@@ -69,6 +74,7 @@ import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-
   controllers: [VeridianHubSsoController],
   providers: [
     VeridianHubSsoService,
+    VeridianAppsDeBaseService,
     VeridianHubRoleService,
     VeridianHubPlatformAdminService,
     VeridianHubMemberAccessService,

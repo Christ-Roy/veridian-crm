@@ -22,6 +22,7 @@ import { parseHubGrants } from 'src/engine/core-modules/veridian-delegation/util
 import { VeridianHubOrganisationService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-organisation.service';
 import { VeridianHubRoleService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-role.service';
 import { VeridianHubPlatformAdminService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-platform-admin.service';
+import { VeridianAppsDeBaseService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-apps-de-base.service';
 import {
   VeridianHubSsoService,
   WORKSPACE_SUSPENDED_LINK,
@@ -121,6 +122,7 @@ export class VeridianHubSsoController {
     private readonly veridianHubSuspensionService: VeridianHubSuspensionService,
     private readonly veridianGrantService: VeridianGrantService,
     private readonly veridianHubPlatformAdminService: VeridianHubPlatformAdminService,
+    private readonly veridianAppsDeBaseService: VeridianAppsDeBaseService,
   ) {}
 
   private readonly signatureLogger = new Logger('VeridianHubSignature');
@@ -526,7 +528,14 @@ export class VeridianHubSsoController {
       return response.status(409).json({ error: result.status });
     }
 
+    // Espace neuf : la réponse attend ses apps de base, l'espace est stable quand on y entre (Hub d'accord, 23/12).
+    // Un retard ne fait jamais échouer la création : l'espace existe, la réponse le dit.
+    const appsDeBase = result.created
+      ? await this.veridianAppsDeBaseService.attendrePosees(result.workspaceId)
+      : undefined;
+
     return response.status(200).json({
+      ...(appsDeBase ? { base_apps_ready: appsDeBase.posees } : {}),
       tenant_id: tenantId,
       workspace_id: result.workspaceId,
       owner_user_id: result.ownerUserId,
