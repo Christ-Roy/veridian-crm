@@ -62,7 +62,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 - Trunk sur `staging`, pas de PR.
 - `docs/spec/` : base légale `AUDIT-LIMITE-EE-TWENTY.md`.
 - Base : pas de table Veridian, liens Hub dans `core.keyValuePair`.
-- **Naissance d'un espace (Robert, 27/11) :** drapeaux natifs et apps de base posés à la création (`constants/veridian-native-feature-flags.constant.ts`, `VERIDIAN_BASE_APPS`) ; espaces existants jamais touchés.
+- **Naissance d'un espace (Robert, 27/11) :** drapeaux natifs et apps de base posés à la création (`constants/veridian-native-feature-flags.constant.ts`, `VERIDIAN_BASE_APPS`) ; espaces existants jamais touchés. Exception 23/12 : « Create company when adding a new person » désactivé à la naissance et partout (`desactiver-workflow-creer-societe.sh`) : son code, refusé (ROB-235), échouait à chaque personne.
 
 ## 4. Tests : ce qui prouve
 
@@ -101,7 +101,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
 | `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12), code 1 avant correctif |
 
-Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `parcours-node02.sh <dossier>` (node02 ; rebond HMAC coupé en prod depuis l'OIDC, 410). Écrans d'un espace existant : lien `hub impersonate <membre>` par stdin à `recette-ecrans.py <dossier>`.
+Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `parcours-node02.sh <dossier>` (HMAC coupé en prod : portage OIDC en cours) ; écrans : `recette-ecrans.py` (lien d'emprunt par stdin).
 
 Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` avant les specs serveur. Session : `POST /metadata`, `credentials: 'include'`,
 `x-twenty-session-cookie: 1`.
@@ -116,7 +116,7 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
 - **Nomad arrêté, jamais relancé à côté de k3s** (deux workers = chaque cron joué deux fois). `deploy/*.nomad.hcl` : archive du retour arrière.
 - **Prod :** base `twenty` par `crm-pg.bases.svc` (TLS vérifié), Redis du namespace, 2 serveurs sur 2 zones, worker unique ; la migration inscrit les crons.
 - **pg-saas :** budget 24 connexions (pool 8 serveur, 4 worker).
-- **Piège (08/11) :** `TRUST_PROXY` inclut `100.64.0.0/10` (tailnet), sinon cookie refusé et connexion en boucle.
+- **Piège (08/11) :** `TRUST_PROXY` inclut `100.64.0.0/10` (tailnet), sinon connexion en boucle.
 - **Piège IA (23/11) :** changer `VERIDIAN_AI_DISABLED` : `scripts/ci/invalider-cache-roles.sh <job>` (cache Redis figé).
 - Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.
 - **Fichiers sur Garage (30/11) :** S3, bucket `crm`/`crm-staging`, `garage-s3.garage.svc:3900` ; retour : `STORAGE_TYPE=local`.

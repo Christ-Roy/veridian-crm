@@ -777,7 +777,8 @@ export const prefillWorkflows = async (
         applicationId,
         triggers: [createCompanyTrigger],
         steps: JSON.parse(createCompanySteps),
-        status: 'ACTIVE',
+        // Veridian (23/12/2026) : désactivé à la naissance ; son étape de code est refusée (ROB-235).
+        status: 'DEACTIVATED',
         coreWorkflowId: coreCreateCompanyWorkflowId,
       },
     ])
