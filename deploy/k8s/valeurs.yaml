@@ -50,7 +50,10 @@ composants:
       VERIDIAN_CATALOGUE: 1a1ab23e-60e5-4eca-be1f-718c96055c79:liste,58a58b5a-8a63-441b-b314-996221f309dd:liste,65f44458-3dde-49de-9b19-c52b60b5d1e8:liste,dccc9944-ddb7-4019-a95d-ec27679f70ba:liste,e3df4b02-559e-4624-b985-3fd49cfd1725:liste
       EMAIL_DRIVER: logger
       STORAGE_TYPE: S_3
-      STORAGE_S3_ENDPOINT: http://garage.garage.svc:3900
+      # Même Garage que sous Nomad (bucket, région et clés dans le secret). Relevé du 23/12 en prod : bucket crm, région
+      # garage, 2 487 objets, 1,65 Go, servis par l'IP tailnet d'un des 3 nœuds Garage. Tant que Garage vit sous Nomad, ce
+      # nom doit viser ces 3 nœuds (:3900) ; il suivra Garage sous k3s sans toucher au CRM.
+      STORAGE_S3_ENDPOINT: http://garage-s3.garage.svc:3900
       DISABLE_DB_MIGRATIONS: "true"
       DISABLE_CRON_JOBS_REGISTRATION: "true"
       PGUSER: twenty

@@ -6,7 +6,9 @@ mesures rendent 0 vrai, 1 faux, 2 non abouti.
 ## 1. Prérequis (session infra)
 - `pg-saas-ca` (prod) et `crm-staging-pg-ac` (staging) posés dans le namespace, avec la seule clé `ca.crt`.
 - `crm-pg.bases.svc` et `crm-staging-pg.bases.svc` dans le certificat servi par leur base (verify-full).
-- `garage.garage.svc:3900` joignable depuis `crm` et `crm-staging`.
+- `garage-s3.garage.svc:3900` joignable depuis `crm` et `crm-staging`, et visant **le Garage actuel** (les 3 nœuds
+  tailnet `:3900` de Nomad tant qu'il y vit) : même grappe, bucket `crm` (prod) et `crm-staging`, clés inchangées. Relevé
+  du 23/12 : 2 487 objets, 1,65 Go dans `crm`. Après la bascule, le même décompte doit se relire depuis un pod `crm`.
 - Certificats génériques `*.crm.app.veridian.site` et `*.crm.staging.veridian.site` (sous-domaine de chaque espace client).
 - Secrets de `SECRETS.md` créés, même nom de clé que la Variable.
 
