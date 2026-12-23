@@ -27,7 +27,10 @@ SECRET = os.environ.get("HUB_API_SECRET", "")
 DOMAINE = urlparse(BASE).hostname
 # Mode emprunt (prod, OIDC, 23/12/2026) : le compte e2e-…@test.veridian.site est créé et retiré par parcours-node02.sh,
 # le lien d'emprunt du Hub arrive sur stdin ; les contrôles du rebond HMAC (coupé en prod, 410) sont sautés.
-EMPRUNT = os.environ.get("PARCOURS_ENTREE") == "emprunt"
+# Mode session (23/12/2026, Hub cd57e4f) : vraie session d'épreuve du Hub (cookie, sans emprunt), le navigateur clique
+# « Se connecter » sur le CRM et passe par /oidc/auth (code + PKCE) puis /auth/hub/retour, comme un client.
+SESSION = os.environ.get("PARCOURS_ENTREE") == "session"
+EMPRUNT = os.environ.get("PARCOURS_ENTREE") == "emprunt" or SESSION
 EMAIL = os.environ["PARCOURS_EMAIL"] if EMPRUNT else f"e2e-parcours+{int(time.time())}@veridian.site"
 MDP = "Parcours-Staging-2026!x"
 echecs = []
@@ -234,7 +237,7 @@ if not EMPRUNT:
         sys.exit(2)
 
 else:
-    lien = os.environ.pop("PARCOURS_LIEN", "") or sys.stdin.readline().strip()
+    lien = BASE + "/objects/people" if SESSION else (os.environ.pop("PARCOURS_LIEN", "") or sys.stdin.readline().strip())
     if not lien.startswith("https://"):
         print("NON ABOUTI : lien d'emprunt absent (PARCOURS_LIEN ou stdin)")
         sys.exit(2)
@@ -285,9 +288,31 @@ with sync_playwright() as p:
     ctx.on("weberror", lambda e: exceptions_page.append(f"{urlparse(e.page.url).path if e.page else '?'} : {str(e.error)[:200]}"))
     graphql = []
     ctx.on("request", lambda q: graphql.append(q.headers) if q.url.endswith("/graphql") and q.method == "POST" else None)
+    if SESSION:
+        cookie = json.loads(os.environ.pop("PARCOURS_COOKIE", "") or "null")
+        if not cookie:
+            print("NON ABOUTI : cookie de la session d'épreuve absent", flush=True)
+            sys.exit(2)
+        ctx.add_cookies(cookie if isinstance(cookie, list) else [cookie])
     page = ctx.new_page()
     page.set_default_navigation_timeout(180000)
+    passage_oidc = []
+    page.on("request", lambda q: passage_oidc.append(q.url.split("?")[0]) if q.is_navigation_request() and re.search(r"/oidc/auth|/auth/hub/retour", q.url) else None)
     page.goto(lien, wait_until="domcontentloaded")
+    if SESSION:
+        for _ in range(90):
+            hote = urlparse(page.url).hostname or ""
+            if hote.endswith("." + DOMAINE) and "/welcome" not in page.url and "/auth/" not in page.url:
+                break
+            bouton = page.get_by_role("link", name=re.compile(r"^Se connecter$"))
+            try:
+                if bouton.count() and bouton.first.is_visible():
+                    bouton.first.click(timeout=10000)
+            except Exception:
+                pass
+            page.wait_for_timeout(1000)
+        controle("connexion d'un client : passage par /oidc/auth et /auth/hub/retour",
+                 any("/oidc/auth" in u for u in passage_oidc) and any("/auth/hub/retour" in u for u in passage_oidc), str(sorted(set(passage_oidc)))[:200])
     page.wait_for_timeout(15000)
     page.screenshot(path=f"{OUT}/1-apres-rebond.png")
     corps = page.inner_text("body")

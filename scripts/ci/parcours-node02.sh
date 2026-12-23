@@ -5,10 +5,11 @@
 # Codes : celui du parcours (0 vrai, 1 faux, 2 non abouti) ; 2 aussi si node02 ou le Hub sont injoignables.
 #
 # Entrée (23/12/2026, parente) :
-#   prod    : OIDC. Compte d'épreuve e2e-parcours-<horodatage>@test.veridian.site créé MARQUÉ par le Hub
-#             (users:create --adresse-de-test-prouvee), espace CRM ouvert (app-access), lien d'emprunt du Hub
-#             (impersonate : jeton courant, aucune sonnerie du coffre pour un compte marqué), retiré quoi qu'il arrive
-#             (delete-tenant). Le lien passe par stdin, jamais en argument ni dans un fichier copié.
+#   prod    : OIDC, comme un client. Compte d'épreuve e2e-parcours-<horodatage>@test.veridian.site créé MARQUÉ par le Hub
+#             (users:create --adresse-de-test-prouvee --organisation), espace CRM ouvert (app-access), session
+#             d'épreuve du Hub (session-epreuve : cookie, sans emprunt ni empreinte) posée dans le navigateur, qui
+#             clique « Se connecter » (/oidc/auth, code + PKCE, /auth/hub/retour). Le cookie passe par stdin, son
+#             fichier temporaire est effacé ; le compte est retiré quoi qu'il arrive (delete-tenant), absence prouvée.
 #   staging : rebond HMAC signé, secret de staging par stdin (le parcours crée et retire son compte).
 set -u
 D=${1:?dossier de sortie}; ARRET=${2:-0}
@@ -48,22 +49,27 @@ import json, sys
 t = sys.stdin.read()
 print(" ".join(x["email"] for x in json.loads(t[t.index("{"):])["tenants"] if (x.get("email") or "").startswith("e2e-parcours-")))' 2>/dev/null) \
       || { echo "ECHEC liste des locataires illisible, retrait non prouvé"; echo code=2 >> "$D/sortie.txt"; return; }
+    hub tenant "$EMAIL" >/dev/null 2>&1; absent=$?
+    [ "$absent" = 3 ] || { echo "ECHEC hub tenant $EMAIL : code $absent, 3 attendu (absent)"; echo code=1 >> "$D/sortie.txt"; }
     if [ -z "$restes" ]; then echo "OK    compte d'épreuve retiré, aucun e2e-parcours-* restant"
     else echo "ECHEC comptes d'épreuve restants : $restes"; echo code=1 >> "$D/sortie.txt"; fi
   }
-  trap retirer EXIT
-  hub users:create "$EMAIL" --name "Parcours prod" --adresse-de-test-prouvee > "$D/creation.txt" 2>&1 \
+  trap 'rm -f "${COOKIE:-}"; retirer' EXIT
+  hub users:create "$EMAIL" --name "Parcours prod" --adresse-de-test-prouvee --organisation > "$D/creation.txt" 2>&1 \
     || { echo "NON ABOUTI : création du compte d'épreuve refusée ($D/creation.txt)"; exit 2; }
+  # L'espace CRM avant le clic : une entrée OIDC directe ne le crée pas (Hub, 23/12/2026).
   hub app-access "$EMAIL" --app twenty --enabled true > "$D/acces.txt" 2>&1 \
     || { echo "NON ABOUTI : espace CRM non ouvert ($D/acces.txt)"; exit 2; }
-  LIEN=$(hub impersonate "$EMAIL" 2>"$D/emprunt.err" | python3 -c '
-import json, sys
-t = sys.stdin.read()
-print((json.loads(t[t.index("{"):]).get("links") or {}).get("crm") or "")' 2>>"$D/emprunt.err")
-  grep -q 'empreinte' "$D/emprunt.err" && echo "ECHEC l'emprunt a demandé l'empreinte de Robert (sonnerie)"
-  [ -n "$LIEN" ] || { echo "NON ABOUTI : aucun lien d'emprunt CRM ($D/emprunt.err)"; exit 2; }
-  printf '%s\n' "$LIEN" | lancer "IFS= read -r PARCOURS_LIEN; export PARCOURS_LIEN; PARCOURS_ENTREE=emprunt PARCOURS_EMAIL=$EMAIL"
-  unset LIEN
+  # Session d'épreuve (Hub cd57e4f) : vraie session, sans emprunt, 1 h ; le cookie vit le temps du passage.
+  COOKIE=$(mktemp); chmod 600 "$COOKIE"
+  hub session-epreuve "$EMAIL" --cookie-fichier "$COOKIE" > "$D/session.txt" 2>&1 \
+    || { rm -f "$COOKIE"; echo "NON ABOUTI : session d'épreuve refusée ($D/session.txt)"; exit 2; }
+  grep -q 'empreinte' "$D/session.txt" && echo "ECHEC la session d'épreuve a demandé l'empreinte de Robert (sonnerie)"
+  python3 -c 'import json,sys; json.dumps(json.load(open(sys.argv[1])), separators=(",",":"))' "$COOKIE" 2>/dev/null \
+    || { rm -f "$COOKIE"; echo "NON ABOUTI : cookie illisible"; exit 2; }
+  python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), separators=(",",":")))' "$COOKIE" \
+    | lancer "IFS= read -r PARCOURS_COOKIE; export PARCOURS_COOKIE; PARCOURS_ENTREE=session PARCOURS_EMAIL=$EMAIL"
+  rm -f "$COOKIE"
   trap - EXIT; retirer
 else
   set -a; source ~/credentials/.all-creds.env >/dev/null 2>&1; set +a
