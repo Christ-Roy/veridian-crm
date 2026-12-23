@@ -7,7 +7,7 @@ const TENANT = '0b6f3f0e-6f5e-4d4b-9d0e-2d1b9d9b9a01';
 const HUB_USER = '9a3c2b1d-1e2f-4a5b-8c7d-6e5f4a3b2c1d';
 
 const service = (posees: number[], attendues = ['a', 'b', 'c']) => {
-  const count = jest.fn(async () => posees.shift() ?? posees[posees.length - 1] ?? 0);
+  const count = jest.fn(async () => (posees.length > 1 ? posees.shift() : posees[0]) ?? 0);
   let horloge = 0;
   const attendre = jest.fn(async (ms: number) => {
     horloge += ms;
@@ -41,7 +41,7 @@ describe('apps de base posées avant de rendre un espace neuf', () => {
 
     expect(where.workspaceId).toBe(WS);
     expect(JSON.stringify(where.applicationRegistrationId)).toContain('"a","b","c"');
-    expect(JSON.stringify(where.version)).toContain('isnull');
+    expect(JSON.stringify(where.version)).toMatch(/"not".*"isNull"/);
   });
 
   it('un retard ne bloque pas au-delà du délai et se dit', async () => {
