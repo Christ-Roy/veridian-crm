@@ -47,9 +47,6 @@ composants:
         middlewares: [compression, cache-immuable, nouvel-essai]
 
   worker:
-    # Éteint tant que le worker de Nomad tourne : deux workers sur la même base joueraient chaque cron deux fois.
-    # Il s'allume à l'étape 4 de la bascule (RECETTE.md), une fois les files de Nomad vidées.
-    eteint: true
     # Le worker du job Nomad ne recevait que ces secrets : pas de clé du Hub ni de l'OIDC.
     envSecret:
       APP_SECRET: { secret: crm-app }
