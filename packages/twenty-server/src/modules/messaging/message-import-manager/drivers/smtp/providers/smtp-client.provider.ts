@@ -12,6 +12,7 @@ import { Repository } from 'typeorm';
 import { buildMailServerCertificateOptions } from 'src/engine/core-modules/imap-smtp-caldav-connection/utils/build-mail-server-certificate-options.util';
 import { buildSmtpTlsOptions } from 'src/engine/core-modules/imap-smtp-caldav-connection/utils/build-smtp-tls-options.util';
 import { SecureHttpClientService } from 'src/engine/core-modules/secure-http-client/secure-http-client.service';
+import { estRelaisSmtpGoogle } from 'src/engine/core-modules/veridian-relais-google/utils/est-relais-smtp-google.util';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
 import { ConnectedAccountTokenEncryptionService } from 'src/engine/metadata-modules/connected-account/services/connected-account-token-encryption.service';
@@ -52,6 +53,16 @@ export class SmtpClientProvider {
 
     const validatedSmtpHost =
       await this.secureHttpClientService.getValidatedHost(smtpParams.host);
+
+    // Veridian (24/12/2026) : un compte enregistré avant le verrou ne passe pas non plus par le relais de Google.
+    if (
+      (await estRelaisSmtpGoogle(smtpParams.host)) ||
+      (await estRelaisSmtpGoogle(validatedSmtpHost))
+    ) {
+      throw new Error(
+        `SMTP relay of Google Workspace refused for connected account ${connectedAccountId}`,
+      );
+    }
 
     const options: SMTPTransport.Options = {
       host: validatedSmtpHost,

@@ -8,6 +8,7 @@ import { ACCOUNT_TYPES } from 'twenty-shared/constants';
 import { assertUnreachable, isDefined } from 'twenty-shared/utils';
 
 import { UserInputError } from 'src/engine/core-modules/graphql/utils/graphql-errors.util';
+import { estRelaisSmtpGoogle } from 'src/engine/core-modules/veridian-relais-google/utils/est-relais-smtp-google.util';
 import { type EmailAccountConnectionParametersInput } from 'src/engine/core-modules/imap-smtp-caldav-connection/dtos/imap-smtp-caldav-connection.input';
 import { ImapSmtpCaldavValidatorService } from 'src/engine/core-modules/imap-smtp-caldav-connection/services/imap-smtp-caldav-connection-validator.service';
 import {
@@ -274,6 +275,16 @@ export class ImapSmtpCaldavService {
               existingProtocolParams,
             },
           );
+
+        // Veridian (24/12/2026) : jamais le relais SMTP de Google, même sans test de connexion.
+        if (
+          protocol === 'SMTP' &&
+          (await estRelaisSmtpGoogle(validatedProtocolParams.host))
+        ) {
+          throw new UserInputError('SMTP relay of Google Workspace refused', {
+            userFriendlyMessage: msg`This outgoing server cannot be used from the CRM. Use your provider's authenticated SMTP server (for Gmail: smtp.gmail.com).`,
+          });
+        }
 
         await this.testImapSmtpCaldav({
           handle,

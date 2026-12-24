@@ -24,6 +24,8 @@ exige "$SERVEUR/modules/contact-creation-manager/services/create-company.service
 exige "$SERVEUR/engine/core-modules/tool/tools/search-help-center-tool/search-help-center-tool.ts" "HELP_CENTER_SEARCH_ENABLED"
 exige "$SERVEUR/engine/core-modules/core-engine.module.ts" "    VeridianModule,"
 exige "$SERVEUR/engine/workspace-manager/standard-objects-prefill-data/utils/prefill-workflows.util.ts" "        status: 'DEACTIVATED',"
+exige "$SERVEUR/engine/core-modules/imap-smtp-caldav-connection/services/imap-smtp-caldav-connection.service.ts" "(await estRelaisSmtpGoogle(validatedProtocolParams.host))"
+exige "$SERVEUR/modules/messaging/message-import-manager/drivers/smtp/providers/smtp-client.provider.ts" "(await estRelaisSmtpGoogle(smtpParams.host)) ||"
 exige "$SERVEUR/engine/core-modules/veridian/veridian.module.ts" "    VeridianHubSsoModule,"
 exige "$SERVEUR/engine/core-modules/veridian/veridian.module.ts" "    VeridianHubMcpModule,"
 exige "$SERVEUR/engine/core-modules/veridian/veridian.module.ts" "    VeridianPgModule,"
