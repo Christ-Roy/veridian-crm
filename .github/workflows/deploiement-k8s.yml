@@ -1,14 +1,14 @@
 # Branche légère `deploiement` (prod/ = deploy/k8s de main, staging/ = deploy/k8s de staging), la seule que lit Argo CD.
 # Script : .github/scripts/recopier-deploiement.sh. Trois chemins, car un push du GITHUB_TOKEN ou un message [skip ci]
 # ne déclenche aucun workflow : appel direct par deploiement-crm (tag de staging), push sur deploy/k8s, et le fusible
-# planifié qui rattrape un commit manuel [skip ci] en 10 minutes au plus.
+# quotidien (infra, 24/12 : deux runners pour la flotte), qui rattrape un commit manuel [skip ci], à éviter.
 name: deploiement-k8s
 on:
   push:
     branches: [main, staging]
     paths: ["deploy/k8s/**", ".github/scripts/recopier-deploiement.sh", ".github/workflows/deploiement-k8s.yml"]
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "17 4 * * *"
   workflow_dispatch:
 permissions:
   contents: write
