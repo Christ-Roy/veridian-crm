@@ -259,3 +259,13 @@ jobs:
             git reset -q --hard HEAD~1; git pull -q --rebase origin staging; sleep $((essai * 5))
           done
           echo "::error::push de valeurs-staging.yaml refusé 5 fois"; exit 1
+
+      # Infra (24/12/2026) : Argo CD lit la branche légère `deploiement` ; un push du GITHUB_TOKEN ne déclenche pas
+      # deploiement-k8s, la recopie se fait donc ici.
+      - name: "k3s : branche deploiement recopiée"
+        env:
+          REF_WF: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$DEPOT/contents/.github/scripts/recopier-deploiement.sh?ref=$REF_WF" -q .content | base64 -d > /tmp/recopier.sh
+          bash /tmp/recopier.sh

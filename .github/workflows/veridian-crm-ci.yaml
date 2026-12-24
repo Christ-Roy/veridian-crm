@@ -11,6 +11,7 @@ on:
     paths-ignore:
       - packages/twenty-apps/veridian/**
       - .github/workflows/telephonie-android.yaml
+      - deploy/k8s/**                 # un tag commité n'est pas du produit : deploiement-k8s recopie la branche légère
   pull_request:
     branches: [staging]
   workflow_dispatch:

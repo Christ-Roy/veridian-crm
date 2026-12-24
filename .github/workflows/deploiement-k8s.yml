@@ -1,0 +1,30 @@
+# Branche légère `deploiement` (prod/ = deploy/k8s de main, staging/ = deploy/k8s de staging), la seule que lit Argo CD.
+# Script : .github/scripts/recopier-deploiement.sh. Trois chemins, car un push du GITHUB_TOKEN ou un message [skip ci]
+# ne déclenche aucun workflow : appel direct par deploiement-crm (tag de staging), push sur deploy/k8s, et le fusible
+# planifié qui rattrape un commit manuel [skip ci] en 10 minutes au plus.
+name: deploiement-k8s
+on:
+  push:
+    branches: [main, staging]
+    paths: ["deploy/k8s/**", ".github/scripts/recopier-deploiement.sh", ".github/workflows/deploiement-k8s.yml"]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: branche-deploiement
+  cancel-in-progress: false
+jobs:
+  recopier:
+    runs-on: [self-hosted, veridian-jit]
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DEPOT: ${{ github.repository }}
+    steps:
+      - name: Recopier deploy/k8s de main et de staging, puis comparer
+        run: |
+          set -euo pipefail
+          gh api "repos/$DEPOT/contents/.github/scripts/recopier-deploiement.sh?ref=$GITHUB_SHA" -q .content | base64 -d > /tmp/recopier.sh
+          bash /tmp/recopier.sh
