@@ -582,6 +582,24 @@ with sync_playwright() as p:
       headers: {'content-type': 'application/json', 'x-twenty-session-cookie': '1'},
       body: JSON.stringify({query: '{currentUser{email}}'})})).text()"""
     controle("lecture de session : connecté", EMAIL in page.evaluate(lire), page.evaluate(lire)[:80])
+    if SESSION:
+        # Relais SMTP de Google (24/12/2026) : il reconnaît nos IP de sortie sans identifiant ; un compte d'utilisateur
+        # réglé dessus en sécurité NONE enverrait au nom de veridian.site. L'enregistrement doit être refusé. L'essai
+        # ne fait qu'un EHLO (test de connexion), aucun mail ne part ; le compte vit dans l'espace d'épreuve, retiré.
+        relais = page.evaluate("""async () => {
+          const q = 'mutation($h:String!,$c:EmailAccountConnectionParameters!){saveImapSmtpCaldavAccount(handle:$h,connectionParameters:$c){success}}';
+          const v = {h: 'e2e-relais@test.veridian.site', c: {SMTP: {host: 'smtp-relay.gmail.com', port: 587, password: 'x', connectionSecurity: 'NONE'}}};
+          const sorties = [];
+          for (const chemin of ['/graphql', '/metadata']) {
+            const r = await fetch(chemin, {method: 'POST', credentials: 'include',
+              headers: {'content-type': 'application/json', 'x-twenty-session-cookie': '1'}, body: JSON.stringify({query: q, variables: v})});
+            sorties.push(chemin + ' ' + r.status + ' ' + (await r.text()).slice(0, 300));
+          }
+          return sorties.join(' || ');
+        }""")
+        accepte = '"success":true' in relais
+        refuse = re.search(r"cannot be used from the CRM|SMTP relay of Google", relais) is not None
+        controle("relais SMTP de Google refusé à l'enregistrement d'un compte", refuse and not accepte, relais[:300])
 
     if not EMPRUNT:  # rebond HMAC (staging) : révocation, déconnexion, domaine nu
         code, _ = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "revoke_sessions": True})
