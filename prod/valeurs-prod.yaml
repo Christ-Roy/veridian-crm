@@ -1,0 +1,77 @@
+# Prod (job Nomad `crm`) : crm.app.veridian.site et un sous-domaine par espace client, base twenty sur pg-saas.
+environnement: prod
+image: { tag: "prod-6db3327" }          # sécu VER-266 : domutils 4.1.0, es-toolkit 1.53.2 (24/12)
+
+composants:
+  crm:
+    replicas: 2
+    placement: { zonesStrictes: true }   # constraint distinct_property meta.zone
+    secrets: [crm-app]
+    envSecret: &secrets
+      PGPASSWORD: { secret: crm-app, cle: PG_SAAS_PASSWORD }
+      REDIS_PASSWORD: { secret: crm-app }
+      # Le CRM lit HUB_MAIL_CLIENT_*, la Variable porte HUB_MAIL_CRM_CLIENT_* : renommés ici, comme dans le gabarit Nomad.
+      HUB_MAIL_CLIENT_ID: { secret: crm-app, cle: HUB_MAIL_CRM_CLIENT_ID, facultatif: true }
+      HUB_MAIL_CLIENT_SECRET: { secret: crm-app, cle: HUB_MAIL_CRM_CLIENT_SECRET, facultatif: true }
+      VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
+      VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
+    fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
+    env: &env
+      SERVER_URL: https://crm.app.veridian.site
+      FRONTEND_URL: https://crm.app.veridian.site
+      HUB_URL: https://app.veridian.site
+      HUB_SERVER_ADMIN_HUB_USER_IDS: 53245ae1-6bf8-4ec6-870f-32d75b7c0281
+      HUB_SERVICE_ENABLED: "true"
+      HUB_SERVICE_ISSUER: https://app.veridian.site
+      HUB_SERVICE_JWKS_URL: https://app.veridian.site/.well-known/jwks.json
+      VERIDIAN_REBOND_COUPE: "true"
+      VERIDIAN_AI_DISABLED: "false"
+      VERIDIAN_HUB_MCP_ISSUER: https://app.veridian.site
+      VERIDIAN_HUB_MCP_AUDIENCE: https://crm.app.veridian.site/mcp
+      VERIDIAN_LOGIC_FUNCTION_ALLOW: 38627be0-428f-4924-aa67-4a35884ba7b4:65f44458-3dde-49de-9b19-c52b60b5d1e8,38627be0-428f-4924-aa67-4a35884ba7b4:26679b6d-2464-436e-81f8-ae68059bb8d3,38627be0-428f-4924-aa67-4a35884ba7b4:1a1ab23e-60e5-4eca-be1f-718c96055c79
+      VERIDIAN_APP_EDITOR_API_KEY_IDS: 559243ac-f7d1-46e5-b7bb-0698ced226ed
+      VERIDIAN_APP_INSTALL_ALLOW: 38627be0-428f-4924-aa67-4a35884ba7b4:26679b6d-2464-436e-81f8-ae68059bb8d3,38627be0-428f-4924-aa67-4a35884ba7b4:dccc9944-ddb7-4019-a95d-ec27679f70ba,38627be0-428f-4924-aa67-4a35884ba7b4:65f44458-3dde-49de-9b19-c52b60b5d1e8,38627be0-428f-4924-aa67-4a35884ba7b4:14a0c2a0-aed9-44bf-9dfc-037dc5369c73,38627be0-428f-4924-aa67-4a35884ba7b4:b6f0d2e4-8a51-4c3e-9f27-1d6a4b8c0e52,38627be0-428f-4924-aa67-4a35884ba7b4:e3df4b02-559e-4624-b985-3fd49cfd1725,38627be0-428f-4924-aa67-4a35884ba7b4:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,38627be0-428f-4924-aa67-4a35884ba7b4:1a1ab23e-60e5-4eca-be1f-718c96055c79,91f24fc3-1d57-4b31-a6dd-f706f59ca4de:e3df4b02-559e-4624-b985-3fd49cfd1725,91f24fc3-1d57-4b31-a6dd-f706f59ca4de:dccc9944-ddb7-4019-a95d-ec27679f70ba,91f24fc3-1d57-4b31-a6dd-f706f59ca4de:b6f0d2e4-8a51-4c3e-9f27-1d6a4b8c0e52
+      VERIDIAN_EDITOR_WORKSPACE_IDS: 38627be0-428f-4924-aa67-4a35884ba7b4
+      VERIDIAN_BASE_APPS: 38627be0-428f-4924-aa67-4a35884ba7b4:1a1ab23e-60e5-4eca-be1f-718c96055c79,38627be0-428f-4924-aa67-4a35884ba7b4:dccc9944-ddb7-4019-a95d-ec27679f70ba,38627be0-428f-4924-aa67-4a35884ba7b4:e3df4b02-559e-4624-b985-3fd49cfd1725
+      PGHOST: crm-pg.bases.svc
+      PG_DATABASE_URL: postgres://twenty:$(PGPASSWORD)@crm-pg.bases.svc:5432/twenty?sslmode=verify-full&sslrootcert=/ac/ca.crt
+      AI_PROVIDERS: '{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"$(VERIDIAN_IA_CLE_INSTANCE)","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'
+    routes:
+      # Recopiée du tag Traefik du job Nomad, sous-domaines des espaces clients compris.
+      - nom: prod
+        regle: 'Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.app\.veridian\.site$`)'
+        middlewares: [nouvel-essai]
+      # Route /assets/ du job Nomad : compression et Cache-Control immuable (fichiers du front nommés par empreinte).
+      - nom: assets
+        regle: '(Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.app\.veridian\.site$`)) && PathPrefix(`/assets/`)'
+        middlewares: [compression, cache-immuable, nouvel-essai]
+
+  worker:
+    # Le worker du job Nomad ne recevait que ces secrets : pas de clé du Hub ni de l'OIDC.
+    envSecret:
+      APP_SECRET: { secret: crm-app }
+      STORAGE_S3_NAME: { secret: crm-app }
+      STORAGE_S3_REGION: { secret: crm-app }
+      STORAGE_S3_ACCESS_KEY_ID: { secret: crm-app }
+      STORAGE_S3_SECRET_ACCESS_KEY: { secret: crm-app }
+      AUTH_GOOGLE_CLIENT_ID: { secret: crm-app }
+      AUTH_GOOGLE_CLIENT_SECRET: { secret: crm-app }
+      AUTH_GOOGLE_APIS_CALLBACK_URL: { secret: crm-app }
+      PGPASSWORD: { secret: crm-app, cle: PG_SAAS_PASSWORD }
+      REDIS_PASSWORD: { secret: crm-app }
+      VERIDIAN_IA_IDENTITE_SECRET: { secret: veridian-ia-identite, cle: secret }
+      VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
+    fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
+    env:
+      <<: *env
+
+  migrer:
+    secrets: [crm-app]
+    envSecret: *secrets
+    fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
+    env:
+      <<: *env
+
+  redis:
+    envSecret:
+      REDIS_PASSWORD: { secret: crm-app }

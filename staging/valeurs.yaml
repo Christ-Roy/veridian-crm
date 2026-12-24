@@ -1,0 +1,117 @@
+# Veridian CRM (Twenty v2.56.1) sur k3s. Traduit de deploy/crm-prod.nomad.hcl et crm-staging.nomad.hcl (23/12/2026).
+# Nomad reste la prod : ce dossier ne déploie rien tant que la bascule n'est pas décidée.
+#
+# Trois composants comme sous Nomad (serveur, worker, redis), plus la migration en avantDeploiement.
+# - Migrations : composant `migrer`, joué une fois par version d'image, après redis (socle) et avant les serveurs. Le serveur et le worker démarrent avec
+#   DISABLE_DB_MIGRATIONS=true : /app/entrypoint.sh saute alors la migration et lance directement la commande.
+# - Attente des dépendances : supprimée. Sous Nomad, elle évitait d'épuiser les 10 relances en 10 min quand la base ou
+#   Redis tardaient. Ici, k8s relance sans limite, le client Redis se reconnecte seul, et le serveur n'entre dans le
+#   service qu'une fois /healthz/base vert (sonde `pret`) ; /healthz, qui ne touche pas la base, reste la sonde de vie.
+# - Racine en lecture seule (mesuré dans les conteneurs de prod le 23/12) : seuls /tmp (fonctions logiques, archives
+#   d'apps, fichiers temporaires de yarn) et $HOME=/home/node (dossier .yarn du worker) sont écrits. Les deux sont en tmpfs.
+# - Mémoire : pics relevés sur 30 jours par `obs-nomad pic crm` (serveur 1 086 Mo, worker 859 Mo, redis 87 Mo).
+app: crm
+domaine: saas
+image: { depot: ghcr.io/christ-roy/veridian-crm }
+
+composants:
+  crm:
+    utilisateur: 1000                 # node (Dockerfile, étape twenty-server : USER 1000)
+    groupe: 1000
+    ports: { http: 3000 }
+    ressources: { cpu: 250m, memoire: 1088Mi, memoireMax: 1800Mi }   # réservation, pas de plafond : p95 80 à 250m sur 2 jours (infra, 24/12)
+    tmpfs: { /tmp: 1Gi, /home/node: 64Mi }
+    videAvantArret: 30                # shutdown_delay du job : Traefik retire l'exemplaire avant qu'il s'arrête
+    stableApres: 30                   # min_healthy_time
+    env: &twenty
+      NODE_PORT: 3000
+      TRUST_PROXY: loopback, linklocal, uniquelocal, 100.64.0.0/10
+      IS_MULTIWORKSPACE_ENABLED: "true"
+      DEFAULT_SUBDOMAIN: app
+      IS_BILLING_ENABLED: "false"
+      IS_WORKSPACE_CREATION_LIMITED_TO_SERVER_ADMINS: "false"
+      AUTH_PASSWORD_ENABLED: "false"
+      AUTH_MICROSOFT_ENABLED: "false"
+      AUTH_GOOGLE_ENABLED: "false"
+      MESSAGING_PROVIDER_GMAIL_ENABLED: "false"
+      CALENDAR_PROVIDER_GOOGLE_ENABLED: "false"
+      TELEMETRY_ENABLED: "false"
+      MARKETPLACE_CATALOG_SYNC_CRON_ENABLED: "false"
+      VERIDIAN_IA_FOURNISSEUR: veridian
+      IS_CONFIG_VARIABLES_IN_DB_ENABLED: "false"
+      PG_POOL_MAX_CONNECTIONS: 8
+      PG_POOL_IDLE_TIMEOUT_MS: 60000
+      WORKSPACE_INACTIVE_DAYS_BEFORE_DELETION: 104
+      LOGIC_FUNCTION_TYPE: LOCAL
+      VERIDIAN_BASE_APPS_EXCLUDE: ""
+      VERIDIAN_CORS_STRICT: "true"
+      VERIDIAN_CSP: enforce
+      VERIDIAN_HMAC_REQUIRE_V2: "true"
+      VERIDIAN_CATALOGUE: 1a1ab23e-60e5-4eca-be1f-718c96055c79:liste,58a58b5a-8a63-441b-b314-996221f309dd:liste,65f44458-3dde-49de-9b19-c52b60b5d1e8:liste,dccc9944-ddb7-4019-a95d-ec27679f70ba:liste,e3df4b02-559e-4624-b985-3fd49cfd1725:liste
+      EMAIL_DRIVER: logger
+      STORAGE_TYPE: S_3
+      # Même Garage que sous Nomad (bucket, région et clés dans le secret). Relevé du 23/12 en prod : bucket crm, région
+      # garage, 2 487 objets, 1,65 Go, servis par l'IP tailnet d'un des 3 nœuds Garage. Tant que Garage vit sous Nomad, ce
+      # nom doit viser ces 3 nœuds (:3900) ; il suivra Garage sous k3s sans toucher au CRM.
+      STORAGE_S3_ENDPOINT: http://garage-s3.garage.svc:3900
+      DISABLE_DB_MIGRATIONS: "true"
+      DISABLE_CRON_JOBS_REGISTRATION: "true"
+      PGUSER: twenty
+      PGDATABASE: twenty
+      PGPORT: 5432
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /ac/ca.crt
+      REDIS_URL: redis://:$(REDIS_PASSWORD)@crm-redis:6379
+    sondes:
+      demarrage: { http: /healthz, toutesLes: 5, echecs: 60 }
+      # /healthz/base fait un SELECT 1 : sans base, l'exemplaire sort du service mais n'est pas redémarré.
+      pret: { http: /healthz/base, toutesLes: 5, delaiMax: 3 }
+      vie: { http: /healthz, toutesLes: 20, echecs: 6 }
+
+  worker:
+    utilisateur: 1000
+    groupe: 1000
+    args: [yarn, worker:prod]         # l'entrypoint de l'image reste : il saute la migration (DISABLE_DB_MIGRATIONS)
+    ressources: { cpu: 300m, memoire: 912Mi, memoireMax: 1600Mi }
+    tmpfs: { /tmp: 2Gi, /home/node: 128Mi }   # couches des fonctions logiques (21 Mo le 23/12), .yarn
+    stableApres: 30
+    env:
+      <<: *twenty
+      PG_POOL_MAX_CONNECTIONS: 4
+
+  migrer:
+    type: avantDeploiement
+    utilisateur: 1000
+    groupe: 1000
+    # entrypoint.sh : base vide -> database:init:prod, puis cache:flush, upgrade, cache:flush ; `true` sort ensuite en 0.
+    commande: [/app/entrypoint.sh]
+    args: ["true"]
+    ressources: { cpu: 250m, memoire: 1Gi, memoireMax: 1800Mi }
+    tmpfs: { /tmp: 512Mi, /home/node: 128Mi }
+    dureeMax: 1800
+    env:
+      <<: *twenty
+      DISABLE_DB_MIGRATIONS: "false"
+      # Inscription des crons répétés (cron:register:all), une fois par version d'image. Sous Nomad, personne ne les
+      # inscrit depuis le 27/11 (DISABLE_CRON_JOBS_REGISTRATION partout) : les 31 de la prod vivent dans son seul Redis.
+      # Un Redis neuf sans cette ligne partirait sans aucun cron (relevé du 23/12, scripts/ci/files-bullmq.sh).
+      DISABLE_CRON_JOBS_REGISTRATION: "false"
+      PG_POOL_MAX_CONNECTIONS: 4
+
+  redis:
+    socle: true                       # sain avant crm-migrer (cache:flush, inscription des crons)
+    utilisateur: 999                  # redis de l'image officielle ; le volume Nomad appartient à 999:999
+    groupe: 999
+    # Tag seul pendant la migration : l'image est importée du Docker d'ovh-prod (scripts/importer-image.sh), dont le digest
+    # diffère de celui du registre (sha256:f93473b0…ab726), et le namespace n'a pas encore de secret ghcr pour la tirer.
+    image: { depot: ghcr.io/veridian-site/redis, tag: "7-20261126-cc2a313" }
+    commande: [redis-server]
+    args: [--requirepass, $(REDIS_PASSWORD), --appendonly, "yes", --maxmemory-policy, noeviction, --loglevel, warning]
+    ports: { redis: 6379 }
+    ressources: { cpu: 50m, memoire: 128Mi, memoireMax: 384Mi }
+    volumes:
+      donnees: { chemin: /data, taille: 2Gi }
+    videAvantArret: 5
+    sondes:
+      pret: { port: redis, toutesLes: 10 }
+      vie: { port: redis, toutesLes: 20 }
