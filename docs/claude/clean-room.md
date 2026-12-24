@@ -31,3 +31,9 @@ réécrire la fonction concernée.
   tout commit, et le caller AGPL a été adapté à sa place.
   Exclus de la réécriture RLS : cet agent et la session CRM `a5d616a8`. La réécriture partira d'une spec fonctionnelle
   écrite sans le code EE, et sera confiée à un agent neuf.
+- **24/12/2026, type UsageSpenders.** La session CRM `a5d616a8` a affiché par `cat`, avant d'en vérifier l'en-tête,
+  `packages/twenty-server/src/engine/core-modules/usage/types/usage-spenders.type.ts` (type de 8 lignes, six champs
+  facultatifs), en cherchant les champs d'un objet déjà lu par l'exécuteur AGPL. Rien n'en est repris : le journal
+  `VERIDIAN_CODE_REFUSE` n'emploie que `spenders.logicFunctionId` et `spenders.workflowId`, déjà lus dans
+  `logic-function-executor.service.ts` (AGPL). Aucun fichier EE n'est modifié ; `check-ee-integrity.sh` le prouve au push.
+  Exclus de toute réécriture de l'usage ou de la facturation : la session `a5d616a8`.

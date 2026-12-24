@@ -285,6 +285,12 @@ export class LogicFunctionExecutorService {
         { ...flatApplication, workspaceId },
       ))
     ) {
+      // Veridian (24/12/2026, parente) : un refus se voit. Le déclencheur cron l'avale sans journal ; cette ligne,
+      // de signature fixe, est comptée par une alerte Loki (VERIDIAN_CODE_REFUSE).
+      this.logger.warn(
+        `VERIDIAN_CODE_REFUSE workspace=${workspaceId} application=${flatApplication.universalIdentifier} logicFunction=${spenders.logicFunctionId ?? 'étape-code'} workflow=${spenders.workflowId ?? '-'}`,
+      );
+
       throw new LogicFunctionException(
         `Application ${flatApplication.universalIdentifier} is not allowed to run code in this workspace`,
         LogicFunctionExceptionCode.LOGIC_FUNCTION_DISABLED,
