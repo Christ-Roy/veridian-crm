@@ -8,7 +8,7 @@
 set -euo pipefail
 : "${DEPOT:?}" "${GH_TOKEN:?}"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; cd "$T"; git init -q .
-git remote add origin "https://github.com/$DEPOT.git"
+git remote add origin "${ORIGINE:-https://github.com/$DEPOT.git}"   # ORIGINE : dépôt local des essais
 git config http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
 git config user.name "veridian-crm-ci"
 git config user.email "veridian-crm-ci@users.noreply.github.com"
