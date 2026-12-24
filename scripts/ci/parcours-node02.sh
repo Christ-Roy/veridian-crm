@@ -74,7 +74,7 @@ print(" ".join(x["email"] for x in json.loads(t[t.index("{"):])["tenants"] if (x
   python3 -c 'import json,sys; json.dumps(json.load(open(sys.argv[1])), separators=(",",":"))' "$COOKIE" 2>/dev/null \
     || { rm -f "$COOKIE"; echo "NON ABOUTI : cookie illisible"; exit 2; }
   python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), separators=(",",":")))' "$COOKIE" \
-    | lancer "IFS= read -r PARCOURS_COOKIE; export PARCOURS_COOKIE; PARCOURS_ENTREE=session PARCOURS_EMAIL=$EMAIL"
+    | lancer "IFS= read -r PARCOURS_COOKIE; export PARCOURS_COOKIE; PARCOURS_ENTREE=session PARCOURS_EMAIL=$EMAIL PARCOURS_SABOTAGE_MAIL=${PARCOURS_SABOTAGE_MAIL:-0}"
   rm -f "$COOKIE"
   # Naissance (23/12/2026) : l'espace neuf du compte d'épreuve naît avec « Create company… » désactivé.
   KC="${KUBECTL:-$HOME/.local/opt/k8s/kubectl}"; export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/veridian.yaml}
