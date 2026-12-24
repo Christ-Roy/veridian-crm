@@ -1,6 +1,6 @@
 # Prod (job Nomad `crm`) : crm.app.veridian.site et un sous-domaine par espace client, base twenty sur pg-saas.
 environnement: prod
-image: { tag: "prod-43d338e" }          # verrou du relais SMTP de Google, refus de code journalisés (24/12)
+image: { tag: "prod-6db3327" }          # sécu VER-266 : domutils 4.1.0, es-toolkit 1.53.2 (24/12)
 
 composants:
   crm:
