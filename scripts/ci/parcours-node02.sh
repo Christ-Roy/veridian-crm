@@ -80,7 +80,7 @@ print(" ".join(x["email"] for x in json.loads(t[t.index("{"):])["tenants"] if (x
   KC="${KUBECTL:-$HOME/.local/opt/k8s/kubectl}"; export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/veridian.yaml}
   PG=$("$KC" -n bases get pods -l cnpg.io/cluster=pg-saas,cnpg.io/instanceRole=primary -o name 2>/dev/null | head -1)
   N=$("$KC" -n bases exec -i "${PG#pod/}" -c postgres -- \
-    psql -X -q -d twenty -At -c "select string_agg(v.status, ',') from core.\"workflowVersion\" v join core.workflow w on w.id = v.\"coreWorkflowId\"
+    psql -X -q -d twenty -At -c "select string_agg(v.status::text, ',') from core.\"workflowVersion\" v join core.workflow w on w.id = v.\"coreWorkflowId\"
       join core.\"userWorkspace\" uw on uw.\"workspaceId\" = v.\"workspaceId\" join core.\"user\" u on u.id = uw.\"userId\"
       where w.name = 'Create company when adding a new person' and u.email = '$EMAIL'" 2>&1)
   case "$N" in

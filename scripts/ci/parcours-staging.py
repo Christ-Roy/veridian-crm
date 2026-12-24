@@ -321,16 +321,17 @@ with sync_playwright() as p:
     connecte = (hote_final == DOMAINE or hote_final.endswith("." + DOMAINE)) and "/welcome" not in page.url and "/verify" not in page.url and "Continue with" not in corps
     controle("le lien connecte l'utilisateur", connecte, f"{page.url[:70]} | {corps[:90]!r}")
 
-    autre = nav.new_context(viewport={"width": 1400, "height": 900})
-    autre.on("request", note)
-    page2 = autre.new_page()
-    page2.set_default_navigation_timeout(180000)
-    page2.goto(lien, wait_until="domcontentloaded")
-    page2.wait_for_timeout(12000)
-    corps2 = page2.inner_text("body")
-    controle("le lien ne sert qu'une fois", "Settings" not in corps2, page2.url[:90])
-    controle("sans session : renvoi vers le Hub", (urlparse(page2.url).hostname.startswith("hub.") or urlparse(page2.url).hostname == os.environ.get("HUB_HOTE", "app.veridian.site")), page2.url[:90])
-    autre.close()
+    if not SESSION:  # lien à usage unique (rebond, emprunt) ; en session, le contrôle OIDC sans session le couvre
+        autre = nav.new_context(viewport={"width": 1400, "height": 900})
+        autre.on("request", note)
+        page2 = autre.new_page()
+        page2.set_default_navigation_timeout(180000)
+        page2.goto(lien, wait_until="domcontentloaded")
+        page2.wait_for_timeout(12000)
+        corps2 = page2.inner_text("body")
+        controle("le lien ne sert qu'une fois", "Settings" not in corps2, page2.url[:90])
+        controle("sans session : renvoi vers le Hub", (urlparse(page2.url).hostname.startswith("hub.") or urlparse(page2.url).hostname == os.environ.get("HUB_HOTE", "app.veridian.site")), page2.url[:90])
+        autre.close()
 
     racine = f"{urlparse(page.url).scheme}://{urlparse(page.url).netloc}"
     controle("aucune étape d'accueil à franchir", "/invite-team" not in page.url and "/create" not in page.url, page.url[:80])
