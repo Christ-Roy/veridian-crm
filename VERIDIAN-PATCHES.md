@@ -279,3 +279,25 @@ Patchs inline :
 Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (lues dans `nomad/jobs/crm` sous `HUB_MAIL_CRM_CLIENT_ID` / `HUB_MAIL_CRM_CLIENT_SECRET`, compte de service plateforme `crm-mail`, portée `mail:envoi`, créé par le Hub). Absentes : « pas disponible », rien d'autre ne change.
 
 Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (34).
+
+## Relais SMTP de Google refusé aux comptes d'utilisateurs (24/12/2026, parente)
+
+Le relais SMTP de Google Workspace reconnaît des adresses de sortie sans identifiant. Sans STARTTLS, `smtp-relay.gmail.com`
+n'annonce pas AUTH, et nodemailer n'en tente donc aucune (mesuré depuis le worker de prod) : un compte IMAP/SMTP réglé en
+sécurité « NONE » enverrait au nom du domaine depuis nos pods. Vu en prod sur prod-b16e289 : enregistrement accepté, seul
+Google coupait (421, IP non déclarée).
+
+| Fichier | Ce qui change | Test qui casse s'il disparaît |
+|---|---|---|
+| `core-modules/veridian-relais-google/utils/est-relais-smtp-google.util.ts` (neuf) | refus par le nom et par toute adresse qui résout vers le relais (CNAME, IP directe) ; fail-closed si le relais ne se résout pas | `est-relais-smtp-google.veridian.spec.ts` |
+| `imap-smtp-caldav-connection/services/imap-smtp-caldav-connection.service.ts` | refus à l'enregistrement (`validateAndTestConnectionParameters`), même test de connexion coupé | `patch-survival.sh`, parcours de prod (`parcours-node02.sh`) |
+| `messaging/.../smtp/providers/smtp-client.provider.ts` | refus à chaque ouverture du client SMTP (comptes enregistrés avant) | `patch-survival.sh` |
+
+## Refus d'exécution de code journalisés (24/12/2026, parente : « une tentative doit se voir »)
+
+Un déclencheur cron refusé par la liste blanche (ROB-235) était avalé sans journal. `logic-function-executor.service.ts`
+appelle `journaliserRefusCode` (neuf, `core-modules/veridian-code-refuse/`) dans `admitExecution`, là où naît le refus.
+La ligne `VERIDIAN_CODE_REFUSE workspace=… application=… logicFunction=… workflow=…` est comptée par l'alerte Loki
+`vrd-crm-code-refuse` (veridian-cluster/plateforme/alertes, une ligne suffit). Format gardé par
+`ligne-refus-code.veridian.spec.ts` (expression de l'alerte), appel gardé par `patch-survival.sh`. Bruit de fond mesuré
+en prod le 24/12 : 0 en une heure ; refus provoqué à 08:04 dans un espace de test.
