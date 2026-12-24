@@ -601,6 +601,41 @@ with sync_playwright() as p:
         refuse = re.search(r"cannot be used from the CRM|SMTP relay of Google", relais) is not None
         controle("relais SMTP de Google refusé à l'enregistrement d'un compte", refuse and not accepte, relais[:300])
 
+        # VER-267 (24/12/2026) : le dossier Mail d'une fiche montre une ligne par message, objet seul, jamais de corps.
+        # Deux lignes posées par l'API de l'espace d'épreuve (le flux réel Notifuse → Hub → liaisons est mesuré en prod à
+        # part), puis lues dans l'onglet Mail de la fiche, dans le navigateur.
+        cree = page.evaluate("""async () => {
+          const g = async (query, variables) => (await (await fetch('/graphql', {method: 'POST', credentials: 'include',
+            headers: {'content-type': 'application/json', 'x-twenty-session-cookie': '1'},
+            body: JSON.stringify({query, variables})})).json());
+          const p = await g('mutation($d:PersonCreateInput!){createPerson(data:$d){id}}',
+            {d: {name: {firstName: 'TEST', lastName: 'Dossier Mail'}, emails: {primaryEmail: 'e2e-mail@test.veridian.site'}}});
+          const id = p?.data?.createPerson?.id;
+          if (!id) return {erreur: JSON.stringify(p).slice(0, 300)};
+          const t = new Date().toISOString();
+          const m = await g('mutation($d:[EchangeMailCreateInput!]!){createEchangeMails(data:$d){id}}', {d: [
+            {objet: 'TEST VER-267 envoi', sens: 'ENVOYE', statut: 'OUVERT', survenuLe: t, personId: id, hubExtId: 'e2e:ver267:1'},
+            {objet: 'TEST VER-267 réponse', sens: 'RECU', survenuLe: t, personId: id, hubExtId: 'e2e:ver267:2'}]});
+          const champs = await g('{__type(name:"EchangeMail"){fields{name}}}', {});
+          return {id, mails: (m?.data?.createEchangeMails || []).length, erreur: m?.errors ? JSON.stringify(m.errors).slice(0, 300) : null,
+            champs: (champs?.data?.__type?.fields || []).map(f => f.name)};
+        }""")
+        sans_corps = not any(c in (cree.get("champs") or []) for c in ("corps", "body", "texte", "html", "contenu"))
+        lignes = []
+        if cree.get("id") and cree.get("mails") == 2:
+            page.goto(racine + "/object/person/" + cree["id"], wait_until="domcontentloaded")
+            attendre_rendu(page, 300)
+            try:
+                page.get_by_text(re.compile(r"^Mail$")).first.click(timeout=30000)
+                page.get_by_text("TEST VER-267 envoi").first.wait_for(timeout=30000)
+            except Exception:
+                pass
+            page.wait_for_timeout(2000)
+            page.screenshot(path=f"{OUT}/2c-dossier-mail.png")
+            lignes = [o for o in ("TEST VER-267 envoi", "TEST VER-267 réponse") if page.get_by_text(o).count() > 0]
+        controle("dossier Mail de la fiche : une ligne par message, objet sans corps",
+                 len(lignes) == 2 and sans_corps, f"{lignes} · sans corps : {sans_corps} · {cree.get('erreur') or ''}"[:300])
+
     if not EMPRUNT:  # rebond HMAC (staging) : révocation, déconnexion, domaine nu
         code, _ = signe("/api/hub/users/sync", {"hub_user_id": HUB_ID, "revoke_sessions": True})
         page.goto(racine + "/objects/people", wait_until="domcontentloaded")
