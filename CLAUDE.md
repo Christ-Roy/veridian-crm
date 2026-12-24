@@ -110,10 +110,10 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
 
 - **Image : par la CI** (`veridian-crm-ci.yaml`, nos runners) : `ghcr.io/christ-roy/veridian-crm:<branche>-<sha7>`. Relancer : `gh workflow run veridian-crm-ci.yaml --ref staging`.
 - **Ne déployer qu'un run vert EN ENTIER** : l'image se construit en parallèle des tests (24/11).
-- `[skip ci]` si le produit ne bouge pas : un push normal annule la CI en cours.
+- `[skip ci]` si le produit ne bouge pas (un push normal annule la CI en cours).
 - **k3s depuis le 23/12** (`deploy/k8s/`, chart `veridian-app`) : déployer = commit de `image.tag` dans
   `deploy/k8s/valeurs-prod.yaml` (main), sans `[skip ci]` : `deploy/k8s` seul ne lance pas la CI. Argo CD lit la branche
-  `deploiement` (`prod/`, `staging/`), écrite par `deploiement-k8s` seul (relance : `gh workflow run deploiement-k8s.yml`). Préprod : `deploiement-crm` écrit seul le tag de `valeurs-staging.yaml` (CI verte). Retour arrière : `deploy/k8s/RECETTE.md`.
+  `deploiement` (`prod/`, `staging/`), écrite par `deploiement-k8s` seul (`gh workflow run` pour relancer). Préprod : `deploiement-crm` écrit seul le tag de `valeurs-staging.yaml` (CI verte). Retour arrière : `deploy/k8s/RECETTE.md`.
 - **Nomad arrêté, jamais relancé à côté de k3s** (deux workers = chaque cron joué deux fois). `deploy/*.nomad.hcl` : archive du retour arrière.
 - **Prod :** base `twenty` par `crm-pg.bases.svc` (TLS vérifié), Redis du namespace, 2 serveurs sur 2 zones, worker unique ; la migration inscrit les crons.
 - **pg-saas :** budget 24 connexions (pool 8 serveur, 4 worker).
