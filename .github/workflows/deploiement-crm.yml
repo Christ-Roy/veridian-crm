@@ -217,6 +217,8 @@ jobs:
     concurrency:
       group: crm-staging
       cancel-in-progress: false
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       DEPOT: ${{ github.repository }}
@@ -233,10 +235,27 @@ jobs:
           gh api "repos/$DEPOT/contents/.github/scripts/hors-produit.regex?ref=$REF_WF" -q .content | base64 -d > /tmp/hors-produit.regex
           bash /tmp/resoudre.sh staging "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
 
-      # 23/12/2026 : crm-staging arrêté sur Nomad par l'infra ; il renaît sur k3s (deploy/k8s/valeurs-staging.yaml).
-      # Sans `id: servi`, la sortie servi reste vide : la promotion Dependabot attend qu'un staging k3s soit servi et éprouvé.
-      - name: "k3s : staging ne se déploie plus sur Nomad"
+      # Parente (24/12/2026) : la préprod k3s suit staging seule. Le tag résolu (garde anti-recul comprise) est commité dans
+      # deploy/k8s/valeurs-staging.yaml sur staging, [skip ci] (hors produit) ; Argo CD (crm-staging, branche staging) synchronise.
+      - name: "k3s : tag de staging écrit dans deploy/k8s/valeurs-staging.yaml"
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          echo "::notice::$TAG prête. Staging sur k3s : tag dans deploy/k8s/valeurs-staging.yaml une fois sa bascule faite."
+          set -euo pipefail
+          [[ "$TAG" =~ ^staging-[0-9a-f]{7}$ ]] || { echo "::error::tag résolu invalide : $TAG"; exit 1; }
+          entete="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.https://github.com/.extraheader="$entete" clone -q --depth 50 --branch staging "https://github.com/${DEPOT}.git" /tmp/valeurs
+          cd /tmp/valeurs
+          git config http.https://github.com/.extraheader "$entete"
+          git config user.name "veridian-crm-ci"
+          git config user.email "veridian-crm-ci@users.noreply.github.com"
+          for essai in 1 2 3 4 5; do
+            actuel=$(sed -nE 's/^image: \{ tag: "([^"]+)" \}.*/\1/p' deploy/k8s/valeurs-staging.yaml)
+            [ -n "$actuel" ] || { echo "::error::ligne image.tag introuvable dans valeurs-staging.yaml"; exit 1; }
+            if [ "$actuel" = "$TAG" ]; then echo "valeurs-staging.yaml porte déjà $TAG"; exit 0; fi
+            sed -i -E "s/^image: \{ tag: \"[^\"]+\" \}.*/image: { tag: \"$TAG\" }       # écrit par deploiement-crm (CI verte de staging)/" deploy/k8s/valeurs-staging.yaml
+            git commit -q -am "deploy(k8s) : staging sur $TAG (CI verte) [skip ci]"
+            if git push -q origin HEAD:staging; then echo "::notice::valeurs-staging.yaml : $actuel -> $TAG"; exit 0; fi
+            git reset -q --hard HEAD~1; git pull -q --rebase origin staging; sleep $((essai * 5))
+          done
+          echo "::error::push de valeurs-staging.yaml refusé 5 fois"; exit 1
