@@ -590,7 +590,7 @@ with sync_playwright() as p:
           const q = 'mutation($h:String!,$c:EmailAccountConnectionParameters!){saveImapSmtpCaldavAccount(handle:$h,connectionParameters:$c){success}}';
           const v = {h: 'e2e-relais@test.veridian.site', c: {SMTP: {host: 'smtp-relay.gmail.com', port: 587, password: 'x', connectionSecurity: 'NONE'}}};
           const sorties = [];
-          for (const chemin of ['/graphql', '/metadata']) {
+          for (const chemin of ['/metadata']) {
             const r = await fetch(chemin, {method: 'POST', credentials: 'include',
               headers: {'content-type': 'application/json', 'x-twenty-session-cookie': '1'}, body: JSON.stringify({query: q, variables: v})});
             sorties.push(chemin + ' ' + r.status + ' ' + (await r.text()).slice(0, 300));

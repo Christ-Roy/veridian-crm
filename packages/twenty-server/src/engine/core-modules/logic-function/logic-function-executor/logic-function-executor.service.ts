@@ -62,6 +62,7 @@ import { UsageOperationType } from 'src/engine/core-modules/usage/enums/usage-op
 import { UsageResourceType } from 'src/engine/core-modules/usage/enums/usage-resource-type.enum';
 import { type UsageSpenders } from 'src/engine/core-modules/usage/types/usage-spenders.type';
 import { resolveWorkspaceMemberIdForUser } from 'src/engine/core-modules/user/utils/resolve-workspace-member-id-for-user.util';
+import { journaliserRefusCode } from 'src/engine/core-modules/veridian-code-refuse/utils/ligne-refus-code.util';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
 import { LogicFunctionExecutionMode } from 'src/engine/metadata-modules/logic-function/logic-function.entity';
@@ -287,9 +288,12 @@ export class LogicFunctionExecutorService {
     ) {
       // Veridian (24/12/2026, parente) : un refus se voit. Le déclencheur cron l'avale sans journal ; cette ligne,
       // de signature fixe, est comptée par une alerte Loki (VERIDIAN_CODE_REFUSE).
-      this.logger.warn(
-        `VERIDIAN_CODE_REFUSE workspace=${workspaceId} application=${flatApplication.universalIdentifier} logicFunction=${spenders.logicFunctionId ?? 'étape-code'} workflow=${spenders.workflowId ?? '-'}`,
-      );
+      journaliserRefusCode({
+        workspaceId,
+        applicationUniversalIdentifier: flatApplication.universalIdentifier,
+        logicFunctionId: spenders.logicFunctionId,
+        workflowId: spenders.workflowId,
+      });
 
       throw new LogicFunctionException(
         `Application ${flatApplication.universalIdentifier} is not allowed to run code in this workspace`,
