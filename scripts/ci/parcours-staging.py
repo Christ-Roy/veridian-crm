@@ -604,7 +604,8 @@ with sync_playwright() as p:
         # VER-267 (24/12/2026) : le dossier Mail d'une fiche montre une ligne par message, objet seul, jamais de corps.
         # Deux lignes posées par l'API de l'espace d'épreuve (le flux réel Notifuse → Hub → liaisons est mesuré en prod à
         # part), puis lues dans l'onglet Mail de la fiche, dans le navigateur.
-        cree = page.evaluate("""async () => {
+        # Sabotage (PARCOURS_SABOTAGE_MAIL=1) : une ligne en moins, le contrôle doit tomber.
+        cree = page.evaluate("""async (SABOTAGE) => {
           const g = async (query, variables) => (await (await fetch('/graphql', {method: 'POST', credentials: 'include',
             headers: {'content-type': 'application/json', 'x-twenty-session-cookie': '1'},
             body: JSON.stringify({query, variables})})).json());
@@ -615,25 +616,38 @@ with sync_playwright() as p:
           const t = new Date().toISOString();
           const m = await g('mutation($d:[EchangeMailCreateInput!]!){createEchangeMails(data:$d){id}}', {d: [
             {objet: 'TEST VER-267 envoi', sens: 'ENVOYE', statut: 'OUVERT', survenuLe: t, personId: id, hubExtId: 'e2e:ver267:1'},
-            {objet: 'TEST VER-267 réponse', sens: 'RECU', survenuLe: t, personId: id, hubExtId: 'e2e:ver267:2'}]});
+            {objet: 'TEST VER-267 réponse', sens: 'RECU', survenuLe: t, personId: id, hubExtId: 'e2e:ver267:2'}].slice(0, SABOTAGE ? 1 : 2)});
           const champs = await g('{__type(name:"EchangeMail"){fields{name}}}', {});
           return {id, mails: (m?.data?.createEchangeMails || []).length, erreur: m?.errors ? JSON.stringify(m.errors).slice(0, 300) : null,
             champs: (champs?.data?.__type?.fields || []).map(f => f.name)};
-        }""")
+        }""", os.environ.get("PARCOURS_SABOTAGE_MAIL") == "1")
         sans_corps = not any(c in (cree.get("champs") or []) for c in ("corps", "body", "texte", "html", "contenu"))
         lignes = []
-        if cree.get("id") and cree.get("mails") == 2:
+        onglet_visible = False
+        if cree.get("id") and cree.get("mails"):
             page.goto(racine + "/object/person/" + cree["id"], wait_until="domcontentloaded")
             attendre_rendu(page, 300)
-            try:
-                page.get_by_text(re.compile(r"^Mail$")).first.click(timeout=30000)
-                page.get_by_text("TEST VER-267 envoi").first.wait_for(timeout=30000)
-            except Exception:
-                pass
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(3000)
+            # L'onglet se lit dans la barre d'onglets (au-dessus de la zone de droite), jamais le champ « Mail » du panneau
+            # de gauche, qui montre lui aussi les objets en pastilles (faux vert du 24/12/2026).
+            def a_droite(loc, y_max=None):
+                # Zone de droite de la fiche (x > 560 sur 1400) ; la barre d'onglets est en haut (y < 110).
+                vus = []
+                for i in range(loc.count()):
+                    boite = loc.nth(i).bounding_box()
+                    if boite and boite["x"] > 560 and (y_max is None or boite["y"] < y_max) and loc.nth(i).is_visible():
+                        vus.append(loc.nth(i))
+                return vus
+            onglets = a_droite(page.get_by_text("Mail", exact=True), y_max=110)
+            onglet_visible = bool(onglets)
+            if onglet_visible:
+                onglets[0].click(timeout=15000)
+                page.wait_for_timeout(4000)
             page.screenshot(path=f"{OUT}/2c-dossier-mail.png")
-            lignes = [o for o in ("TEST VER-267 envoi", "TEST VER-267 réponse") if page.get_by_text(o).count() > 0]
-        controle("dossier Mail de la fiche : une ligne par message, objet sans corps",
+            entetes = a_droite(page.get_by_text("Sens", exact=True))
+            lignes = [o for o in ("TEST VER-267 envoi", "TEST VER-267 réponse") if a_droite(page.get_by_text(o, exact=True))] if entetes else []
+        controle("dossier Mail : onglet visible à côté d'Appels et SMS, sans le menu More", onglet_visible)
+        controle("dossier Mail de la fiche : une ligne par message dans l'onglet, objet sans corps",
                  len(lignes) == 2 and sans_corps, f"{lignes} · sans corps : {sans_corps} · {cree.get('erreur') or ''}"[:300])
 
     if not EMPRUNT:  # rebond HMAC (staging) : révocation, déconnexion, domaine nu
