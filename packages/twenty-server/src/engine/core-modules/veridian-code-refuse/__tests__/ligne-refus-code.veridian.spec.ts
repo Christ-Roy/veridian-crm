@@ -2,7 +2,7 @@ import { ligneRefusCode } from 'src/engine/core-modules/veridian-code-refuse/uti
 
 // Même expression que l'alerte Loki vrd-crm-code-refuse (veridian-securite.yaml), groupes nommés à la façon JavaScript.
 const ALERTE =
-  /VERIDIAN_CODE_REFUSE workspace=(?<espace>[^ "]+) application=(?<application>[^ "]+) logicFunction=(?<fonction>[^ "]+) workflow=(?<automatisation>[^ "]+)/;
+  /VERIDIAN_CODE_REFUSE workspace=(?<espace>[^ "]+) application=(?<application>[^ "]+) logicFunction=(?<fonction>[^ "]+) workflow=(?<automatisation>[0-9A-Za-z-]+)/;
 
 describe('ligneRefusCode (Veridian, 24/12/2026)', () => {
   it('une fonction déclenchée : les quatre champs sont lus par l’alerte', () => {
