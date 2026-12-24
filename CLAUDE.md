@@ -101,7 +101,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
 | `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12), code 1 avant correctif |
 
-Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `parcours-node02.sh <dossier>` (HMAC coupé en prod : portage OIDC en cours) ; écrans : `recette-ecrans.py` (lien d'emprunt par stdin).
+Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `parcours-node02.sh <dossier>` (compte e2e marqué, session d'épreuve du Hub, OIDC, naissance, 0 sonnerie).
 
 Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` avant les specs serveur. Session : `POST /metadata`, `credentials: 'include'`,
 `x-twenty-session-cookie: 1`.
