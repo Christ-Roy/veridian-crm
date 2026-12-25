@@ -1,7 +1,7 @@
 # Staging (job Nomad `crm-staging`) : crm.staging.veridian.site, privé au tailnet. Sous Nomad, la base était un
 # Postgres co-localisé ; ici, une petite grappe CloudNativePG posée par la session infra, lue sous crm-staging-pg.bases.svc.
 environnement: staging
-image: { tag: "staging-aa9a5d4" }       # écrit par deploiement-crm (CI verte de staging)
+image: { tag: "staging-ccc1e98" }       # écrit par deploiement-crm (CI verte de staging)
 
 composants:
   crm:
