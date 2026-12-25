@@ -116,7 +116,7 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
   `deploiement` (`prod/`, `staging/`), écrite par `deploiement-k8s` seul (`gh workflow run` pour relancer). Préprod : `deploiement-crm` écrit seul le tag de `valeurs-staging.yaml` (CI verte). Retour arrière : `deploy/k8s/RECETTE.md`.
 - **Nomad arrêté, jamais relancé à côté de k3s** (deux workers = chaque cron joué deux fois). `deploy/*.nomad.hcl` : archive du retour arrière.
 - **Prod :** base `twenty` par `crm-pg.bases.svc` (TLS vérifié), Redis du namespace, 2 serveurs sur 2 zones, worker unique ; la migration inscrit les crons.
-- **pg-saas :** 2 pools par processus, plafond 16 serveur, 8 worker ; pic du 25/12 : 7 par processus, 18 sur 300
+- **pg-saas :** 2 pools par processus, plafond 16 serveur, 8 worker ; pic du 25/12 : 12 par serveur, 25 sur 300
 - **Piège :** `TRUST_PROXY` inclut `100.64.0.0/10` (tailnet), sinon boucle de connexion.
 - **Piège IA :** après `VERIDIAN_AI_DISABLED`, `scripts/ci/invalider-cache-roles.sh <job>` (cache figé).
 - Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.
