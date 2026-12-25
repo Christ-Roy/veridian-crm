@@ -92,22 +92,26 @@ saboter "by-email : identité illisible ignorée" "$C" "hubUserId ? !isUuid(hubU
 saboter "adresse prouvée supposée au rattachement" "$C" "      hubUserId,
       email,
       emailProven: request.body?.email_proven === true,
+      locale: localeDuHub(request.body?.locale),
     });
 
     if (result.status === 'workspace_not_found')" "      hubUserId,
       email,
       emailProven: true,
+      locale: localeDuHub(request.body?.locale),
     });
 
     if (result.status === 'workspace_not_found')"
 saboter "adresse prouvée supposée à la synchro" "$C" "      hubUserId,
       email,
       emailProven: request.body?.email_proven === true,
+      locale: localeDuHub(request.body?.locale),
     });
 
     if (result.status !== 'ok')" "      hubUserId,
       email,
       emailProven: true,
+      locale: localeDuHub(request.body?.locale),
     });
 
     if (result.status !== 'ok')"
