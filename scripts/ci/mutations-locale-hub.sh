@@ -55,6 +55,8 @@ saboter "5. l'emprunt change la langue du client" "$SERVICE" "    if (!emprunt) 
 saboter "6. la poussée du compte ignore la langue" "$SERVICE" "    await this.appliquerLocale(user.id, locale);
 
     if (name === undefined) {" "    if (name === undefined) {"
+saboter "8. le cache des membres garde l'ancienne langue" "$SERVICE" "invalidateAndRecompute(workspaceId, [
+        'flatWorkspaceMemberMaps'," "invalidateAndRecompute(workspaceId, ["
 saboter "7. la forme régionale n'est plus ramenée à sa langue" "$UTIL" ".split(/[-_]/)[0];" ";"
 
 [ "$rate" -eq 0 ] && { echo "CONFORME : la langue du Hub se pose partout, fr par défaut, jamais sous emprunt"; exit 0; }

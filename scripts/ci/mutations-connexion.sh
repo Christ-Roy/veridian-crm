@@ -53,7 +53,8 @@ saboter "5. espace demandé suspendu ouvert" "$S" "if (isMagicLinkRefusedForSusp
 saboter "6. revoke_sessions sans effet" "$S" 'if (revokeSessions === true) {' 'if (false as boolean) {'
 saboter "retrait : fiche laissée" "$S" "this.updateMemberRecord(workspace, userId, 'softDelete');" 'undefined;'
 saboter "retrait : appartenance laissée" "$S" 'if (userWorkspaceId) {' 'if (false as boolean) {'
-saboter "retrait : cache des membres figé" "$S" "'flatWorkspaceMemberMaps'," ''
+saboter "retrait : cache des membres figé" "$S" "invalidateAndRecompute(workspace.id, [
+      'flatWorkspaceMemberMaps'," "invalidateAndRecompute(workspace.id, ["
 saboter "retrait : espace sans schéma bloquant" "$S" 'if (!isWorkspaceProvisioned(workspace)) {' 'if (false as boolean) {'
 saboter "retour : fiche non restaurée" "$S" "await this.updateMemberRecord(workspace, known.id, 'restore', known.email);" ''
 saboter "boucle : garde retirée" "$N" 'if (url === navigatingToUrl) {' 'if (false as boolean) {'
