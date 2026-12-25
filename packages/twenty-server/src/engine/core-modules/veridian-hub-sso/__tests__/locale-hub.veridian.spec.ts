@@ -159,8 +159,8 @@ const monter = ({ localeCompte = 'fr-FR', localeEspace = 'fr-FR' } = {}) => {
     },
     {},
     {
-      invalidateAndRecompute: jest.fn(async (id: string) => {
-        fil.push(`cache ${id}`);
+      invalidateAndRecompute: jest.fn(async (id: string, cles: string[]) => {
+        fil.push(`cache ${id} ${cles.join(',')}`);
       }),
     },
     { forgetRole: jest.fn() },
@@ -203,7 +203,7 @@ describe('langue du Hub sur le compte, les appartenances et les membres', () => 
       'compte jean {"locale":"en"}',
       'appartenance uw-jean en',
       'fiche jean {"locale":"en"}',
-      'cache ws',
+      'cache ws flatWorkspaceMemberMaps',
     ]);
   });
 
@@ -218,7 +218,7 @@ describe('langue du Hub sur le compte, les appartenances et les membres', () => 
     const { service, fil } = monter({ localeEspace: 'en' });
 
     await service.syncUser({ hubUserId: JEAN, locale: 'fr-FR' });
-    expect(fil).toEqual(['appartenance uw-jean fr-FR', 'fiche jean {"locale":"fr-FR"}', 'cache ws']);
+    expect(fil).toEqual(['appartenance uw-jean fr-FR', 'fiche jean {"locale":"fr-FR"}', 'cache ws flatWorkspaceMemberMaps']);
   });
 
   it('une poussée sans langue ne touche pas la langue', async () => {
