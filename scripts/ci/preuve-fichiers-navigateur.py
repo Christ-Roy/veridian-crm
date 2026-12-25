@@ -85,6 +85,8 @@ def main():
             page.wait_for_timeout(2000)
             for chemin in fichiers_essai():
                 bouton = page.get_by_text(re.compile(r"^(Add file|Ajouter un fichier)$")).locator("visible=true")
+                if not bouton.count():
+                    bouton = page.locator("button:has(svg.tabler-icon-plus)").locator("visible=true")
                 with page.expect_file_chooser(timeout=30000) as choix:
                     bouton.first.click(timeout=30000)
                 choix.value.set_files(chemin)
