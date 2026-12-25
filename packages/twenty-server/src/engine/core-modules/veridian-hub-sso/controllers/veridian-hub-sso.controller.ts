@@ -42,6 +42,7 @@ import {
   parseHubOrganisations,
 } from 'src/engine/core-modules/veridian-hub-sso/utils/parse-hub-organisations.util';
 import { parseHubOrganisation } from 'src/engine/core-modules/veridian-hub-sso/utils/parse-hub-organisation.util';
+import { localeDuHub } from 'src/engine/core-modules/veridian-hub-sso/utils/locale-du-hub.util';
 import {
   isRebondCoupe,
   parseHubEmprunt,
@@ -332,6 +333,7 @@ export class VeridianHubSsoController {
         next,
         request.body?.email_proven === true,
         marqueEmprunt,
+        localeDuHub(request.body?.locale),
       );
 
       if (magicLinkUrl === WORKSPACE_SUSPENDED_LINK) {
@@ -522,6 +524,7 @@ export class VeridianHubSsoController {
       hubUserId,
       plan,
       emailProven: request.body?.email_proven === true,
+      locale: localeDuHub(request.body?.locale ?? metadata?.locale),
     });
 
     if (result.status !== 'ok') {
@@ -670,6 +673,7 @@ export class VeridianHubSsoController {
       hubUserId,
       email,
       emailProven: request.body?.email_proven === true,
+      locale: localeDuHub(request.body?.locale),
     });
 
     if (result.status !== 'ok') {
@@ -838,6 +842,7 @@ export class VeridianHubSsoController {
       hubUserId,
       email,
       emailProven: request.body?.email_proven === true,
+      locale: localeDuHub(request.body?.locale),
     });
 
     if (result.status === 'workspace_not_found') {
@@ -946,6 +951,7 @@ export class VeridianHubSsoController {
       name,
       deleted,
       revokeSessions,
+      locale: localeDuHub(request.body?.locale),
     });
 
     if (outcome !== 'synced') {

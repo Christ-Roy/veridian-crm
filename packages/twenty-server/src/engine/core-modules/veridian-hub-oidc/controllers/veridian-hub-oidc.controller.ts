@@ -36,6 +36,7 @@ import { VeridianDelegationService } from 'src/engine/core-modules/veridian-dele
 import { parseHubGrants } from 'src/engine/core-modules/veridian-delegation/utils/parse-hub-grants.util';
 import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 import { PublicEndpointGuard } from 'src/engine/guards/public-endpoint.guard';
+import { localeDuHub } from 'src/engine/core-modules/veridian-hub-sso/utils/locale-du-hub.util';
 
 type TransactionPayload = {
   state: string;
@@ -276,6 +277,7 @@ export class VeridianHubOidcController {
       emailProven,
       next: transaction.next,
       orgsCount: orgs.length,
+      locale: localeDuHub(claims.claims.locale),
     });
 
     switch (outcome.kind) {

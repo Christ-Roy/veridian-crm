@@ -5,6 +5,7 @@ import {
   VeridianHubSsoService,
   WORKSPACE_SUSPENDED_LINK,
 } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-sso.service';
+import { type VeridianLocale } from 'src/engine/core-modules/veridian-hub-sso/utils/locale-du-hub.util';
 
 export type HubOidcSessionOutcome =
   | { kind: 'redirect'; url: string }
@@ -27,12 +28,14 @@ export class VeridianHubOidcSessionService {
     emailProven,
     next,
     orgsCount,
+    locale,
   }: {
     hubUserId: string;
     email: string;
     emailProven: boolean;
     next: string | undefined;
     orgsCount: number;
+    locale?: VeridianLocale;
   }): Promise<HubOidcSessionOutcome> {
     // L'id_token ne porte ni la version du rôle ni les délégations que le rebond transmet : la synchro des rôles
     // reste au rebond jusqu'à ce que le Hub les ajoute (écart signalé, VER-275).
@@ -46,6 +49,8 @@ export class VeridianHubOidcSessionService {
         email,
         next,
         emailProven,
+        undefined,
+        locale,
       );
 
       if (url === WORKSPACE_SUSPENDED_LINK) {

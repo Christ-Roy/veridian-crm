@@ -68,6 +68,10 @@ import {
   hubWorkspaceSubdomainCandidates,
   firstFreeHubWorkspaceSubdomain,
 } from 'src/engine/core-modules/veridian-hub-sso/utils/hub-workspace-subdomain.util';
+import {
+  LOCALE_PAR_DEFAUT_HUB,
+  type VeridianLocale,
+} from 'src/engine/core-modules/veridian-hub-sso/utils/locale-du-hub.util';
 
 const RATE_LIMIT_PER_MINUTE = 10;
 const ONE_MINUTE_MS = 60 * 1000;
@@ -307,6 +311,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     next?: unknown,
     emailProven = false,
     emprunt?: VeridianEmpruntMarque,
+    locale?: VeridianLocale,
   ): Promise<string | null | typeof WORKSPACE_SUSPENDED_LINK> {
     await this.throttlerService.tokenBucketThrottleOrThrow(
       `veridian-hub-sso:issue-magic-link:${hubUserId}`,
@@ -319,6 +324,11 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
 
     if (!user || user.disabled) {
       return null;
+    }
+
+    // Sous emprunt, la session est celle du client : sa langue ne bouge pas.
+    if (!emprunt) {
+      await this.appliquerLocale(user.id, locale);
     }
 
     const ownNext = parseOwnUrl(
@@ -470,7 +480,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     await this.onboardingService.setOnboardingBookCallPending(step);
   }
 
-  private newUserPayload(rawEmail: string) {
+  private newUserPayload(rawEmail: string, locale?: VeridianLocale) {
     const email = rawEmail.toLowerCase();
 
     return {
@@ -480,8 +490,56 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
         firstName: email.split('@')[0],
         lastName: '',
         isEmailVerified: true,
+        locale: locale ?? LOCALE_PAR_DEFAUT_HUB,
       },
     };
+  }
+
+  // Langue du Hub (25/12/2026) : le Hub en est la source. Posée sur le compte (défaut des espaces à venir), sur
+  // chaque appartenance (lue par le serveur) et sur chaque membre (lue par le front), seulement si elle diffère.
+  async appliquerLocale(userId: string, locale: VeridianLocale | undefined) {
+    if (!locale) {
+      return;
+    }
+
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+
+    if (!user) {
+      return;
+    }
+
+    const memberships = await this.userWorkspaceRepository.find({
+      where: { userId },
+    });
+    const aChanger = memberships.filter(
+      (membership) => membership.locale !== locale,
+    );
+
+    if (user.locale === locale && aChanger.length === 0) {
+      return;
+    }
+
+    if (user.locale !== locale) {
+      await this.userRepository.update(userId, { locale });
+      await this.coreEntityCacheService.invalidate('user', userId);
+    }
+
+    for (const membership of aChanger) {
+      await this.userWorkspaceService.updateUserWorkspaceLocaleForUserWorkspace({
+        locale,
+        userWorkspaceId: membership.id,
+      });
+    }
+
+    await this.writeMemberRecords(userId, { locale });
+
+    for (const workspaceId of new Set(
+      memberships.map((membership) => membership.workspaceId),
+    )) {
+      await this.workspaceCacheService.invalidateAndRecompute(workspaceId, [
+        'flatWorkspaceMemberMaps',
+      ]);
+    }
   }
 
   private async findTenant(tenantId: string) {
@@ -553,6 +611,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     hubUserId,
     plan,
     emailProven,
+    locale,
   }: {
     tenantId: string;
     ownerEmail: string;
@@ -560,6 +619,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     hubUserId: string;
     plan: string;
     emailProven: boolean;
+    locale?: VeridianLocale;
   }): Promise<ProvisionResult> {
     const existing = await this.findTenant(tenantId);
 
@@ -601,7 +661,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
         await this.signInUpService.signUpOnNewWorkspace(
           known
             ? { type: 'existingUser', existingUser: known }
-            : this.newUserPayload(ownerEmail),
+            : this.newUserPayload(ownerEmail, locale),
           {
             displayName: workspaceName,
             subdomain: await this.freeHubWorkspaceSubdomain(
@@ -616,6 +676,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
       }
 
       await this.applyServerAdminFlag(user, hubUserId);
+      await this.appliquerLocale(user.id, locale);
 
       const activated = await this.workspaceService.activateWorkspace(
         fromUserEntityToFlat(user),
@@ -669,11 +730,13 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     hubUserId,
     email,
     emailProven,
+    locale,
   }: {
     workspaceId: string;
     hubUserId: string;
     email: string;
     emailProven: boolean;
+    locale?: VeridianLocale;
   }): Promise<
     | {
         status:
@@ -723,13 +786,15 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
       workspace,
       userData: known
         ? { type: 'existingUser', existingUser: known }
-        : this.newUserPayload(email),
+        : this.newUserPayload(email, locale),
     });
 
     if (!known) {
       await this.bindHubUser(user.id, hubUserId);
       await this.applyServerAdminFlag(user, hubUserId);
     }
+
+    await this.appliquerLocale(user.id, locale);
 
     if (!alreadyMember) {
       await this.veridianHubRoleService.forgetRole(workspace.id, user.id);
@@ -850,12 +915,14 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     name,
     deleted,
     revokeSessions,
+    locale,
   }: {
     hubUserId: string;
     email?: string;
     name?: string;
     deleted?: boolean;
     revokeSessions?: boolean;
+    locale?: VeridianLocale;
   }): Promise<'synced' | 'user_not_in_app' | 'email_conflict'> {
     const user = await this.findUserByHubUserId(hubUserId);
 
@@ -885,6 +952,8 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
       });
     }
 
+    await this.appliquerLocale(user.id, locale);
+
     if (name === undefined) {
       return 'synced';
     }
@@ -901,7 +970,9 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
 
   private async writeMemberRecords(
     userId: string,
-    fields: Partial<Pick<WorkspaceMemberWorkspaceEntity, 'name' | 'userEmail'>>,
+    fields: Partial<
+      Pick<WorkspaceMemberWorkspaceEntity, 'name' | 'userEmail' | 'locale'>
+    >,
   ) {
     // The record of someone who left follows too: natively it still holds its email against the next comer.
     const memberships = await this.userWorkspaceRepository.find({

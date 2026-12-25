@@ -301,3 +301,14 @@ La ligne `VERIDIAN_CODE_REFUSE workspace=… application=… logicFunction=… w
 `vrd-crm-code-refuse` (veridian-cluster/plateforme/alertes, une ligne suffit). Format gardé par
 `ligne-refus-code.veridian.spec.ts` (expression de l'alerte), appel gardé par `patch-survival.sh`. Bruit de fond mesuré
 en prod le 24/12 : 0 en une heure ; refus provoqué à 08:04 dans un espace de test.
+
+## Langue du Hub (25/12/2026, Robert : « apps multilingues » ; format fixé par le Hub)
+
+Mesuré en prod le 25/12 : les 16 comptes nés en `en` (défaut natif de `sign-in-up.service.ts`), donc des clients français
+voyaient l'anglais. Code neuf `veridian-hub-sso/utils/locale-du-hub.util.ts` : étiquette BCP 47 ramenée à sa langue
+(`fr`, `fr-FR` → `fr-FR`), inconnue → rien. `veridian-hub-sso.service.ts` : un compte neuf naît dans la langue reçue, `fr-FR`
+sans elle ; `appliquerLocale` pose une langue reçue sur le compte, chaque `userWorkspace` (lu par le serveur) et chaque
+`workspaceMember` (lu par le front), seulement si elle diffère ; jamais sous emprunt. Entrées : provisioning (`locale`,
+ou `metadata.locale`), rattachement, `users/sync`, rebond (`locale` du corps) et OIDC (claim `locale`, portée `profile`).
+Sans langue reçue, un compte existant garde la sienne. Le Hub fait foi : un choix fait dans le CRM revient à celui du Hub à
+la connexion suivante. Gardé par `locale-hub.veridian.spec.ts` et `mutations-locale-hub.sh` (7 sabotages, 25/12).
