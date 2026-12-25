@@ -21,6 +21,7 @@ import { FileUploadTokenJwtPayload } from 'src/engine/core-modules/auth/types/fi
 import { JwtTokenTypeEnum } from 'src/engine/core-modules/auth/types/jwt-token-type.enum';
 import { JwtWrapperService } from 'src/engine/core-modules/jwt/services/jwt-wrapper.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { VeridianFileHostService } from 'src/engine/core-modules/veridian-file-host/services/veridian-file-host.service';
 
 const DIRECT_UPLOAD_CONTENT_TYPE = 'application/octet-stream';
 
@@ -40,6 +41,7 @@ export class FileUploadTargetService {
     private readonly fileStorageService: FileStorageService,
     private readonly jwtWrapperService: JwtWrapperService,
     private readonly twentyConfigService: TwentyConfigService,
+    private readonly veridianFileHostService: VeridianFileHostService,
   ) {}
 
   async buildUploadTarget({
@@ -116,11 +118,12 @@ export class FileUploadTargetService {
       expiresIn: expiresInSeconds,
     });
 
-    const serverUrl = this.twentyConfigService.get('SERVER_URL');
+    const origine =
+      await this.veridianFileHostService.origineDeLEspace(workspaceId);
 
     return {
       fileId,
-      uploadUrl: `${serverUrl}/${ApiPath.FileUpload}/${fileId}?token=${token}`,
+      uploadUrl: `${origine}/${ApiPath.FileUpload}/${fileId}?token=${token}`,
       contentType: DIRECT_UPLOAD_CONTENT_TYPE,
       expiresAt,
     };

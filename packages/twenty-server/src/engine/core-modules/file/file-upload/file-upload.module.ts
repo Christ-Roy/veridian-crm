@@ -17,10 +17,12 @@ import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.ent
 import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/field-metadata.entity';
 import { PermissionsModule } from 'src/engine/permissions/permissions.module';
 import { provideWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/provide-workspace-scoped-repository';
+import { VeridianFileHostModule } from 'src/engine/core-modules/veridian-file-host/veridian-file-host.module';
 
 @Module({
   imports: [
     JwtModule,
+    VeridianFileHostModule,
     TypeOrmModule.forFeature([
       FileEntity,
       ApplicationEntity,

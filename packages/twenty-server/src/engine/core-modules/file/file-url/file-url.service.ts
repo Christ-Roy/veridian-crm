@@ -8,6 +8,7 @@ import { FileTokenJwtPayload } from 'src/engine/core-modules/auth/types/file-tok
 import { JwtTokenTypeEnum } from 'src/engine/core-modules/auth/types/jwt-token-type.enum';
 import { JwtWrapperService } from 'src/engine/core-modules/jwt/services/jwt-wrapper.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { VeridianFileHostService } from 'src/engine/core-modules/veridian-file-host/services/veridian-file-host.service';
 import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 
 @Injectable()
@@ -17,6 +18,7 @@ export class FileUrlService {
   constructor(
     private readonly jwtWrapperService: JwtWrapperService,
     private readonly twentyConfigService: TwentyConfigService,
+    private readonly veridianFileHostService: VeridianFileHostService,
   ) {}
 
   async signWorkspaceLogoUrl(
@@ -106,9 +108,10 @@ export class FileUrlService {
       expiresIn: this.twentyConfigService.get('FILE_TOKEN_EXPIRES_IN'),
     });
 
-    const serverUrl = this.twentyConfigService.get('SERVER_URL');
+    const origine =
+      await this.veridianFileHostService.origineDeLEspace(workspaceId);
 
-    return `${serverUrl}/file/${fileFolder}/${fileId}?token=${token}`;
+    return `${origine}/file/${fileFolder}/${fileId}?token=${token}`;
   }
 
   getLegacyWorkspaceMemberAvatarUrl({
