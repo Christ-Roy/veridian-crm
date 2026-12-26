@@ -19,7 +19,7 @@ composants:
     utilisateur: 1000                 # node (Dockerfile, étape twenty-server : USER 1000)
     groupe: 1000
     ports: { http: 3000 }
-    ressources: { cpu: 500m, memoire: 1088Mi, memoireMax: 1800Mi }
+    ressources: { cpu: 250m, memoire: 1088Mi, memoireMax: 1800Mi }   # réservation, pas de plafond : p95 80 à 250m sur 2 jours (infra, 24/12)
     tmpfs: { /tmp: 1Gi, /home/node: 64Mi }
     videAvantArret: 30                # shutdown_delay du job : Traefik retire l'exemplaire avant qu'il s'arrête
     stableApres: 30                   # min_healthy_time

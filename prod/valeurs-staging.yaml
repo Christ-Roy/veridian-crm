@@ -1,10 +1,11 @@
 # Staging (job Nomad `crm-staging`) : crm.staging.veridian.site, privé au tailnet. Sous Nomad, la base était un
 # Postgres co-localisé ; ici, une petite grappe CloudNativePG posée par la session infra, lue sous crm-staging-pg.bases.svc.
 environnement: staging
-image: { tag: "staging-592841c" }       # image servie par Nomad le 23/12/2026 ; la CI réécrira ce tag
+image: { tag: "staging-aa9a5d4" }       # écrit par deploiement-crm (CI verte de staging)
 
 composants:
   crm:
+    placement: { role: lot }   # infra (24/12) : rise ou node02, jamais une machine de production
     replicas: 1
     ressources: { cpu: 200m, memoire: 900Mi, memoireMax: 2048Mi }
     secrets: [crm-staging-app]
@@ -45,6 +46,7 @@ composants:
         interne: true
 
   worker:
+    placement: { role: lot }
     ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
     envSecret:
       APP_SECRET: { secret: crm-staging-app }
@@ -61,6 +63,7 @@ composants:
       <<: *env
 
   migrer:
+    placement: { role: lot }
     secrets: [crm-staging-app]
     envSecret: *secrets
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
@@ -68,6 +71,7 @@ composants:
       <<: *env
 
   redis:
+    placement: { role: lot }   # volume local-path sur rise-01, déjà role-lot : ne bouge pas
     ressources: { cpu: 50m, memoire: 64Mi, memoireMax: 256Mi }
     envSecret:
       REDIS_PASSWORD: { secret: crm-staging-app }
