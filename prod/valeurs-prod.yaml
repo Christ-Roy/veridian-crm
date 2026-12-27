@@ -47,6 +47,8 @@ composants:
         middlewares: [compression, cache-immuable, nouvel-essai]
 
   worker:
+    replicas: 2                          # preuve-deux-workers.py, préprod du 27/12 : 792 jobs, aucun double hors kill -9
+    placement: { zonesStrictes: true }
     # Le worker du job Nomad ne recevait que ces secrets : pas de clé du Hub ni de l'OIDC.
     envSecret:
       APP_SECRET: { secret: crm-app }

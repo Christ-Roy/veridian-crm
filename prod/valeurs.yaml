@@ -74,6 +74,7 @@ composants:
     groupe: 1000
     args: [yarn, worker:prod]         # l'entrypoint de l'image reste : il saute la migration (DISABLE_DB_MIGRATIONS)
     ressources: { cpu: 300m, memoire: 912Mi, memoireMax: 1600Mi }
+    arretMax: 120                     # le worker finit ses jobs en cours avant de sortir
     tmpfs: { /tmp: 2Gi, /home/node: 128Mi }   # couches des fonctions logiques (21 Mo le 23/12), .yarn
     stableApres: 30
     env:
