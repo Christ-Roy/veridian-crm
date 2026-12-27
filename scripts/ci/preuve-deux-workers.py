@@ -263,8 +263,9 @@ class Essai:
             else:
                 raise ta.Echec("le tunnel ne joint pas le récepteur en 90 s", 2)
             ta._attendre_dns(urlparse(url).hostname)
+            role = next(r["id"] for r in self.gql("{getRoles{id label}}")["getRoles"] if r["label"] == "Admin")
             self.webhook = self.gql("mutation($i:CreateWebhookInput!){createWebhook(input:$i){id}}", {"i": {
-                "targetUrl": f"{url}/essai", "operations": ["company.created"], "secret": SECRET}})["createWebhook"]["id"]
+                "roleId": role, "targetUrl": f"{url}/essai", "operations": ["company.created"], "secret": SECRET}})["createWebhook"]["id"]
             time.sleep(5)
             self.vague("A", releve)
             self.vague("B", releve, "sigterm")
