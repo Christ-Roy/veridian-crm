@@ -339,3 +339,9 @@ Gardé par `naissance-natif.veridian.spec.ts`, `hub-oidc-retour.veridian.spec.ts
 le verrou natif de 30 s, un worker gelé plus de 30 s pendant un job le voit repris par l'autre worker, donc joué deux fois ; un gel
 de 20 s a été relevé en prod le 27/12, sur un nœud chargé. Contrepartie : après un arrêt brutal, la reprise attend jusqu'à
 2 min 30. Gardé par `verrou-des-jobs.veridian.spec.ts`.
+
+## Message-ID stable (27/12/2026, deux workers)
+
+`email/email.service.ts` pose le `messageId` à la mise en file. Un envoi SMTP accepté puis coupé avant la réponse repart
+forcément : le message repris garde ainsi le même identifiant. Gardé par `message-id-stable.veridian.spec.ts`, éprouvé en
+préprod par `preuve-mail-worker.py`. Le pilote reste `logger` en prod.
