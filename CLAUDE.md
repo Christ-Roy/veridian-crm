@@ -84,6 +84,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `scripts/ci/preuve-emprunt.py <jetable>` | l'emprunt lit ; ni clé, jeton, code OAuth, webhook, ni app OAuth | 7d4af31, 0a0f5cf : code 1 (26/11) |
 | `mutations-signature-unique.sh`, `preuve-rejeu-signature.py`, `preuve-require-v2.py` | signature du Hub à usage unique, v2 seule (VER-264) | sabotages, prod (26/11) |
 | `preuve-redemarrage-redis.py`, `-cors.py`, `-espace-public.py` | Redis sans perte, CORS fermé, nom seul sans session | prod (26/11) |
+| `preuve-deux-workers.py`, `preuve-mail-worker.py` | jobs, crons, mails joués une fois | kill -9 (28/12) |
 | `api-reference.py`, `test_api_reference.py` | API, CLI, `docs/API.md` alignés, sans fuite admin | 13 sabotages |
 | `adresses-personnes.sh` (pre-push, CI) | aucune adresse de personne dans ce dépôt PUBLIC | trois cas, code 1 |
 | `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation (VER-173), 3 apps de base et drapeaux natifs à la naissance | jetable, prod (26/11) |
@@ -116,7 +117,7 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
   `deploiement` (`prod/`, `staging/`), écrite par `deploiement-k8s` seul (`gh workflow run` pour relancer). Préprod : `deploiement-crm` écrit seul le tag de `valeurs-staging.yaml` (CI verte). Retour arrière : `deploy/k8s/RECETTE.md`.
 - **Nomad arrêté, jamais relancé à côté de k3s** (deux workers = chaque cron joué deux fois). `deploy/*.nomad.hcl` : archive du retour arrière.
 - **Prod :** base `twenty` par `crm-pg.bases.svc` (TLS vérifié), Redis du namespace, 2 serveurs et 2 workers sur 2 zones ; la migration inscrit les crons.
-- **pg-saas :** 2 pools par processus, plafond 16 serveur, 8 worker ; pic du 25/12 : 12 par serveur, 25 sur 300
+- **pg-saas :** plafond de connexions 16 par serveur, 8 par worker (300 en tout)
 - **Piège :** `TRUST_PROXY` inclut `100.64.0.0/10` (tailnet), sinon boucle de connexion.
 - **Piège IA :** après `VERIDIAN_AI_DISABLED`, `scripts/ci/invalider-cache-roles.sh <job>` (cache figé).
 - Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.

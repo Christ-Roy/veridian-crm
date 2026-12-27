@@ -76,7 +76,7 @@ def manifeste(ns, delai):
     etiquettes = {"app": "puits-mail", "veridian.site/client": "veridian", "veridian.site/criticite": "jetable", "veridian.site/domaine": "saas",
                   "veridian.site/environnement": "staging", "veridian.site/produit": "crm"}
     pod = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "puits-mail", "namespace": ns, "labels": etiquettes}, "spec": {
-        "automountServiceAccountToken": False, "affinity": {"nodeAffinity": {"requiredDuringSchedulingIgnoredDuringExecution": {
+        "priorityClassName": "veridian-staging", "automountServiceAccountToken": False, "affinity": {"nodeAffinity": {"requiredDuringSchedulingIgnoredDuringExecution": {
             "nodeSelectorTerms": [{"matchExpressions": [{"key": "veridian.site/role-lot", "operator": "In", "values": ["true"]}]}]}}},
         "securityContext": {"runAsNonRoot": True, "runAsUser": 65534, "seccompProfile": {"type": "RuntimeDefault"}},
         "containers": [{"name": "puits", "image": "docker.io/library/python:3.12-alpine", "command": ["python", "-u", "-c", PUITS],
