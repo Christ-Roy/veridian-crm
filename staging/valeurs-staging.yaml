@@ -46,7 +46,6 @@ composants:
         interne: true
 
   worker:
-    replicas: 2                # essai du 27/12 : preuve-deux-workers.py
     placement: { role: lot }
     ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
     envSecret:
