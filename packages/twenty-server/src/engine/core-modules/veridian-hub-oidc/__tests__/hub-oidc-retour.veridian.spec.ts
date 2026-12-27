@@ -157,6 +157,21 @@ describe('retour OIDC du CRM contre le faux Hub (VER-275)', () => {
       expect(response.cleared).toContain('veridian_hub_oidc_sans_espace');
     });
 
+    it('CRM réservé aux offres payantes, déjà passé par le Hub : page des offres, pas un refus sec', async () => {
+      process.env.VERIDIAN_CRM_ACCES_EXIGE = 'true';
+      try {
+        const { state, cookie } = await depart();
+        const response = await retour(state, cookie, {}, 'veridian_hub_oidc_sans_espace=1');
+
+        expect(response.statusCode).toBe(403);
+        expect(String(response.body)).toContain('Veridian Team');
+        expect(String(response.body)).toContain(`${HUB}/dashboard/billing`);
+        expect(response.redirectedTo).toBeUndefined();
+      } finally {
+        delete process.env.VERIDIAN_CRM_ACCES_EXIGE;
+      }
+    });
+
     it('adresse non prouvée : aucun passage par le Hub', async () => {
       const { state, cookie } = await depart();
 

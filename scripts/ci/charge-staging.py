@@ -66,7 +66,7 @@ atexit.register(nettoyer)
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
 
 debut = time.time()
-code, texte = signe("/api/tenants/provision", {"tenant_id": LOCATAIRE, "owner_email": EMAIL, "workspace_name": "Charge", "plan": "free", "metadata": {"hub_user_id": HUB_ID}})
+code, texte = signe("/api/tenants/provision", {"tenant_id": LOCATAIRE, "owner_email": EMAIL, "workspace_name": "Charge", "plan": "free", "acces": "offert", "metadata": {"hub_user_id": HUB_ID}})
 if code != 200:
     print(f"NON ABOUTI : provisioning {code} {texte[:200]}")
     sys.exit(2)

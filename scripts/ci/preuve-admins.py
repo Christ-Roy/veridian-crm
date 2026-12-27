@@ -60,7 +60,7 @@ class Epreuve:
             if not a.avant:
                 code, texte, _ = self.c.signe("/api/tenants/provision", {
                     "tenant_id": tenant, "owner_hub_user_id": self.admin, "owner_email": ailleurs, "email_proven": True,
-                    "workspace_name": "preuve admins", "plan": "free", "metadata": {"hub_user_id": self.admin}})
+                    "workspace_name": "preuve admins", "plan": "free", "acces": "offert", "metadata": {"hub_user_id": self.admin}})
                 self.controle("il crée un espace sous sa nouvelle adresse", code == 200, f"{code} {texte[:60]}")
                 r = self.droits(ailleurs, a.chez)
                 self.controle("et le garde encore", r == (True, True), str(r))

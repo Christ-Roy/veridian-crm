@@ -52,6 +52,12 @@ saboter "serveurs MCP tiers allumés à la naissance" "$C" "  FeatureFlagKey.IS_
   FeatureFlagKey.IS_MCP_SERVERS_ENABLED,"
 saboter "code Enterprise allumé à la naissance" "$C" "  FeatureFlagKey.IS_GETTING_STARTED_ENABLED," "  FeatureFlagKey.IS_GETTING_STARTED_ENABLED,
   FeatureFlagKey.IS_RECORD_LEVEL_SHARING_ENABLED,"
+saboter "motif d'accès au CRM non exigé" "$S" "if (!isDefined(acces) && isAccesCrmExige(process.env)) {" "if (false) {"
+saboter "motif refusé alors qu'il est donné" "$S" "if (!isDefined(acces) && isAccesCrmExige(process.env)) {" "if (isAccesCrmExige(process.env)) {"
+saboter "espace existant fermé par le motif" "$S" "    if (existing) {
+      const owner = await this.findUserByHubUserId(hubUserId);" "    if (existing && !isAccesCrmExige(process.env)) {
+      const owner = await this.findUserByHubUserId(hubUserId);"
+saboter "motif non gardé sur le lien" "$S" "...(isDefined(acces) ? { acces } : {})," ""
 saboter "échec des drapeaux bloquant la création" "$S" "    } catch (error) {
       this.logger.error(
         \`veridian_drapeaux_naissance_non_abouti" "    } catch (error) {

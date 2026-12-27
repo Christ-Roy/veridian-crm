@@ -1025,7 +1025,7 @@ def cmd_jetable_creer(a):
     email = f"e2e-jetable-{horodatage}@test.veridian.site"
     tenant, hub_user = str(uuid.uuid4()), str(uuid.uuid4())
     code, texte, _ = c.signe("/api/tenants/provision", {"tenant_id": tenant, "owner_email": email,
-                                                         "workspace_name": f"e2e jetable {a.motif}"[:32], "plan": "free",
+                                                         "workspace_name": f"e2e jetable {a.motif}"[:32], "plan": "free", "acces": "offert",
                                                          "metadata": {"hub_user_id": hub_user}})
     if code != 200:
         raise Echec(f"provision {code} {texte[:200]}")

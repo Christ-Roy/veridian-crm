@@ -60,7 +60,7 @@ class Epreuve:
     def creer(self, hub, mail):
         return self.poster("/api/tenants/provision", {
             "tenant_id": self.tenant, "owner_hub_user_id": hub, "owner_email": mail, "email_proven": True,
-            "workspace_name": "rejeu", "plan": "free", "metadata": {"hub_user_id": hub}})
+            "workspace_name": "rejeu", "plan": "free", "acces": "offert", "metadata": {"hub_user_id": hub}})
 
     def liste(self, **q):
         code, texte, _ = self.c.signe("/api/users/by-email?" + "&".join(f"{k}={quote(v, safe='')}" for k, v in q.items()), None, "GET")

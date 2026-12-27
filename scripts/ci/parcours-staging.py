@@ -153,7 +153,7 @@ if not EMPRUNT:
     for i in range(1, NB + 1):
         debut = time.time()
         locataire = str(uuid.uuid4())
-        code, texte = signe("/api/tenants/provision", {"tenant_id": locataire, "owner_email": EMAIL, "workspace_name": f"Parcours {i}", "plan": "free", "metadata": {"hub_user_id": HUB_ID}, "locale": "en"})
+        code, texte = signe("/api/tenants/provision", {"tenant_id": locataire, "owner_email": EMAIL, "workspace_name": f"Parcours {i}", "plan": "free", "acces": "offert", "metadata": {"hub_user_id": HUB_ID}, "locale": "en"})
         if code != 200:
             controle(f"workspace {i}/{NB}", False, f"{code} {texte[:300]}")
             print("VERDICT : échec du provisioning")
@@ -162,9 +162,9 @@ if not EMPRUNT:
         print(f"workspace {i}/{NB} actif en {time.time() - debut:.0f}s : {locataires[-1][1]['workspace_id']}", flush=True)
     if NB > 5:
         controle(f"{NB} workspaces d'un coup, au-delà de l'ancienne limite de 5", True)
-    code, texte = signe("/api/tenants/provision", {"tenant_id": locataires[0][0], "owner_email": EMAIL, "workspace_name": "Parcours 1", "plan": "free", "metadata": {"hub_user_id": HUB_ID}, "locale": "en"})
+    code, texte = signe("/api/tenants/provision", {"tenant_id": locataires[0][0], "owner_email": EMAIL, "workspace_name": "Parcours 1", "plan": "free", "acces": "offert", "metadata": {"hub_user_id": HUB_ID}, "locale": "en"})
     controle("provisioning idempotent", code == 200 and json.loads(texte)["created"] is False, f"{code}")
-    code, _ = signe("/api/tenants/provision", {"tenant_id": locataires[0][0], "owner_email": "e2e-autre@veridian.site", "workspace_name": "x", "plan": "free", "metadata": {"hub_user_id": str(uuid.uuid4())}})
+    code, _ = signe("/api/tenants/provision", {"tenant_id": locataires[0][0], "owner_email": "e2e-autre@veridian.site", "workspace_name": "x", "plan": "free", "acces": "offert", "metadata": {"hub_user_id": str(uuid.uuid4())}})
     controle("autre propriétaire : 409", code == 409, str(code))
 
     # ── 3. refus du contrat

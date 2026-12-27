@@ -36,6 +36,7 @@ import { VeridianDelegationService } from 'src/engine/core-modules/veridian-dele
 import { parseHubGrants } from 'src/engine/core-modules/veridian-delegation/utils/parse-hub-grants.util';
 import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 import { PublicEndpointGuard } from 'src/engine/guards/public-endpoint.guard';
+import { isAccesCrmExige } from 'src/engine/core-modules/veridian-hub-sso/utils/acces-crm.util';
 import { localeDuHub } from 'src/engine/core-modules/veridian-hub-sso/utils/locale-du-hub.util';
 
 type TransactionPayload = {
@@ -315,6 +316,16 @@ export class VeridianHubOidcController {
         }
 
         response.clearCookie(HUB_OIDC_NO_SPACE_COOKIE, this.cookieOptions());
+
+        // VER-300 : le Hub n'a pas ouvert d'espace, donc pas de droit au CRM. On dit quoi faire, pas un refus sec.
+        if (hubUrl && emailProven && isAccesCrmExige(process.env)) {
+          return this.page(response, 403, {
+            title: 'Le CRM fait partie de Veridian Team',
+            message: 'Votre compte Veridian ne comprend pas encore le CRM. Passez à Veridian Team pour ouvrir votre espace.',
+            buttonUrl: new URL(process.env.VERIDIAN_CRM_ACHAT_URL?.trim() || '/dashboard/billing', hubUrl).toString(),
+            buttonLabel: 'Voir l’offre',
+          });
+        }
 
         return this.page(response, 404, {
           title: 'Aucun espace',

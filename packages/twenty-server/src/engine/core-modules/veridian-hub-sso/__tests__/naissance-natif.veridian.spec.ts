@@ -5,6 +5,7 @@ import {
   VERIDIAN_KEPT_OFF_FEATURE_FLAGS,
   VERIDIAN_NATIVE_FEATURE_FLAGS,
 } from 'src/engine/core-modules/veridian-hub-sso/constants/veridian-native-feature-flags.constant';
+import { isMotifAccesCrm } from 'src/engine/core-modules/veridian-hub-sso/utils/acces-crm.util';
 import { VeridianHubSsoService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-sso.service';
 
 // Veridian (27/11/2026) : un espace neuf naît avec les fonctions natives allumées, par le chemin de provisioning du Hub.
@@ -95,7 +96,7 @@ const HUB_USER = '11111111-1111-4111-8111-111111111111';
 const TENANT = '44444444-4444-4444-8444-444444444444';
 const WS = '55555555-5555-4555-8555-555555555555';
 
-const creer = ({ flagsEchouent = false } = {}) => {
+const creer = ({ flagsEchouent = false, espaceExistant = false } = {}) => {
   const enableFeatureFlags = jest.fn(async () => {
     if (flagsEchouent) {
       throw new Error('panne');
@@ -112,13 +113,21 @@ const creer = ({ flagsEchouent = false } = {}) => {
     deletedAt: null,
   };
   const featureFlagService = { enableFeatureFlags };
+  const lien = { workspaceId: WS, value: { ownerEmail: user.email, ownerHubUserId: HUB_USER, plan: 'free' } };
+  const enregistrer = jest.fn(async () => ({}));
   const service = new (VeridianHubSsoService as never as new (
     ...args: unknown[]
   ) => VeridianHubSsoService)(
-    { findOne: jest.fn(async () => null), find: jest.fn(async () => []), query: jest.fn(async () => []) },
+    { findOne: jest.fn(async () => (espaceExistant ? user : null)), find: jest.fn(async () => []), query: jest.fn(async () => []) },
     { findOne: jest.fn(async () => null), find: jest.fn(async () => []) },
     { find: jest.fn(async () => []), findOne: jest.fn(async () => null), update: jest.fn(async () => ({})) },
-    { findOne: jest.fn(async () => null), save: jest.fn(async () => ({})), query: jest.fn(async () => []) },
+    {
+      findOne: jest.fn(async ({ where }: { where: { key: string } }) =>
+        espaceExistant ? (where.key.includes(TENANT) ? lien : { userId: user.id }) : null,
+      ),
+      save: enregistrer,
+      query: jest.fn(async () => []),
+    },
     { setIfAbsent: jest.fn(async () => true), del: jest.fn(async () => undefined) },
     { generateLoginToken: jest.fn(async () => ({ token: 't' })) },
     {},
@@ -149,7 +158,8 @@ const creer = ({ flagsEchouent = false } = {}) => {
   return {
     enableFeatureFlags,
     activateWorkspace,
-    provision: () =>
+    enregistrer,
+    provision: (enPlus: Record<string, unknown> = {}) =>
       (service as unknown as {
         provisionTenant: (args: Record<string, unknown>) => Promise<unknown>;
       }).provisionTenant({
@@ -159,6 +169,7 @@ const creer = ({ flagsEchouent = false } = {}) => {
         hubUserId: HUB_USER,
         plan: 'free',
         emailProven: true,
+        ...enPlus,
       }),
   };
 };
@@ -207,5 +218,46 @@ describe('naissance : fonctions natives allumées à la création d un espace', 
     const m = creer({ flagsEchouent: true });
 
     await expect(m.provision()).resolves.toMatchObject({ status: 'ok', created: true });
+  });
+});
+
+// VER-300 (27/12/2026) : le CRM est vendu dans Veridian Team. Drapeau levé, un espace NEUF exige un motif du Hub.
+describe('naissance : motif d accès au CRM', () => {
+  afterEach(() => {
+    delete process.env.VERIDIAN_CRM_ACCES_EXIGE;
+  });
+
+  it('drapeau baissé : un espace naît sans motif, comme avant', async () => {
+    await expect(creer().provision()).resolves.toMatchObject({ status: 'ok', created: true });
+  });
+
+  it('drapeau levé, sans motif : aucun espace, rien d écrit', async () => {
+    process.env.VERIDIAN_CRM_ACCES_EXIGE = 'true';
+    const m = creer();
+
+    await expect(m.provision()).resolves.toEqual({ status: 'crm_access_required' });
+    expect(m.activateWorkspace).not.toHaveBeenCalled();
+    expect(m.enregistrer).not.toHaveBeenCalled();
+  });
+
+  it.each(['achat', 'essai', 'offert', 'historique'])('drapeau levé, motif %s : l espace naît et garde son motif', async (acces) => {
+    process.env.VERIDIAN_CRM_ACCES_EXIGE = 'true';
+    const m = creer();
+
+    await expect(m.provision({ acces })).resolves.toMatchObject({ status: 'ok', created: true });
+    expect(m.enregistrer).toHaveBeenCalledWith(
+      expect.objectContaining({ value: expect.objectContaining({ acces }) }),
+    );
+  });
+
+  it('drapeau levé : un espace déjà créé s ouvre sans motif', async () => {
+    process.env.VERIDIAN_CRM_ACCES_EXIGE = 'true';
+    const m = creer({ espaceExistant: true });
+
+    await expect(m.provision()).resolves.toMatchObject({ status: 'ok', created: false, workspaceId: WS });
+  });
+
+  it('un motif inconnu n est pas un motif', () => {
+    expect(['gratuit', '', null, undefined, true].some(isMotifAccesCrm)).toBe(false);
   });
 });

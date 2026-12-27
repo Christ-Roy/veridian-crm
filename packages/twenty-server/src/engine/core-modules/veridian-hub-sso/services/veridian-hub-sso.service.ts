@@ -72,6 +72,10 @@ import {
   LOCALE_PAR_DEFAUT_HUB,
   type VeridianLocale,
 } from 'src/engine/core-modules/veridian-hub-sso/utils/locale-du-hub.util';
+import {
+  isAccesCrmExige,
+  type MotifAccesCrm,
+} from 'src/engine/core-modules/veridian-hub-sso/utils/acces-crm.util';
 
 const RATE_LIMIT_PER_MINUTE = 10;
 const ONE_MINUTE_MS = 60 * 1000;
@@ -92,10 +96,17 @@ export const hubTenantKey = (tenantId: string) =>
 type TenantLink = {
   ownerEmail: string;
   ownerHubUserId?: string | null;
+  acces?: MotifAccesCrm;
 } & StoredPlan;
 
 export type ProvisionResult =
-  | { status: 'owner_mismatch' | 'in_progress' | 'hub_user_conflict' }
+  | {
+      status:
+        | 'owner_mismatch'
+        | 'in_progress'
+        | 'hub_user_conflict'
+        | 'crm_access_required';
+    }
   | {
       status: 'ok';
       created: boolean;
@@ -612,6 +623,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     plan,
     emailProven,
     locale,
+    acces,
   }: {
     tenantId: string;
     ownerEmail: string;
@@ -620,6 +632,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     plan: string;
     emailProven: boolean;
     locale?: VeridianLocale;
+    acces?: MotifAccesCrm;
   }): Promise<ProvisionResult> {
     const existing = await this.findTenant(tenantId);
 
@@ -637,6 +650,10 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
         ownerUserId: owner.id,
         magicLink: await this.buildMagicLink(owner.email, existing.workspaceId),
       };
+    }
+
+    if (!isDefined(acces) && isAccesCrmExige(process.env)) {
+      return { status: 'crm_access_required' };
     }
 
     // Creating a workspace takes tens of seconds: a Hub retry must not create a second one.
@@ -708,6 +725,7 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
           ownerEmail: ownerEmail.toLowerCase(),
           ownerHubUserId: hubUserId,
           plan,
+          ...(isDefined(acces) ? { acces } : {}),
         } as unknown as JSON,
         type: KeyValuePairType.USER_VARIABLE,
       });

@@ -52,7 +52,7 @@ def main():
         for nom, locale, attendu in cas:
             tenant, hub = str(uuid.uuid4()), str(uuid.uuid4())
             email = f"e2e-locale-{nom}-{int(time.time())}@test.veridian.site"
-            corps = {"tenant_id": tenant, "owner_email": email, "workspace_name": f"e2e locale {nom}", "plan": "free",
+            corps = {"tenant_id": tenant, "owner_email": email, "workspace_name": f"e2e locale {nom}", "plan": "free", "acces": "offert",
                      "metadata": {"hub_user_id": hub}, "email_proven": True}
             if locale:
                 corps["locale"] = locale

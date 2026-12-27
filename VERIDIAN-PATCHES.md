@@ -321,3 +321,14 @@ Les URL signées de `/file` (`file-url.service.ts`) et l'adresse d'envoi direct 
 fetch » au téléchargement. Code neuf `veridian-file-host/` : l'origine de l'espace (domaine personnalisé actif, sinon
 sous-domaine) par `WorkspaceDomainsService.buildWorkspaceURL`, l'espace lu dans le cache d'entités ; `SERVER_URL` en repli.
 Ni la CSP ni le CORS ne s'ouvrent. Gardé par `hote-fichier.veridian.spec.ts` et `mutations-hote-fichier.sh` (4 sabotages).
+
+## CRM réservé aux offres payantes (VER-300, 27/12/2026, Robert : « le CRM pour les upsells »)
+
+Le Hub est seul juge du droit et l'écrit avant d'appeler le CRM. Ici, une seconde barrière, sur la seule CRÉATION d'un espace :
+`POST /api/tenants/provision` accepte `acces` (ou `metadata.acces`) = `achat`, `essai`, `offert` ou `historique`
+(`veridian-hub-sso/utils/acces-crm.util.ts`), gardé sur le lien tenant ; toute autre valeur : 400 `invalid_acces`.
+`VERIDIAN_CRM_ACCES_EXIGE=true` : sans motif, 403 `crm_access_required`, rien n'est écrit. Un espace déjà créé, ses membres, ses
+clés et ses sessions ne passent pas par ce contrôle. Un compte sans espace, une fois passé par le Hub, voit « Le CRM fait partie
+de Veridian Team » et un lien vers la facturation du Hub (`/dashboard/billing`, ou `VERIDIAN_CRM_ACHAT_URL`).
+Motifs envoyés par le Hub : achat et essai (Stripe Team), offert (`app-access`, ouverture admin), historique (ligne figée avant le 25/12).
+Gardé par `naissance-natif.veridian.spec.ts`, `hub-oidc-retour.veridian.spec.ts` et `mutations-naissance.sh`.

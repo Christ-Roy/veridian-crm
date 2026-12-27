@@ -42,6 +42,10 @@ import {
   parseHubOrganisations,
 } from 'src/engine/core-modules/veridian-hub-sso/utils/parse-hub-organisations.util';
 import { parseHubOrganisation } from 'src/engine/core-modules/veridian-hub-sso/utils/parse-hub-organisation.util';
+import {
+  MOTIFS_ACCES_CRM,
+  isMotifAccesCrm,
+} from 'src/engine/core-modules/veridian-hub-sso/utils/acces-crm.util';
 import { localeDuHub } from 'src/engine/core-modules/veridian-hub-sso/utils/locale-du-hub.util';
 import {
   isRebondCoupe,
@@ -517,6 +521,14 @@ export class VeridianHubSsoController {
         .json({ error: 'invalid_plan', supported: SUPPORTED_PLANS });
     }
 
+    const acces = request.body?.acces ?? metadata?.acces ?? undefined;
+
+    if (acces !== undefined && !isMotifAccesCrm(acces)) {
+      return response
+        .status(400)
+        .json({ error: 'invalid_acces', supported: MOTIFS_ACCES_CRM });
+    }
+
     const result = await this.veridianHubSsoService.provisionTenant({
       tenantId,
       ownerEmail,
@@ -525,10 +537,13 @@ export class VeridianHubSsoController {
       plan,
       emailProven: request.body?.email_proven === true,
       locale: localeDuHub(request.body?.locale ?? metadata?.locale),
+      acces,
     });
 
     if (result.status !== 'ok') {
-      return response.status(409).json({ error: result.status });
+      return response
+        .status(result.status === 'crm_access_required' ? 403 : 409)
+        .json({ error: result.status });
     }
 
     // Espace neuf : la réponse attend ses apps de base, l'espace est stable quand on y entre (Hub d'accord, 23/12).
