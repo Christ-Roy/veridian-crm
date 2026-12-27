@@ -2,7 +2,7 @@
 """Preuve que le CRM tient plusieurs workers sans travail double, sur un namespace k3s et un espace jetable.
 
   preuve-deux-workers.py <espace jetable> [--env staging] [--ns crm-staging] [--pg bases/crm-staging-1] [--duree 3600]
-                         [--par-vague 40] [--delai 3] [--dossier DIR]
+                         [--par-vague 40] [--delai 3] [--dossier DIR] [--vagues A,B,C]
 
 Prérequis : le Deployment crm-worker du namespace a au moins deux exemplaires prêts (valeurs-<env>.yaml).
 Pendant --duree secondes :
@@ -11,6 +11,8 @@ Pendant --duree secondes :
   2. trois vagues de webhooks vers un récepteur public lent (--delai s par livraison, sous les 5 s du job) :
      A témoin ; B un worker arrêté proprement (SIGTERM) en pleine livraison ; C un worker tué (kill -9 de node) en pleine
      livraison. Attendu : A et B sans double ni perte ; C sans perte, le job interrompu repris une seule fois ;
+     D (--vagues D, --redis-ha <préfixe des pods>) : le maître Redis supprimé en pleine livraison. Pertes et doubles sont
+     comptés, serveur et workers doivent se reconnecter seuls (vague E témoin, jouée juste après, sans perte ni double) ;
   3. mails (pilote logger) : aucun « Sent email to » répété ;
   4. connexions PostgreSQL et mémoire de chaque worker, chaque minute (connexions.tsv, memoire.tsv du dossier).
 Codes : 0 vrai, 1 faux, 2 mesure non aboutie.
@@ -170,7 +172,7 @@ class Essai:
         self.h = {"Content-Type": "application/json", "Authorization": f"Bearer {v[f'{p}_API_KEY']}"}
         self.dossier = Path(a.dossier or f"/tmp/preuve-deux-workers-{time.strftime('%Y%m%d-%H%M%S')}")
         self.dossier.mkdir(parents=True, exist_ok=True)
-        self.vagues, self.coups = {}, {}
+        self.vagues, self.coups, self.refus = {}, {}, 0
 
     def controle(self, nom, ok, detail=""):
         print(("OK    " if ok else "ECHEC ") + nom + (f" : {detail}" if detail else ""), flush=True)
@@ -204,17 +206,54 @@ class Essai:
                 return nom, n
         return None
 
+    def maitre(self):
+        for i in range(3):
+            pod = f"{self.a.redis_ha}-{i}"
+            r = subprocess.run([KUBECTL, "-n", self.a.ns, "exec", pod, "-c", "redis", "--", "sh", "-c",
+                                'REDISCLI_AUTH="$AUTH" redis-cli info replication'], capture_output=True, text=True, timeout=30)
+            if "role:master" in r.stdout:
+                return pod
+        return None
+
+    def tuer_maitre(self):
+        pod = self.maitre()
+        if not pod:
+            raise ta.Echec("aucun maître Redis trouvé", 2)
+        t = time.time()
+        kube("-n", self.a.ns, "delete", "pod", pod, "--grace-period=0", "--force", "--wait=false")
+        self.coups["D"] = ("maitre-redis", pod, t)
+        print(f"vague D : maître {pod} supprimé en pleine livraison", flush=True)
+
+        def suivre():
+            while time.time() - t < 180:
+                time.sleep(1)
+                try:
+                    nouveau = self.maitre()
+                except subprocess.TimeoutExpired:
+                    continue
+                if nouveau and nouveau != pod:
+                    print(f"vague D : nouveau maître {nouveau} vu après {time.time() - t:.0f} s", flush=True)
+                    return
+            print("vague D : aucun nouveau maître en 180 s", flush=True)
+        threading.Thread(target=suivre, daemon=True).start()
+
     def vague(self, lettre, releve, coup=None):
         debut = len(RECUS)
         ids = []
         for i in range(self.a.par_vague):
             code, texte, _ = self.c.http(self.url + "/rest/companies", json.dumps({"name": f"Essai workers {lettre} {i}"}).encode(), self.h)
+            if code != 201 and lettre == "D":
+                self.refus += 1
+                time.sleep(1)
+                continue
             if code != 201:
                 raise ta.Echec(f"création société {code} : {texte[:120]}", 2)
+            if coup == "maitre-redis" and i == self.a.par_vague // 3:
+                self.tuer_maitre()
             ids.append(json.loads(texte)["data"]["createCompany"]["id"])
         self.vagues[lettre] = set(ids)
         print(f"vague {lettre} : {len(ids)} sociétés créées", flush=True)
-        if coup:
+        if coup and coup != "maitre-redis":
             fin = time.time() + 90
             cible = None
             while time.time() < fin and not (cible := self.actif(releve)):
@@ -267,9 +306,8 @@ class Essai:
             self.webhook = self.gql("mutation($i:CreateWebhookInput!){createWebhook(input:$i){id}}", {"i": {
                 "roleId": role, "targetUrl": f"{url}/essai", "operations": ["company.created"], "secret": SECRET}})["createWebhook"]["id"]
             time.sleep(5)
-            self.vague("A", releve)
-            self.vague("B", releve, "sigterm")
-            self.vague("C", releve, "kill9")
+            for lettre in self.a.vagues.split(","):
+                self.vague(lettre, releve, {"B": "sigterm", "C": "kill9", "D": "maitre-redis"}.get(lettre))
             reste = self.a.duree - (time.time() - t0)
             print(f"vagues jouées ; relevé des crons jusqu'au bout de l'heure ({int(max(reste, 0))} s)", flush=True)
             time.sleep(max(reste, 0))
@@ -315,6 +353,10 @@ class Essai:
         for lettre, ids in self.vagues.items():
             perdus = [i for i in ids if recus[i] == 0]
             deux = [i for i in ids if recus[i] > 1]
+            if lettre == "D":
+                print(f"MESURE vague D : {len(ids)} sociétés acceptées, {self.refus} refusées pendant la bascule, "
+                      f"{len(perdus)} livraisons perdues, {len(deux)} répétées", flush=True)
+                continue
             self.controle(f"vague {lettre} : aucune livraison perdue", not perdus, f"{len(perdus)} perdues")
             if lettre == "C":
                 self.controle("vague C : au plus une livraison répétée, une seule fois", len(deux) <= 1 and all(recus[i] == 2 for i in deux),
@@ -365,6 +407,8 @@ def main():
     p.add_argument("--par-vague", type=int, default=40)
     p.add_argument("--delai", type=float, default=3)
     p.add_argument("--dossier")
+    p.add_argument("--vagues", default="A,B,C")
+    p.add_argument("--redis-ha", default="crm-staging-redis-ha-server")
     e = None
     try:
         e = Essai(p.parse_args())
