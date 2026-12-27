@@ -45,7 +45,7 @@ RECUS = []
 DELAI = [3.0]
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 DEBUT = re.compile(r"Processing job (\S+) with name (\S+) on queue (\S+)")
-FIN = re.compile(r"Job (\S+) with name \S+ processed on queue")
+FIN = re.compile(r"Job (\S+) with name \S+ processed on queue (\S+)")
 MAIL = re.compile(r"Sent email to: (.+)")
 
 
@@ -149,13 +149,16 @@ def lire_logs(dossier):
         instance, ouverts = f.stem, {}
         for ligne in f.read_text(errors="replace").splitlines():
             ligne = ANSI.sub("", ligne)
+            # chaque file numérote ses jobs à partir de 1 : l'identifiant seul confond deux files
+            cle = lambda m, file: m.group(1) if m.group(1).startswith("repeat:") else f"{file}#{m.group(1)}"
             if m := DEBUT.search(ligne):
-                ouverts[m.group(1)] = len(jobs[m.group(1)])
-                jobs[m.group(1)].append([instance, False, m.group(2)])
+                j = cle(m, m.group(3))
+                ouverts[j] = len(jobs[j])
+                jobs[j].append([instance, False, m.group(2)])
             elif m := FIN.search(ligne):
-                i = ouverts.get(m.group(1))
+                i = ouverts.get(cle(m, m.group(2)))
                 if i is not None:
-                    jobs[m.group(1)][i][1] = True
+                    jobs[cle(m, m.group(2))][i][1] = True
             elif m := MAIL.search(ligne):
                 mails[m.group(1).strip()] += 1
     return jobs, mails
