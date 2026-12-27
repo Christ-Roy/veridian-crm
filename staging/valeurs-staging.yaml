@@ -46,6 +46,7 @@ composants:
         interne: true
 
   worker:
+    replicas: 2                # épreuve du mail (preuve-mail-worker.py), à retirer après
     placement: { role: lot }
     ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
     envSecret:
@@ -61,6 +62,10 @@ composants:
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env:
       <<: *env
+      EMAIL_DRIVER: smtp       # serveur d'épreuve du cluster, aucun mail ne sort
+      EMAIL_SMTP_HOST: puits-mail
+      EMAIL_SMTP_PORT: 2525
+      EMAIL_SMTP_NO_TLS: "true"
 
   migrer:
     placement: { role: lot }

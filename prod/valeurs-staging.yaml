@@ -1,7 +1,7 @@
 # Staging (job Nomad `crm-staging`) : crm.staging.veridian.site, privé au tailnet. Sous Nomad, la base était un
 # Postgres co-localisé ; ici, une petite grappe CloudNativePG posée par la session infra, lue sous crm-staging-pg.bases.svc.
 environnement: staging
-image: { tag: "staging-8ec1223" }       # écrit par deploiement-crm (CI verte de staging)
+image: { tag: "staging-c6ad868" }       # écrit par deploiement-crm (CI verte de staging)
 
 composants:
   crm:
@@ -46,6 +46,7 @@ composants:
         interne: true
 
   worker:
+    replicas: 2                # épreuve du mail (preuve-mail-worker.py), à retirer après
     placement: { role: lot }
     ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
     envSecret:
@@ -61,6 +62,10 @@ composants:
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env:
       <<: *env
+      EMAIL_DRIVER: smtp       # serveur d'épreuve du cluster, aucun mail ne sort
+      EMAIL_SMTP_HOST: puits-mail
+      EMAIL_SMTP_PORT: 2525
+      EMAIL_SMTP_NO_TLS: "true"
 
   migrer:
     placement: { role: lot }
