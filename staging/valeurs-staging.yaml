@@ -18,6 +18,7 @@ composants:
       VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env: &env
+      REDIS_URL: redis://:$(REDIS_PASSWORD)@crm-staging-redis-ha-haproxy:6379   # Redis à trois serveurs de l'infra (28/12)
       SERVER_URL: https://crm.staging.veridian.site
       FRONTEND_URL: https://crm.staging.veridian.site
       HUB_URL: https://hub.staging.veridian.site
@@ -46,7 +47,7 @@ composants:
         interne: true
 
   worker:
-    replicas: 2                # épreuve du mail (preuve-mail-worker.py), à retirer après
+    replicas: 2                # épreuve de perte du maître Redis, à retirer après
     placement: { role: lot }
     ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
     envSecret:
@@ -62,10 +63,6 @@ composants:
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env:
       <<: *env
-      EMAIL_DRIVER: smtp       # serveur d'épreuve du cluster, aucun mail ne sort
-      EMAIL_SMTP_HOST: puits-mail
-      EMAIL_SMTP_PORT: 2525
-      EMAIL_SMTP_NO_TLS: "true"
 
   migrer:
     placement: { role: lot }
