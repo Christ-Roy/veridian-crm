@@ -39,6 +39,7 @@
     "vitest": "^4.1.12"
   },
   "resolutions": {
-    "node-gyp": "^13.2.0"
+    "node-gyp": "^13.2.0",
+    "semver@npm:7.6.3": "7.8.6"
   }
 }
