@@ -22,6 +22,7 @@ composants:
     ressources: { cpu: 250m, memoire: 1088Mi, memoireMax: 1800Mi }   # réservation, pas de plafond : p95 80 à 250m sur 2 jours (infra, 24/12)
     tmpfs: { /tmp: 1Gi, /home/node: 64Mi }
     videAvantArret: 30                # shutdown_delay du job : Traefik retire l'exemplaire avant qu'il s'arrête
+    arretMax: 90                      # 30 s de vidage puis 60 s pour finir les requêtes en cours (infra, 27/12)
     stableApres: 30                   # min_healthy_time
     env: &twenty
       NODE_PORT: 3000
@@ -106,9 +107,10 @@ composants:
     # diffère de celui du registre (sha256:f93473b0…ab726), et le namespace n'a pas encore de secret ghcr pour la tirer.
     image: { depot: ghcr.io/veridian-site/redis, tag: "7-20261126-cc2a313" }
     commande: [redis-server]
-    args: [--requirepass, $(REDIS_PASSWORD), --appendonly, "yes", --maxmemory-policy, noeviction, --loglevel, warning]
+    # maxmemory à 80 % du plafond : plein, Redis refuse l'écriture au lieu d'être tué par le noyau. 8 Mo par espace actif (25/12).
+    args: [--requirepass, $(REDIS_PASSWORD), --appendonly, "yes", --maxmemory, 819mb, --maxmemory-policy, noeviction, --loglevel, warning]
     ports: { redis: 6379 }
-    ressources: { cpu: 50m, memoire: 128Mi, memoireMax: 384Mi }
+    ressources: { cpu: 50m, memoire: 128Mi, memoireMax: 1Gi }
     volumes:
       donnees: { chemin: /data, taille: 2Gi }
     videAvantArret: 5
