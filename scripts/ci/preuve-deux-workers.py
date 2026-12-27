@@ -233,7 +233,7 @@ class Essai:
         fin = time.time() + self.a.par_vague * DELAI[0] + 240
         while time.time() < fin and not self.vagues[lettre] <= {self.id_recu(c) for _, _, c in RECUS[debut:]}:
             time.sleep(2)
-        time.sleep(75)  # verrou de 30 s, contrôle des jobs bloqués toutes les 30 s : la reprise a le temps d'arriver
+        time.sleep(200 if coup == "kill9" else 45)  # verrou de 120 s, contrôle des jobs bloqués toutes les 30 s
 
     @staticmethod
     def id_recu(charge):

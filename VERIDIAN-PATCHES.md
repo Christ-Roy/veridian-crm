@@ -332,3 +332,10 @@ clés et ses sessions ne passent pas par ce contrôle. Un compte sans espace, un
 de Veridian Team » et un lien vers la facturation du Hub (`/dashboard/billing`, ou `VERIDIAN_CRM_ACHAT_URL`).
 Motifs envoyés par le Hub : achat et essai (Stripe Team), offert (`app-access`, ouverture admin), historique (ligne figée avant le 25/12).
 Gardé par `naissance-natif.veridian.spec.ts`, `hub-oidc-retour.veridian.spec.ts` et `mutations-naissance.sh`.
+
+## Verrou des jobs à deux minutes (27/12/2026, deux workers en prod)
+
+`message-queue/drivers/bullmq.driver.ts` : `lockDuration` a un plancher de 120 s (`veridian-lock-duration-min-ms.constant.ts`). Avec
+le verrou natif de 30 s, un worker gelé plus de 30 s pendant un job le voit repris par l'autre worker, donc joué deux fois ; un gel
+de 20 s a été relevé en prod le 27/12, sur un nœud chargé. Contrepartie : après un arrêt brutal, la reprise attend jusqu'à
+2 min 30. Gardé par `verrou-des-jobs.veridian.spec.ts`.

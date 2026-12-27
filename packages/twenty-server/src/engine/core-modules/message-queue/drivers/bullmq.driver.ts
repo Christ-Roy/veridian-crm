@@ -38,6 +38,7 @@ import {
 import { type MessageQueueWorkerOptions } from 'src/engine/core-modules/message-queue/interfaces/message-queue-worker-options.interface';
 
 import { DEFAULT_JOB_PRIORITY } from 'src/engine/core-modules/message-queue/constants/default-job-priority.constant';
+import { VERIDIAN_LOCK_DURATION_MIN_MS } from 'src/engine/core-modules/message-queue/constants/veridian-lock-duration-min-ms.constant';
 import { QUEUE_JOB_CHANGED_EVENT } from 'src/engine/core-modules/message-queue/constants/queue-job-changed-event.constant';
 import { QUEUE_RETENTION } from 'src/engine/core-modules/message-queue/constants/queue-retention.constants';
 import { FairQueueScheduler } from 'src/engine/core-modules/message-queue/drivers/fairness/fair-queue-scheduler';
@@ -261,9 +262,10 @@ export class BullMQDriver
       ...(isDefined(options?.concurrency)
         ? { concurrency: options.concurrency }
         : {}),
-      ...(isDefined(options?.lockDuration)
-        ? { lockDuration: options.lockDuration }
-        : {}),
+      lockDuration: Math.max(
+        options?.lockDuration ?? 0,
+        VERIDIAN_LOCK_DURATION_MIN_MS,
+      ),
       ...(isDefined(options?.maxStalledCount)
         ? { maxStalledCount: options.maxStalledCount }
         : {}),
