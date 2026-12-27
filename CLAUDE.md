@@ -75,7 +75,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `charge-staging.py <url> [n] [s]` | latence et débit par palier | mesure |
 | `preuve-mcp-role.py` | rôle restreint tenu sur `/mcp` | `--sabotage` (23/11) |
 | `preuve-retrait-membre.py`, `membres-orphelins.sh [job]` | un membre retiré n'enferme pas les autres | ancienne version (23/11) |
-| `twenty-admin [--env prod] agent:preuve <ws> --email <membre>` | accès agent : clé Admin, REST, webhook signé reçu, révocation | secret faussé (08/11) |
+| `twenty-admin [--env prod] agent:preuve <ws> --email <membre>` | accès agent : clé, REST, webhook signé, révocation | secret faussé |
 | `scripts/ci/preuve-webhook-role.py <jetable>` | un webhook ne reçoit que ce que son rôle lit | `--sabotage`, code 1 (26/11) |
 | `preuve-app-deleguee.py`, `preuve-reponse-mail.py` | app au premier jeton, réponse Mail sans membre | staging (26/11) |
 | `preuve-admin-plateforme.py` | §5.23 : jamais owner, retrait du client gardé | 7 sabotages (27/11) |
@@ -92,15 +92,15 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `preuve-stockage-s3.py`, `preuve-piece-jointe.py [--espace]`, `preuve-s3-pod.sh [ns] [pod]` | fichier, pièce jointe neuve et ancienne, objet écrit par le worker : relus sur Garage | ECONNREFUSED (30/11), `PREUVE_S3_SABOTAGE` code 2 |
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
 | `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub | sabotage |
-| `initiative-ia.veridian.spec.ts`, `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages (29/11) |
+| `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages |
 | `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh`, `-libelle-mcp.sh` | « Connecter Claude », libellé MCP unique | 8 sabotages (30/11) |
-| `naissance-natif.veridian.spec.ts`, `mutations-naissance.sh` | drapeaux natifs | 4 sabotages (27/11) |
+| `mutations-naissance.sh`, `preuve-acces-crm.py` | drapeaux natifs, motif d'accès (VER-300) | 9 sabotages |
 | `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
 | `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
 | `hub-rest-auth.veridian.spec.ts`, `mutations-jeton-app.sh`, `preuve-jeton-app.sh <hôte>` | jeton d'app du Hub (aud `crm`) : REST, GraphQL, MCP | 10 sabotages, prod (13/12) |
 | `gmail-envoi.veridian.spec.ts`, `mutations-gmail-hub.sh` | Gmail par le Hub, sans doublon à l'import | 34 sabotages |
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
-| `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12), code 1 avant correctif |
+| `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12) |
 
 Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `parcours-node02.sh <dossier>` (compte e2e marqué, session d'épreuve du Hub, OIDC, naissance, 0 sonnerie).
 
