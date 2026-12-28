@@ -1,6 +1,6 @@
 # Prod (job Nomad `crm`) : crm.app.veridian.site et un sous-domaine par espace client, base twenty sur pg-saas.
 environnement: prod
-image: { tag: "prod-c6ad868" }          # verrou des jobs à 2 min, dépendances, motif d accès au CRM (28/12) ; retour : prod-ccc1e98
+image: { tag: "prod-30bf7ce" }          # reprise pendant une bascule Redis (28/12) ; retour : prod-c6ad868
 
 composants:
   crm:

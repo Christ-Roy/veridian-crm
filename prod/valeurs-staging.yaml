@@ -1,12 +1,12 @@
 # Staging (job Nomad `crm-staging`) : crm.staging.veridian.site, privé au tailnet. Sous Nomad, la base était un
 # Postgres co-localisé ; ici, une petite grappe CloudNativePG posée par la session infra, lue sous crm-staging-pg.bases.svc.
 environnement: staging
-image: { tag: "staging-c6ad868" }       # écrit par deploiement-crm (CI verte de staging)
+image: { tag: "staging-30bf7ce" }       # écrit par deploiement-crm (CI verte de staging)
 
 composants:
   crm:
     placement: { role: lot }   # infra (24/12) : rise ou node02, jamais une machine de production
-    replicas: 1
+    veille: { delai: 1800, port: 3000 }   # KEDA : endormi après 30 min sans requête, le worker reste allumé (infra, 28/12)
     ressources: { cpu: 200m, memoire: 900Mi, memoireMax: 2048Mi }
     secrets: [crm-staging-app]
     envSecret: &secrets
@@ -18,6 +18,7 @@ composants:
       VERIDIAN_IA_CLE_INSTANCE: { secret: veridian-ia-identite, cle: cle_instance }
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env: &env
+      REDIS_URL: redis://:$(REDIS_PASSWORD)@crm-staging-redis-ha-haproxy:6379   # Redis à trois serveurs de l'infra (28/12)
       SERVER_URL: https://crm.staging.veridian.site
       FRONTEND_URL: https://crm.staging.veridian.site
       HUB_URL: https://hub.staging.veridian.site
@@ -38,6 +39,7 @@ composants:
     routes:
       # Recopiée du tag Traefik du job Nomad ; internal-only devient interne.
       - nom: staging
+        hotes: [crm.staging.veridian.site, '"*.crm.staging.veridian.site"']   # lus par la veille seule ; guillemets gardés pour le YAML rendu
         regle: 'Host(`crm.staging.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.staging\.veridian\.site$`)'
         interne: true
       - nom: assets
@@ -46,7 +48,6 @@ composants:
         interne: true
 
   worker:
-    replicas: 2                # épreuve du mail (preuve-mail-worker.py), à retirer après
     placement: { role: lot }
     ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
     envSecret:
@@ -62,10 +63,6 @@ composants:
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env:
       <<: *env
-      EMAIL_DRIVER: smtp       # serveur d'épreuve du cluster, aucun mail ne sort
-      EMAIL_SMTP_HOST: puits-mail
-      EMAIL_SMTP_PORT: 2525
-      EMAIL_SMTP_NO_TLS: "true"
 
   migrer:
     placement: { role: lot }
@@ -76,6 +73,7 @@ composants:
       <<: *env
 
   redis:
+    eteint: true               # la préprod vit sur crm-staging-redis-ha, volume gardé
     placement: { role: lot }   # volume local-path sur rise-01, déjà role-lot : ne bouge pas
     args: [--requirepass, $(REDIS_PASSWORD), --appendonly, "yes", --maxmemory, 204mb, --maxmemory-policy, noeviction, --loglevel, warning]
     ressources: { cpu: 50m, memoire: 64Mi, memoireMax: 256Mi }
