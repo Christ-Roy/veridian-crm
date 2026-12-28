@@ -6,7 +6,7 @@ image: { tag: "staging-c20e490" }       # écrit par deploiement-crm (CI verte d
 composants:
   crm:
     placement: { role: lot }   # infra (24/12) : rise ou node02, jamais une machine de production
-    replicas: 1
+    veille: { delai: 1800, port: 3000 }   # KEDA : endormi après 30 min sans requête, le worker reste allumé (infra, 28/12)
     ressources: { cpu: 200m, memoire: 900Mi, memoireMax: 2048Mi }
     secrets: [crm-staging-app]
     envSecret: &secrets
@@ -39,6 +39,7 @@ composants:
     routes:
       # Recopiée du tag Traefik du job Nomad ; internal-only devient interne.
       - nom: staging
+        hotes: [crm.staging.veridian.site, '"*.crm.staging.veridian.site"']   # lus par la veille seule ; guillemets gardés pour le YAML rendu
         regle: 'Host(`crm.staging.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.staging\.veridian\.site$`)'
         interne: true
       - nom: assets
@@ -47,7 +48,6 @@ composants:
         interne: true
 
   worker:
-    replicas: 2                # épreuve de perte du maître Redis, à retirer après
     placement: { role: lot }
     ressources: { cpu: 100m, memoire: 900Mi, memoireMax: 1536Mi }   # pic staging 857 Mo pour 750 réservés sous Nomad
     envSecret:
@@ -73,6 +73,7 @@ composants:
       <<: *env
 
   redis:
+    eteint: true               # la préprod vit sur crm-staging-redis-ha, volume gardé
     placement: { role: lot }   # volume local-path sur rise-01, déjà role-lot : ne bouge pas
     args: [--requirepass, $(REDIS_PASSWORD), --appendonly, "yes", --maxmemory, 204mb, --maxmemory-policy, noeviction, --loglevel, warning]
     ressources: { cpu: 50m, memoire: 64Mi, memoireMax: 256Mi }
