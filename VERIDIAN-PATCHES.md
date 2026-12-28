@@ -267,6 +267,11 @@ Mission : le compositeur natif de Twenty (« Nouveau message » d'une fiche cont
 
 **Une boîte, un seul compte (28/12).** Qui connecte par Google une boîte déjà posée par le Hub la reprend : `utils/connexion-native.util.ts`, appelé par `google-apis.service.ts` (patch inline), efface son `externalAccountId` (l'envoi passe alors par l'API Gmail) et donne à son canal les réglages d'une connexion neuve (lu, contenu en « métadonnées » tant que la personne n'a pas choisi). `VeridianHubBoitesService` ne repose pas de boîte du Hub à une adresse connectée nativement ; déconnectée, elle revient. Avant, la lecture restait coupée et l'envoi continuait par le Hub.
 
+**90 mails par lot chez Google (28/12).** 6 000 unités par minute et par boîte, 60 par mail lu en entier depuis mai 2026 : le lot natif de 400 est
+toujours refusé, aucun mail n'entrait. `utils/lot-gmail.util.ts`, branché dans `messaging-messages-import.service.ts` (patch inline) ; les
+autres fournisseurs gardent le lot natif. Première lecture : 14 755 mails, environ 2 h 45. Palier par défaut de Google : jamais facturé, il ralentit.
+À proposer à l'amont.
+
 Code neuf : `packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/`. Une boîte du Hub devient un compte connecté Google SANS jeton (`externalAccountId` = `veridian-hub:<account_id>`, scope `gmail.send`, aucun jeton). Son canal de messages a la synchronisation coupée (`isSyncEnabled` false, `PENDING_CONFIGURATION`) : rien ne lit la boîte, mais l'envoi natif garde le message envoyé dans la chronologie de la fiche (fil, participants, date). `POST /rest/veridian-gmail/synchroniser` (session standard seule) les crée, met à jour, retire. `GET /veridian/gmail/retour` : page publique où revient la fenêtre du Hub, CSP à empreinte. Front : `modules/veridian-gmail/hooks/useVeridianBoitesGmail.ts` (fenêtre surgissante vers `<HUB>/api/gmail/connect`, message de la page de retour, synchronisation, rafraîchissement des comptes).
 
 Patchs inline :
@@ -281,7 +286,7 @@ Patchs inline :
 
 Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (lues dans `nomad/jobs/crm` sous `HUB_MAIL_CRM_CLIENT_ID` / `HUB_MAIL_CRM_CLIENT_SECRET`, compte de service plateforme `crm-mail`, portée `mail:envoi`, créé par le Hub). Absentes : « pas disponible », rien d'autre ne change.
 
-Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`, `connexion-native.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (41). En préprod, vrais services et vraie base, réponses de Google simulées : `scripts/ci/preuve-connexion-native.sh <espace jetable>`.
+Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`, `connexion-native.veridian.spec.ts`, `lot-gmail.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (44). En préprod, vrais services et vraie base, réponses de Google simulées : `scripts/ci/preuve-connexion-native.sh <espace jetable>`.
 
 ## Relais SMTP de Google refusé aux comptes d'utilisateurs (24/12/2026, parente)
 
