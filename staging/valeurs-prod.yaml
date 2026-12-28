@@ -26,6 +26,10 @@ composants:
       HUB_SERVICE_JWKS_URL: https://app.veridian.site/.well-known/jwks.json
       VERIDIAN_REBOND_COUPE: "true"
       VERIDIAN_AI_DISABLED: "false"
+      # Connexion Google native rallumée (Robert, 28/12/2026) : client « Veridian CRM Web » passé en production chez Google, ses
+      # jetons ne meurent plus à 7 jours. La connexion au compte reste au Hub (AUTH_GOOGLE_ENABLED=false).
+      MESSAGING_PROVIDER_GMAIL_ENABLED: "true"
+      CALENDAR_PROVIDER_GOOGLE_ENABLED: "true"
       VERIDIAN_HUB_MCP_ISSUER: https://app.veridian.site
       VERIDIAN_HUB_MCP_AUDIENCE: https://crm.app.veridian.site/mcp
       VERIDIAN_LOGIC_FUNCTION_ALLOW: 38627be0-428f-4924-aa67-4a35884ba7b4:65f44458-3dde-49de-9b19-c52b60b5d1e8,38627be0-428f-4924-aa67-4a35884ba7b4:26679b6d-2464-436e-81f8-ae68059bb8d3,38627be0-428f-4924-aa67-4a35884ba7b4:1a1ab23e-60e5-4eca-be1f-718c96055c79
@@ -72,6 +76,9 @@ composants:
     fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
     env:
       <<: *env
+      # Le job de migration est joué une fois par image et ne se modifie plus après : ses réglages ne bougent pas avec ceux du serveur.
+      MESSAGING_PROVIDER_GMAIL_ENABLED: "false"
+      CALENDAR_PROVIDER_GOOGLE_ENABLED: "false"
 
   redis:
     envSecret:
