@@ -50,6 +50,9 @@ composants:
       VERIDIAN_HMAC_REQUIRE_V2: "true"
       VERIDIAN_CATALOGUE: 1a1ab23e-60e5-4eca-be1f-718c96055c79:liste,58a58b5a-8a63-441b-b314-996221f309dd:liste,65f44458-3dde-49de-9b19-c52b60b5d1e8:liste,dccc9944-ddb7-4019-a95d-ec27679f70ba:liste,e3df4b02-559e-4624-b985-3fd49cfd1725:liste
       EMAIL_DRIVER: logger
+      # Natif : 60 appels de webhook par minute et par espace, le surplus est jeté sans reprise (un import de 500 fiches en perd 440).
+      # Fusible de capacité seulement (Robert, 29/11 : rien n'est limité).
+      WEBHOOK_CALL_RATE_LIMITING_LIMIT: 6000
       STORAGE_TYPE: S_3
       # Même Garage que sous Nomad (bucket, région et clés dans le secret). Relevé du 23/12 en prod : bucket crm, région
       # garage, 2 487 objets, 1,65 Go, servis par l'IP tailnet d'un des 3 nœuds Garage. Tant que Garage vit sous Nomad, ce

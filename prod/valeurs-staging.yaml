@@ -1,7 +1,7 @@
 # Staging (job Nomad `crm-staging`) : crm.staging.veridian.site, privé au tailnet. Sous Nomad, la base était un
 # Postgres co-localisé ; ici, une petite grappe CloudNativePG posée par la session infra, lue sous crm-staging-pg.bases.svc.
 environnement: staging
-image: { tag: "staging-30bf7ce" }       # écrit par deploiement-crm (CI verte de staging)
+image: { tag: "staging-1cabfa2" }       # écrit par deploiement-crm (CI verte de staging)
 
 composants:
   crm:
@@ -19,6 +19,7 @@ composants:
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env: &env
       REDIS_URL: redis://:$(REDIS_PASSWORD)@crm-staging-redis-ha-haproxy:6379   # Redis à trois serveurs de l'infra (28/12)
+      VERIDIAN_REDIS_COPIES: 0   # sans gain mesuré le 28/12 ; à 1 pour l'essai de mort brutale d'une machine
       SERVER_URL: https://crm.staging.veridian.site
       FRONTEND_URL: https://crm.staging.veridian.site
       HUB_URL: https://hub.staging.veridian.site

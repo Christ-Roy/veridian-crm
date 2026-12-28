@@ -1,6 +1,6 @@
 # Prod (job Nomad `crm`) : crm.app.veridian.site et un sous-domaine par espace client, base twenty sur pg-saas.
 environnement: prod
-image: { tag: "prod-30bf7ce" }          # reprise pendant une bascule Redis (28/12) ; retour : prod-c6ad868
+image: { tag: "prod-1cabfa2" }          # connexion Google native d'une boîte du Hub (28/12) ; retour : prod-30bf7ce
 
 composants:
   crm:
