@@ -13,7 +13,12 @@ import { MessageQueueService } from 'src/engine/core-modules/message-queue/servi
 // la boîte destinataire peut donc y voir un seul message ; sans lui, nodemailer en tire un neuf à chaque envoi.
 const buildMessageId = (from: SendMailOptions['from']): string => {
   // nodemailer accepte une adresse, un objet, ou des listes imbriquées des deux.
-  const premier: unknown = [from].flat(Infinity)[0];
+  let premier: unknown = from;
+
+  while (Array.isArray(premier)) {
+    premier = premier[0];
+  }
+
   const adresse =
     typeof premier === 'string'
       ? premier
