@@ -116,5 +116,11 @@ saboter "43. lot Gmail non branché : 400 demandés, tout refusé" "$MIS" "     
       );" "      this.twentyConfigService.get('MESSAGING_MESSAGES_GET_BATCH_SIZE');"
 saboter "44. IMAP ralenti par la limite de Google" "$LOT" "provider === ConnectedAccountProvider.GOOGLE" "true"
 
+VID=packages/twenty-server/src/engine/core-modules/cache-storage/commands/flush-cache.command.ts
+saboter "45. un déploiement vide la liste des mails à lire (28/12)" "$VID" "  CacheStorageNamespace.ModuleMessaging,
+" ""
+saboter "46. un déploiement vide la liste des rendez-vous à lire" "$VID" "  CacheStorageNamespace.ModuleCalendar,
+" ""
+
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'envoi Gmail par le Hub est vue échouer"; exit 0; }
 exit 1
