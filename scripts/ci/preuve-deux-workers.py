@@ -11,8 +11,8 @@ Pendant --duree secondes :
   2. trois vagues de webhooks vers un récepteur public lent (--delai s par livraison, sous les 5 s du job) :
      A témoin ; B un worker arrêté proprement (SIGTERM) en pleine livraison ; C un worker tué (kill -9 de node) en pleine
      livraison. Attendu : A et B sans double ni perte ; C sans perte, le job interrompu repris une seule fois ;
-     D (--vagues D, --redis-ha <préfixe des pods>) : le maître Redis supprimé en pleine livraison. Pertes et doubles sont
-     comptés, serveur et workers doivent se reconnecter seuls (vague E témoin, jouée juste après, sans perte ni double) ;
+     D (--vagues D, --redis-ha <préfixe des pods>) : le maître Redis supprimé en pleine livraison. Refus, pertes et doubles
+     sont des échecs, serveur et workers doivent se reconnecter seuls (vague E témoin, jouée juste après, sans perte ni double) ;
   3. mails (pilote logger) : aucun « Sent email to » répété ;
   4. connexions PostgreSQL et mémoire de chaque worker, chaque minute (connexions.tsv, memoire.tsv du dossier).
 Codes : 0 vrai, 1 faux, 2 mesure non aboutie.
@@ -370,6 +370,9 @@ class Essai:
                     print(f"  refus {nom} : {code} {texte}", flush=True)
                 ecrites = [nom for nom, _, _ in self.refus if self.fiches(nom)]
                 print(f"MESURE vague D : {len(ecrites)} création(s) refusée(s) mais écrite(s) en base : {ecrites}", flush=True)
+                self.controle("vague D : aucune création refusée", not self.refus, f"{len(self.refus)} refusées")
+                self.controle("vague D : aucune livraison perdue", not perdus, f"{len(perdus)} perdues")
+                self.controle("vague D : aucune livraison répétée", not deux, f"{len(deux)} répétées")
                 continue
             self.controle(f"vague {lettre} : aucune livraison perdue", not perdus, f"{len(perdus)} perdues")
             if lettre == "C":
@@ -440,7 +443,7 @@ def main():
     if e.non_aboutis:
         print(f"NON ABOUTI : {', '.join(e.non_aboutis)}")
         return 2
-    print("VRAI : plusieurs workers, chaque travail une fois, la reprise après un arrêt brutal une seule fois")
+    print(f"VRAI : vagues {e.a.vagues}, chaque travail accepté fait une fois, la reprise après un arrêt brutal une seule fois")
     return 0
 
 

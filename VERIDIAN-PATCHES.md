@@ -359,4 +359,5 @@ Mesuré en préprod, maître supprimé : 6 à 8 créations sur 60 rendaient « S
 base. `cache-storage/utils/retenter-pendant-bascule-redis.util.ts` rejoue jusqu'à 15 s les commandes sans effet double (lectures,
 `set` simple, `del`, ensembles) du cache et des sessions, et le script du limiteur de débit. Verrous (`NX`), compteurs, `sPop` et
 autres scripts gardent leur erreur. Branché dans `cache-storage.module-factory.ts`, `session-storage.module-factory.ts` et
-`throttler.service.ts`. Gardé par `bascule-redis.veridian.spec.ts`, éprouvé par `preuve-deux-workers.py --vagues D`.
+`throttler.service.ts`. Gardé par `bascule-redis.veridian.spec.ts`, éprouvé par `preuve-deux-workers.py --vagues D` : 0 refus sur 180 après
+correctif. Reste une limite du montage : la copie entre serveurs n'est pas immédiate, 2 jobs acceptés sur 180 ont été perdus.
