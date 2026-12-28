@@ -100,13 +100,13 @@ describe('filterEmails', () => {
         subject: 'Support ticket',
         receivedAt: new Date('2025-01-09T09:54:37.000Z'),
         text: 'Support response',
-        headerMessageId: '<support@company.com>',
+        headerMessageId: '<notifications@company.com>',
         messageThreadExternalId: 'thread-2',
         direction: MessageDirection.INCOMING,
         participants: [
           {
             role: MessageParticipantRole.FROM,
-            handle: 'support@company.com',
+            handle: 'notifications@company.com',
             displayName: 'Support Team',
           },
         ],

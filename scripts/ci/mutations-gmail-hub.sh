@@ -19,7 +19,7 @@ UTIL=$S/utils/boite-hub.util.ts
 DISP=packages/twenty-server/src/modules/messaging/message-outbound-manager/services/messaging-message-outbound.service.ts
 
 jouer() {
-  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern 'veridian-gmail-envoi/__tests__/' >"$TMPD/log" 2>&1)
+  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern 'veridian-(gmail-envoi|mail-tri)/__tests__/' >"$TMPD/log" 2>&1)
 }
 
 jouer || { tail -60 "$TMPD/log"; echo "NON ABOUTI : spec rouge sans sabotage"; exit 2; }
@@ -109,7 +109,7 @@ saboter "41. boîte du Hub reposée à côté du compte natif" "$BOI" "      if 
 
 LOT=$S/utils/lot-gmail.util.ts
 MIS=packages/twenty-server/src/modules/messaging/message-import-manager/services/messaging-messages-import.service.ts
-saboter "42. lot Gmail au-dessus de la limite de Google (28/12)" "$LOT" "LOT_GMAIL = 90" "LOT_GMAIL = 100"
+saboter "42. deux lots Gmail dans la même minute dépassent la limite de Google (28/12)" "$LOT" "LOT_GMAIL = 45" "LOT_GMAIL = 60"
 saboter "43. lot Gmail non branché : 400 demandés, tout refusé" "$MIS" "      tailleDuLot(
         connectedAccount.provider,
         this.twentyConfigService.get('MESSAGING_MESSAGES_GET_BATCH_SIZE'),
@@ -121,6 +121,12 @@ saboter "45. un déploiement vide la liste des mails à lire (28/12)" "$VID" "  
 " ""
 saboter "46. un déploiement vide la liste des rendez-vous à lire" "$VID" "  CacheStorageNamespace.ModuleCalendar,
 " ""
+
+TRI=packages/twenty-server/src/engine/core-modules/veridian-mail-tri/expediteur-automatique.util.ts
+saboter "47. contact@ de nouveau écarté (28/12)" "$TRI" "^(feedback|" "^(contact|feedback|"
+saboter "48. noreply@ importé" "$TRI" "/noreply|no-reply|" "/no-reply|"
+saboter "49. import : règle native remise" "packages/twenty-server/src/modules/messaging/message-import-manager/utils/is-excluded-group-email-message.util.ts" "return estExpediteurAutomatique(senderHandle);" "return /^(contact|info)@/.test(senderHandle) || estExpediteurAutomatique(senderHandle);"
+saboter "50. suppression : règle native remise" "packages/twenty-server/src/modules/messaging/message-import-manager/services/messaging-delete-group-email-messages.service.ts" "estExpediteurAutomatique(sender.handle)" "(estExpediteurAutomatique(sender.handle) || sender.handle.startsWith('contact@'))"
 
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'envoi Gmail par le Hub est vue échouer"; exit 0; }
 exit 1

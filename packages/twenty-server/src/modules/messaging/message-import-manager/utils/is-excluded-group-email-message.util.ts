@@ -1,9 +1,9 @@
 import { MessageParticipantRole } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
+import { estExpediteurAutomatique } from 'src/engine/core-modules/veridian-mail-tri/expediteur-automatique.util';
 import { type MessageWithParticipants } from 'src/modules/messaging/message-import-manager/types/message.type';
 import { isBulkMail } from 'src/modules/messaging/message-import-manager/utils/is-bulk-mail.util';
-import { isGroupEmail } from 'src/modules/messaging/message-import-manager/utils/is-group-email';
 import { isMessageSenderMatchingHandles } from 'src/modules/messaging/message-import-manager/utils/is-message-sender-matching-handles.util';
 
 export const isExcludedGroupEmailMessage = (
@@ -26,5 +26,5 @@ export const isExcludedGroupEmailMessage = (
     return false;
   }
 
-  return isGroupEmail(senderHandle);
+  return estExpediteurAutomatique(senderHandle);
 };

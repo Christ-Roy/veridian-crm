@@ -6,12 +6,12 @@ import { In, MoreThan } from 'typeorm';
 import { MessageParticipantRole } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
+import { estExpediteurAutomatique } from 'src/engine/core-modules/veridian-mail-tri/expediteur-automatique.util';
 import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
 import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 import { MessageChannelMessageAssociationWorkspaceEntity } from 'src/modules/messaging/common/standard-objects/message-channel-message-association.workspace-entity';
 import { MessageParticipantWorkspaceEntity } from 'src/modules/messaging/common/standard-objects/message-participant.workspace-entity';
 import { MessagingMessageCleanerService } from 'src/modules/messaging/message-cleaner/services/messaging-message-cleaner.service';
-import { isGroupEmail } from 'src/modules/messaging/message-import-manager/utils/is-group-email';
 
 const MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_BATCH_SIZE = 500;
 const MESSAGE_EXTERNAL_ID_DELETION_CHUNK_SIZE = 200;
@@ -87,7 +87,7 @@ export class MessagingDeleteGroupEmailMessagesService {
               .filter(
                 (sender) =>
                   isNonEmptyString(sender.handle) &&
-                  isGroupEmail(sender.handle),
+                  estExpediteurAutomatique(sender.handle),
               )
               .map((sender) => sender.messageId),
           );

@@ -5,13 +5,14 @@ import { MessagingMessagesImportService } from 'src/modules/messaging/message-im
 
 const UNITES_PAR_MINUTE = 6000;
 const UNITES_PAR_MAIL = 60;
+const UNITES_PAR_ENVOI = 100;
 
 describe('lot de mails demandé à Google', () => {
-  it('tient sous la limite par boîte, avec de la place pour les autres lectures', () => {
+  it("deux lots dans la même minute tiennent sous la limite, avec de la place pour des envois", () => {
     const lot = tailleDuLot(ConnectedAccountProvider.GOOGLE, 400);
 
-    expect(lot * UNITES_PAR_MAIL).toBeLessThanOrEqual(UNITES_PAR_MINUTE * 0.95);
-    expect(lot).toBeGreaterThanOrEqual(50);
+    expect(2 * lot * UNITES_PAR_MAIL).toBeLessThanOrEqual(UNITES_PAR_MINUTE - 5 * UNITES_PAR_ENVOI);
+    expect(lot).toBeGreaterThanOrEqual(40);
   });
 
   it('un réglage plus petit reste, les autres fournisseurs gardent le lot natif', () => {
@@ -21,7 +22,7 @@ describe('lot de mails demandé à Google', () => {
   });
 
   it.each([
-    [ConnectedAccountProvider.GOOGLE, 90],
+    [ConnectedAccountProvider.GOOGLE, 45],
     [ConnectedAccountProvider.IMAP_SMTP_CALDAV, 400],
   ])('le service natif prend ce lot dans la file : %s', async (provider, attendu) => {
     const setPop = jest.fn().mockResolvedValue([]);
