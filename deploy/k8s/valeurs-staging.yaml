@@ -19,6 +19,7 @@ composants:
     fichiersSecrets: { /ac: { secret: crm-staging-pg-ac, cles: [ca.crt] } }
     env: &env
       REDIS_URL: redis://:$(REDIS_PASSWORD)@crm-staging-redis-ha-haproxy:6379   # Redis à trois serveurs de l'infra (28/12)
+      VERIDIAN_REDIS_COPIES: 1   # la mise en file attend un second serveur
       SERVER_URL: https://crm.staging.veridian.site
       FRONTEND_URL: https://crm.staging.veridian.site
       HUB_URL: https://hub.staging.veridian.site

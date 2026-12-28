@@ -48,6 +48,11 @@ import { getJobKey } from 'src/engine/core-modules/message-queue/utils/get-job-k
 import { buildQueueJobIdWithSuffix } from 'src/engine/core-modules/message-queue/utils/build-queue-job-id-with-suffix.util';
 import { buildJobLogContext } from 'src/engine/core-modules/message-queue/utils/build-job-log-context.util';
 import { computeJobQueueWaitMs } from 'src/engine/core-modules/message-queue/utils/compute-job-queue-wait-ms.util';
+import {
+  ajouterAvecCopieConfirmee,
+  type ClientACopies,
+  lireCopiesExigees,
+} from 'src/engine/core-modules/message-queue/utils/ajouter-avec-copie-confirmee.util';
 import { isQueueJobIdAlreadyWaiting } from 'src/engine/core-modules/message-queue/utils/is-queue-job-id-already-waiting.util';
 import { JOB_LATENCY_MS_BUCKET_BOUNDARIES } from 'src/engine/core-modules/metrics/constants/job-latency-ms-bucket-boundaries.constant';
 import { type MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
@@ -546,12 +551,42 @@ export class BullMQDriver
       staticPriority: queueOptions.priority,
     });
 
-    const job = await this.queueMap[queueName].add(jobName, data, {
-      ...queueOptions,
-      ...jobOptions,
+    const job = await this.ajouterEnFile(queueName, (identifier) => {
+      const opts = {
+        ...queueOptions,
+        ...jobOptions,
+        jobId: identifier(queueOptions.jobId),
+      };
+
+      return () => this.queueMap[queueName].add(jobName, data, opts);
     });
 
     return job.id;
+  }
+
+  // Veridian : copie confirmée sur un Redis à plusieurs serveurs (ajouter-avec-copie-confirmee.util.ts).
+  private async ajouterEnFile<T>(
+    queueName: MessageQueue,
+    preparer: (
+      identifier: (jobId: string | undefined) => string | undefined,
+    ) => () => Promise<T>,
+  ): Promise<T> {
+    const copies = lireCopiesExigees(queueName);
+
+    if (copies < 1) {
+      return preparer((jobId) => jobId)();
+    }
+
+    return ajouterAvecCopieConfirmee({
+      client: (await this.queueMap[queueName]
+        .client) as unknown as ClientACopies,
+      copies,
+      ajouter: preparer((jobId) => jobId ?? v4()),
+      signaler: (issue, essais) =>
+        this.logger.warn(
+          `veridian_copie_${issue} file=${queueName} essais=${essais}`,
+        ),
+    });
   }
 
   private async getWaitingJobIds(queueName: MessageQueue): Promise<string[]> {
@@ -608,19 +643,24 @@ export class BullMQDriver
       staticPriority: queueOptions.priority,
     });
 
-    const addedJobs = await this.queueMap[queueName].addBulk(
-      jobsToAdd.map(({ data, jobId }, index) => ({
+    const addedJobs = await this.ajouterEnFile(queueName, (identifier) => {
+      const jobsWithOptions = jobsToAdd.map(({ data, jobId }, index) => ({
         name: jobName,
         data,
         opts: {
           ...queueOptions,
           ...jobOptions[index],
-          jobId:
+          jobId: identifier(
             jobId ??
-            (queueOptions.jobId ? `${queueOptions.jobId}-${index}` : undefined),
+              (queueOptions.jobId
+                ? `${queueOptions.jobId}-${index}`
+                : undefined),
+          ),
         },
-      })),
-    );
+      }));
+
+      return () => this.queueMap[queueName].addBulk(jobsWithOptions);
+    });
 
     return addedJobs.map((job) => job.id).filter(isDefined);
   }

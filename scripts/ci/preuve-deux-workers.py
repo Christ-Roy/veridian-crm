@@ -248,9 +248,11 @@ class Essai:
 
     def vague(self, lettre, releve, coup=None):
         debut = len(RECUS)
-        ids = []
+        ids, durees = [], []
         for i in range(self.a.par_vague):
+            t = time.time()
             code, texte, _ = self.c.http(self.url + "/rest/companies", json.dumps({"name": f"Essai workers {lettre} {i}"}).encode(), self.h)
+            durees.append((time.time() - t) * 1000)
             if code != 201 and lettre == "D":
                 self.refus.append((f"Essai workers {lettre} {i}", code, texte[:160]))
                 time.sleep(1)
@@ -261,7 +263,9 @@ class Essai:
                 self.tuer_maitre()
             ids.append(json.loads(texte)["data"]["createCompany"]["id"])
         self.vagues[lettre] = set(ids)
-        print(f"vague {lettre} : {len(ids)} sociétés créées", flush=True)
+        d = sorted(durees)
+        print(f"vague {lettre} : {len(ids)} sociétés créées, durée médiane {d[len(d) // 2]:.0f} ms, p95 {d[int(len(d) * .95)]:.0f} ms, "
+              f"maximum {d[-1]:.0f} ms", flush=True)
         if coup and coup != "maitre-redis":
             fin = time.time() + 90
             cible = None
@@ -291,7 +295,7 @@ class Essai:
         DELAI[0] = self.a.delai
         pods = [p for p in json.loads(kube("-n", self.a.ns, "get", "pods", "-l", ETIQUETTE, "-o", "json"))["items"]
                 if all(c.get("ready") for c in p["status"].get("containerStatuses") or [{}])]
-        if len(pods) < (1 if self.a.vagues.startswith("D") else 2):
+        if len(pods) < (1 if set(self.a.vagues.split(",")) <= {"D", "E"} else 2):
             raise ta.Echec(f"{len(pods)} worker prêt dans {self.a.ns} : il en faut deux (valeurs-{self.a.env}.yaml)", 2)
         releve = Releve(self.a, self.dossier)
         releve.start()
@@ -343,7 +347,7 @@ class Essai:
                 _, nom, ts = j.rsplit(":", 2) if j.count(":") >= 2 else (None, j, "0")
                 crons[nom].add(int(ts))
         preneurs = {x[0].rsplit(".", 1)[0] for j, p in jobs.items() if j.startswith("repeat:") for x in p}
-        if not self.a.vagues.startswith("D"):
+        if not set(self.a.vagues.split(",")) <= {"D", "E"}:
             self.controle("les crons sont pris par au moins deux workers", len(preneurs) >= 2, str(sorted(preneurs)))
         trous = {}
         for nom, ts in crons.items():

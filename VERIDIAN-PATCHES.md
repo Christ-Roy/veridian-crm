@@ -361,3 +361,11 @@ base. `cache-storage/utils/retenter-pendant-bascule-redis.util.ts` rejoue jusqu'
 autres scripts gardent leur erreur. Branché dans `cache-storage.module-factory.ts`, `session-storage.module-factory.ts` et
 `throttler.service.ts`. Gardé par `bascule-redis.veridian.spec.ts`, éprouvé par `preuve-deux-workers.py --vagues D` : 0 refus sur 180 après
 correctif. Reste une limite du montage : la copie entre serveurs n'est pas immédiate, 2 jobs acceptés sur 180 ont été perdus.
+
+## Copie confirmée des tâches (28/12/2026, Redis à trois serveurs)
+
+`message-queue/utils/ajouter-avec-copie-confirmee.util.ts`, branché dans `bullmq.driver.ts` : pour les files webhook, mail,
+événements et workflow, la mise en file attend qu'un second serveur ait la tâche (`WAIT`). Copie non confirmée ou connexion
+tombée entre-temps : la tâche est remise sous le même identifiant, que Redis ignore s'il le connaît déjà. Au-delà de 8 s, la
+requête se termine et `veridian_copie_non_confirmee` est journalisé. Actif seulement avec `VERIDIAN_REDIS_COPIES=1` : la prod, sur
+un Redis seul, ne le pose pas. Réduit la perte sans la rendre impossible. Gardé par `copie-confirmee.veridian.spec.ts`.

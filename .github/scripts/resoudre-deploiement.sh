@@ -42,7 +42,7 @@ else
   for c in $(gh api "repos/$DEPOT/commits?sha=$BR&per_page=15" -q '.[].sha'); do
     hors_produit "$c"; rc=$?
     [ $rc -eq 2 ] && { echo "comparaison non aboutie : MESURE NON ABOUTIE" >&2; exit 2; }
-    [ $rc -eq 0 ] || break
+    [ $rc -eq 0 ] || continue   # un commit posé à part puis fusionné ne cache pas les suivants (28/12)
     if ci_verte "$c"; then cand=$c; break; fi
   done
   [ -n "$cand" ] || { echo "aucun commit de $BR avec CI verte et seulement du hors produit après lui" >&2; exit 1; }

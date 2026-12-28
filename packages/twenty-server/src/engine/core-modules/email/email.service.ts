@@ -12,8 +12,12 @@ import { MessageQueueService } from 'src/engine/core-modules/message-queue/servi
 // Veridian : l'identifiant naît à la mise en file. Un mail repris après un arrêt ou un nouvel essai garde le même Message-ID,
 // la boîte destinataire peut donc y voir un seul message ; sans lui, nodemailer en tire un neuf à chaque envoi.
 const buildMessageId = (from: SendMailOptions['from']): string => {
-  const premier = Array.isArray(from) ? from[0] : from;
-  const adresse = typeof premier === 'string' ? premier : premier?.address;
+  // nodemailer accepte une adresse, un objet, ou des listes imbriquées des deux.
+  const premier: unknown = [from].flat(Infinity)[0];
+  const adresse =
+    typeof premier === 'string'
+      ? premier
+      : (premier as { address?: string } | undefined)?.address;
   const domaine = adresse?.match(/@([a-z0-9.-]+)/i)?.[1] ?? 'veridian.site';
 
   return `<${v4()}@${domaine}>`;
