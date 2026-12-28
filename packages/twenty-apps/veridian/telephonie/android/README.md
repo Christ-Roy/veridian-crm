@@ -223,7 +223,7 @@ les voit : l'option « Conversations chiffrées » les lit par l'accès adb de l
 `Sources.proteges`, curseur à part qui attend quand le shell manque). Coupée par défaut, expliquée avant d'être activée ; un réglage
 d'espace ne suffit pas, l'accès adb se donne sur le téléphone. Les messages à code (`contains_otp`) ne sont jamais demandés.
 
-**Une personne ajoutée au CRM** est prise en deux minutes environ, téléphone éveillé (`Synchro.suivreCrm` : seules les fiches modifiées depuis
+**Une personne ajoutée au CRM** est prise en deux minutes environ, téléphone éveillé, et dès que l'écran s'allume (`Synchro.suivreCrm` : seules les fiches modifiées depuis
 la dernière lecture, à l'heure du CRM). Avant le 28/12, il fallait un nouvel événement et un index de plus de 30 min.
 
 ## L'accueil : les appels et leur texte (Robert, 28/12/2026)

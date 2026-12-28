@@ -79,6 +79,7 @@ class ServiceSynchro : Service() {
         // Chargeur branché : déclaré dans le manifeste, ACTION_POWER_CONNECTED n'arrive plus aux apps depuis Android 8
         // (jamais vu au journal du 12 au 14/11). Inscrit ici, il arrive tant que le service vit.
         registerReceiver(branchement, IntentFilter(Intent.ACTION_POWER_CONNECTED))
+        registerReceiver(ecranAllume, IntentFilter(Intent.ACTION_SCREEN_ON))
         bindService(Intent(this, ServiceTranscription::class.java), liaison, BIND_AUTO_CREATE)
         Journal.log("service prêt (${synchro.reglages.mode}) : ${synchro.base.taille()} en file, ${synchro.base.taille("televersements")} fichiers")
         synchro.preparation.verifier("démarrage du service")
@@ -299,8 +300,10 @@ class ServiceSynchro : Service() {
 
     /** Fiches ajoutées au CRM et réglage de l'espace. Le compteur du Handler s'arrête avec le processeur : téléphone endormi,
      *  aucune requête ; il repart au réveil. */
+    private var suiviLe = 0L
     private val suiviCrm = object : Runnable {
         override fun run() {
+            suiviLe = System.currentTimeMillis()
             if (getSystemService(ConnectivityManager::class.java).activeNetwork != null) synchro.suivreCrm()
             handler.postDelayed(this, 120_000)
         }
@@ -330,6 +333,15 @@ class ServiceSynchro : Service() {
         }
     }
 
+    /** Téléphone endormi, la minuterie du suivi s'arrête (vu le 28/12 : 12 min pour prendre un réglage de l'espace). Écran
+     *  allumé, le CRM est relu tout de suite, une fois par minute au plus. */
+    private val ecranAllume = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            handler.removeCallbacks(suiviCrm)
+            handler.postDelayed(suiviCrm, maxOf(1_000L, suiviLe + 60_000 - System.currentTimeMillis()))
+        }
+    }
+
     private val liaison = object : ServiceConnection {
         override fun onServiceConnected(n: ComponentName?, b: IBinder?) {}
         override fun onServiceDisconnected(n: ComponentName?) { Journal.log("transcription : processus arrêté, Android le relance") }
@@ -350,6 +362,7 @@ class ServiceSynchro : Service() {
         etatAppel?.let { getSystemService(TelephonyManager::class.java).unregisterTelephonyCallback(it) }
         try { unregisterReceiver(transcriptionPrete) } catch (_: Exception) {}
         try { unregisterReceiver(branchement) } catch (_: Exception) {}
+        try { unregisterReceiver(ecranAllume) } catch (_: Exception) {}
         try { unbindService(liaison) } catch (_: Exception) {}
         handler.removeCallbacksAndMessages(null)
         fil.quitSafely()
