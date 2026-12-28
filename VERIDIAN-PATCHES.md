@@ -345,3 +345,18 @@ de 20 s a été relevé en prod le 27/12, sur un nœud chargé. Contrepartie : a
 `email/email.service.ts` pose le `messageId` à la mise en file. Un envoi SMTP accepté puis coupé avant la réponse repart
 forcément : le message repris garde ainsi le même identifiant. Gardé par `message-id-stable.veridian.spec.ts`, éprouvé en
 préprod par `preuve-mail-worker.py`. Le pilote reste `logger` en prod.
+
+## Aperçu des fichiers reçus d'un tiers (vérifié le 28/12/2026 sur `@cyntler/react-doc-viewer` 1.17.1)
+
+Un texte est lu par `readAsText` et rendu par React comme une chaîne, donc échappé ; un HTML s'ouvre dans un cadre `sandbox` sans
+`allow-scripts` ; la CSP (`script-src` sans `unsafe-inline`, `frame-src 'self'`) borne le reste. Aucun chemin d'exécution trouvé :
+rien à corriger, à revoir à la prochaine version du paquet. Les documents Office passent par un cadre de Microsoft, que la CSP
+bloque : rien ne sort, leur aperçu reste vide.
+
+## Reprise pendant une bascule Redis (28/12/2026, Redis à trois serveurs)
+
+Mesuré en préprod, maître supprimé : 6 à 8 créations sur 60 rendaient « Socket closed unexpectedly », aucune n'était écrite en
+base. `cache-storage/utils/retenter-pendant-bascule-redis.util.ts` rejoue jusqu'à 15 s les commandes sans effet double (lectures,
+`set` simple, `del`, ensembles) du cache et des sessions, et le script du limiteur de débit. Verrous (`NX`), compteurs, `sPop` et
+autres scripts gardent leur erreur. Branché dans `cache-storage.module-factory.ts`, `session-storage.module-factory.ts` et
+`throttler.service.ts`. Gardé par `bascule-redis.veridian.spec.ts`, éprouvé par `preuve-deux-workers.py --vagues D`.

@@ -7,6 +7,7 @@ import { Keyv } from 'keyv';
 import { createClient } from 'redis';
 
 import { CacheStorageType } from 'src/engine/core-modules/cache-storage/types/cache-storage-type.enum';
+import { retenterPendantBasculeRedis } from 'src/engine/core-modules/cache-storage/utils/retenter-pendant-bascule-redis.util';
 import { type TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 
 const cacheStorageLogger = new Logger('CacheStorage');
@@ -50,7 +51,9 @@ export const cacheStorageModuleFactory = async (
         stores: [
           new Keyv({
             store: new KeyvRedis(
-              redisClient as ConstructorParameters<typeof KeyvRedis>[0],
+              retenterPendantBasculeRedis(
+                redisClient,
+              ) as ConstructorParameters<typeof KeyvRedis>[0],
             ),
             namespace: undefined,
             useKeyPrefix: false,

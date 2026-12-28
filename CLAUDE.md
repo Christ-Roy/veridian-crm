@@ -116,7 +116,7 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
   `deploy/k8s/valeurs-prod.yaml` (main), sans `[skip ci]` : `deploy/k8s` seul ne lance pas la CI. Argo CD lit la branche
   `deploiement` (`prod/`, `staging/`), écrite par `deploiement-k8s` seul (`gh workflow run` pour relancer). Préprod : `deploiement-crm` écrit seul le tag de `valeurs-staging.yaml` (CI verte). Retour arrière : `deploy/k8s/RECETTE.md`.
 - **Nomad arrêté, jamais relancé à côté de k3s** (deux workers = chaque cron joué deux fois). `deploy/*.nomad.hcl` : archive du retour arrière.
-- **Prod :** base `twenty` par `crm-pg.bases.svc` (TLS vérifié), Redis du namespace, 2 serveurs et 2 workers sur 2 zones ; la migration inscrit les crons.
+- **Prod :** base `twenty` par `crm-pg.bases.svc` (TLS vérifié), Redis du namespace, 2 serveurs sur 2 zones, 1 worker ; la migration inscrit les crons.
 - **pg-saas :** plafond de connexions 16 par serveur, 8 par worker (300 en tout)
 - **Piège :** `TRUST_PROXY` inclut `100.64.0.0/10` (tailnet), sinon boucle de connexion.
 - **Piège IA :** après `VERIDIAN_AI_DISABLED`, `scripts/ci/invalider-cache-roles.sh <job>` (cache figé).

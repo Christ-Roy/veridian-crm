@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectCacheStorage } from 'src/engine/core-modules/cache-storage/decorators/cache-storage.decorator';
 import { CacheStorageService } from 'src/engine/core-modules/cache-storage/services/cache-storage.service';
 import { CacheStorageNamespace } from 'src/engine/core-modules/cache-storage/types/cache-storage-namespace.enum';
+import { rejouerSiCoupureRedis } from 'src/engine/core-modules/cache-storage/utils/retenter-pendant-bascule-redis.util';
 import {
   ThrottlerException,
   ThrottlerExceptionCode,
@@ -43,25 +44,28 @@ export class ThrottlerService {
       retryAfterMs: number,
     ]
   > {
-    return this.cacheStorage.runScript({
-      script: TRY_CONSUME_TOKEN_BUCKETS_SCRIPT,
-      keys: buckets.map(
-        (bucket) => `${TOKEN_BUCKET_THROTTLE_KEY_PREFIX}:${bucket.key}`,
-      ),
-      args: [
-        String(tokensToConsume),
-        JSON.stringify(
-          buckets.map((bucket) => ({
-            burst: bucket.burst,
-            refill: bucket.refillPerWindow,
-            windowMs: bucket.windowMs,
-          })),
+    // Veridian : rejoué, le script retire au pire quelques jetons de trop, sans autre effet.
+    return rejouerSiCoupureRedis<[number, number, number]>(() =>
+      this.cacheStorage.runScript({
+        script: TRY_CONSUME_TOKEN_BUCKETS_SCRIPT,
+        keys: buckets.map(
+          (bucket) => `${TOKEN_BUCKET_THROTTLE_KEY_PREFIX}:${bucket.key}`,
         ),
-        allowPartial
-          ? TOKEN_BUCKETS_ALLOW_PARTIAL_ARG
-          : TOKEN_BUCKETS_DENY_PARTIAL_ARG,
-      ],
-    });
+        args: [
+          String(tokensToConsume),
+          JSON.stringify(
+            buckets.map((bucket) => ({
+              burst: bucket.burst,
+              refill: bucket.refillPerWindow,
+              windowMs: bucket.windowMs,
+            })),
+          ),
+          allowPartial
+            ? TOKEN_BUCKETS_ALLOW_PARTIAL_ARG
+            : TOKEN_BUCKETS_DENY_PARTIAL_ARG,
+        ],
+      }),
+    );
   }
 
   async tokenBucketThrottleOrThrow(

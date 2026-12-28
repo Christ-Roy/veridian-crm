@@ -6,6 +6,7 @@ import { createClient } from 'redis';
 import type session from 'express-session';
 
 import { CacheStorageType } from 'src/engine/core-modules/cache-storage/types/cache-storage-type.enum';
+import { retenterPendantBasculeRedis } from 'src/engine/core-modules/cache-storage/utils/retenter-pendant-bascule-redis.util';
 import { resolveSessionCookieSecretsOrThrow } from 'src/engine/core-modules/secret-encryption/utils/resolve-session-cookie-secrets.util';
 import { type TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 
@@ -63,7 +64,7 @@ export const getSessionStorageOptions = (
       return {
         ...sessionStorage,
         store: new RedisStore({
-          client: redisClient,
+          client: retenterPendantBasculeRedis(redisClient),
           prefix: 'engine:session:',
         }),
       };

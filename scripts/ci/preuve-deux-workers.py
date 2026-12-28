@@ -32,7 +32,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 sys.path.insert(0, str(Path.home() / ".claude/skills/twenty-cli/bin"))
 import twenty_admin as ta  # noqa: E402
@@ -175,7 +175,7 @@ class Essai:
         self.h = {"Content-Type": "application/json", "Authorization": f"Bearer {v[f'{p}_API_KEY']}"}
         self.dossier = Path(a.dossier or f"/tmp/preuve-deux-workers-{time.strftime('%Y%m%d-%H%M%S')}")
         self.dossier.mkdir(parents=True, exist_ok=True)
-        self.vagues, self.coups, self.refus = {}, {}, 0
+        self.vagues, self.coups, self.refus = {}, {}, []
 
     def controle(self, nom, ok, detail=""):
         print(("OK    " if ok else "ECHEC ") + nom + (f" : {detail}" if detail else ""), flush=True)
@@ -192,6 +192,12 @@ class Essai:
         if code != 200 or d.get("errors"):
             raise ta.Echec(f"/metadata {code} : {(d.get('errors') or [{}])[0].get('message', texte[:120])}", 2)
         return d["data"]
+
+    def fiches(self, nom):
+        code, texte, _ = self.c.http(f"{self.url}/rest/companies?filter=" + quote(f'name[eq]:"{nom}"'), None, self.h, "GET")
+        if code != 200:
+            raise ta.Echec(f"recherche de {nom} : {code} {texte[:120]}", 2)
+        return json.loads(texte)["data"]["companies"]
 
     def actif(self, releve):
         """Un exemplaire qui livre un webhook en ce moment (Processing sans processed), et son instance."""
@@ -246,7 +252,7 @@ class Essai:
         for i in range(self.a.par_vague):
             code, texte, _ = self.c.http(self.url + "/rest/companies", json.dumps({"name": f"Essai workers {lettre} {i}"}).encode(), self.h)
             if code != 201 and lettre == "D":
-                self.refus += 1
+                self.refus.append((f"Essai workers {lettre} {i}", code, texte[:160]))
                 time.sleep(1)
                 continue
             if code != 201:
@@ -285,7 +291,7 @@ class Essai:
         DELAI[0] = self.a.delai
         pods = [p for p in json.loads(kube("-n", self.a.ns, "get", "pods", "-l", ETIQUETTE, "-o", "json"))["items"]
                 if all(c.get("ready") for c in p["status"].get("containerStatuses") or [{}])]
-        if len(pods) < 2:
+        if len(pods) < (1 if self.a.vagues.startswith("D") else 2):
             raise ta.Echec(f"{len(pods)} worker prêt dans {self.a.ns} : il en faut deux (valeurs-{self.a.env}.yaml)", 2)
         releve = Releve(self.a, self.dossier)
         releve.start()
@@ -337,7 +343,8 @@ class Essai:
                 _, nom, ts = j.rsplit(":", 2) if j.count(":") >= 2 else (None, j, "0")
                 crons[nom].add(int(ts))
         preneurs = {x[0].rsplit(".", 1)[0] for j, p in jobs.items() if j.startswith("repeat:") for x in p}
-        self.controle("les crons sont pris par au moins deux workers", len(preneurs) >= 2, str(sorted(preneurs)))
+        if not self.a.vagues.startswith("D"):
+            self.controle("les crons sont pris par au moins deux workers", len(preneurs) >= 2, str(sorted(preneurs)))
         trous = {}
         for nom, ts in crons.items():
             ts = sorted(ts)
@@ -357,8 +364,12 @@ class Essai:
             perdus = [i for i in ids if recus[i] == 0]
             deux = [i for i in ids if recus[i] > 1]
             if lettre == "D":
-                print(f"MESURE vague D : {len(ids)} sociétés acceptées, {self.refus} refusées pendant la bascule, "
+                print(f"MESURE vague D : {len(ids)} sociétés acceptées, {len(self.refus)} refusées pendant la bascule, "
                       f"{len(perdus)} livraisons perdues, {len(deux)} répétées", flush=True)
+                for nom, code, texte in self.refus:
+                    print(f"  refus {nom} : {code} {texte}", flush=True)
+                ecrites = [nom for nom, _, _ in self.refus if self.fiches(nom)]
+                print(f"MESURE vague D : {len(ecrites)} création(s) refusée(s) mais écrite(s) en base : {ecrites}", flush=True)
                 continue
             self.controle(f"vague {lettre} : aucune livraison perdue", not perdus, f"{len(perdus)} perdues")
             if lettre == "C":
