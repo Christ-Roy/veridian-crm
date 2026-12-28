@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.telephony.PhoneNumberUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +19,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.core.widget.TextViewCompat
 import com.google.android.material.card.MaterialCardView
 import java.io.File
 import java.time.Instant
@@ -76,9 +78,12 @@ class LecteurAppel(private val ecran: Activity, private val v: Vues, private val
         poser(boutonVitesse)
         c.addView(commandes)
         val actions = LinearLayout(ecran).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        for ((nom, quoi) in listOf<Pair<String, () -> Unit>>("Plein texte" to { pleinTexte() }, "Partager" to { partager() }, "Rappeler" to { enCours?.let { rappeler(it) } }, "Effacer" to { effacer() }))
-            actions.addView(v.petitBouton(nom, quoi).apply { maxLines = 1; setPadding(v.dp(4), 0, v.dp(4), 0) },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(v.dp(4), 0, v.dp(4), 0) })
+        for ((nom, quoi) in listOf<Pair<String, () -> Unit>>("Texte" to { pleinTexte() }, "Partager" to { partager() }, "Rappeler" to { enCours?.let { rappeler(it) } }, "Effacer" to { effacer() }))
+            actions.addView(v.petitBouton(nom, quoi).apply {
+                // Quatre boutons sur la largeur : un mot trop long rétrécit au lieu d'être coupé (« Plein texte » s'affichait « Plein », 28/12/2026).
+                maxLines = 1; setPadding(v.dp(4), 0, v.dp(4), 0)
+                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 9, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+            }, LinearLayout.LayoutParams(0, v.dp(48), 1f).apply { setMargins(v.dp(4), 0, v.dp(4), 0) })
         c.addView(actions)
         return MaterialCardView(ecran).apply {
             radius = v.dp(24).toFloat(); cardElevation = v.dp(8).toFloat(); strokeWidth = v.dp(1); strokeColor = Vues.TRAIT
