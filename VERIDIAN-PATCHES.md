@@ -280,7 +280,7 @@ Patchs inline :
 
 Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (lues dans `nomad/jobs/crm` sous `HUB_MAIL_CRM_CLIENT_ID` / `HUB_MAIL_CRM_CLIENT_SECRET`, compte de service plateforme `crm-mail`, portée `mail:envoi`, créé par le Hub). Absentes : « pas disponible », rien d'autre ne change.
 
-Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`, `connexion-native.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (41).
+Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`, `connexion-native.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (41). En préprod, vrais services et vraie base, réponses de Google simulées : `scripts/ci/preuve-connexion-native.sh <espace jetable>`.
 
 ## Relais SMTP de Google refusé aux comptes d'utilisateurs (24/12/2026, parente)
 
