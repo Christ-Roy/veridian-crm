@@ -68,7 +68,7 @@ class AccueilActivity : Activity() {
         val racine = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Vues.FOND); fitsSystemWindows = true
         }
-        val tete = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(v.dp(16), v.dp(8), v.dp(16), 0) }
+        val tete = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, v.dp(8), 0, 0) }
         tete.addView(v.ligne(v.titre("Vos appels"), v.petitBouton("Réglages") { startActivity(Intent(this, ReglagesActivity::class.java)) }))
         zoneEtat = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         tete.addView(zoneEtat)
@@ -89,15 +89,18 @@ class AccueilActivity : Activity() {
         tete.addView(puces)
         resume = v.texte("Lecture…", petit = true, gris = true)
         tete.addView(resume)
-        racine.addView(tete)
+        vide = v.texte("", gris = true).apply { gravity = Gravity.CENTER; setPadding(v.dp(8), v.dp(40), v.dp(8), 0); visibility = View.GONE }
+        tete.addView(vide)
 
         val liste = ListView(this).apply {
-            divider = null; adapter = adaptateur; clipToPadding = false
+            divider = null; clipToPadding = false
             setPadding(v.dp(16), 0, v.dp(16), v.dp(16))
-            setOnItemClickListener { _, _, pos, _ -> (elements[pos] as? Historique.Ligne)?.let { lecteur.ouvrir(it, ecouter = false) } }
+            // L'en-tête défile avec les appels : fixe, il ne leur laissait aucune place en paysage (vu sur un écran de 1080 px).
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            addHeaderView(tete, null, false)
+            adapter = adaptateur
+            setOnItemClickListener { parent, _, pos, _ -> (parent.getItemAtPosition(pos) as? Historique.Ligne)?.let { lecteur.ouvrir(it, ecouter = false) } }
         }
-        vide = v.texte("", gris = true).apply { gravity = Gravity.CENTER; setPadding(v.dp(24), v.dp(40), v.dp(24), 0); visibility = View.GONE }
-        racine.addView(vide)
         racine.addView(liste, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         racine.addView(lecteur.panneau)
         setContentView(racine)
