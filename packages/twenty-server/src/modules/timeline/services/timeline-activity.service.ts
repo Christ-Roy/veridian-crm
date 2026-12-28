@@ -7,6 +7,7 @@ import { fromArrayToValuesByKeyRecord, isDefined } from 'twenty-shared/utils';
 import { In } from 'typeorm';
 
 import { type DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
+import { effacerCopiesHistorique } from 'src/engine/core-modules/veridian-historique/effacer-copies-historique.util';
 import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
 import { type OrmFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/orm-flat-field-metadata.type';
 import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
@@ -132,6 +133,26 @@ export class TimelineActivityService {
     } = await this.timelineActivityRoutingPlanService.getRulesForEventBatch({
       workspaceId,
       flatObjectMetadata: objectMetadata,
+    });
+
+    // Veridian (RGPD, 28/12/2026) : le son ou le texte effacé d'une fiche quitte aussi son historique.
+    await effacerCopiesHistorique({
+      workspaceId,
+      objet: objectMetadata,
+      events,
+      action,
+      champsHorsHistorique: nonAuditLoggedFieldNames,
+      historiquePropre: sourceRules.some(
+        ({ targetShape }) => targetShape.kind === 'SELF',
+      ),
+      transaction: (travail) =>
+        this.workspaceOrmManager.executeInWorkspaceContext(
+          () =>
+            this.workspaceOrmManager.runInWorkspaceTransaction(
+              ({ executeRawQuery }) => travail(executeRawQuery),
+            ),
+          buildSystemAuthContext(workspaceId),
+        ),
     });
 
     if (sourceRules.length === 0 && junctionRules.length === 0) {
