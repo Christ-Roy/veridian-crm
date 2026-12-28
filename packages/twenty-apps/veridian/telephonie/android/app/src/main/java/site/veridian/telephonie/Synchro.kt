@@ -9,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import site.veridian.telephonie.contrat.Adresse
 import site.veridian.telephonie.contrat.Contrat
+import site.veridian.telephonie.contrat.Effacement
 import site.veridian.telephonie.contrat.Enregistrement
 import site.veridian.telephonie.contrat.Installation
 import site.veridian.telephonie.contrat.Personnes
@@ -35,6 +36,7 @@ class Synchro private constructor(val ctx: Context) {
     val base = Base.de(ctx)
     val adb = Adb(ctx)
     val transcriptions = Transcriptions(ctx)
+    val effacements = Effacements(base, reglages, transcriptions)
     val sources = Sources(ctx, reglages, adb)
     val acces = Acces(ctx, reglages)
     val preparation = Preparation(this)
@@ -246,6 +248,14 @@ class Synchro private constructor(val ctx: Context) {
         base.taille() == 0
     }
 
+    /** Le son et le texte d'un appel, effacés du téléphone et de sa fiche. L'appel relu garde sa date et sa durée. */
+    fun effacerEnregistrement(audio: java.io.File) {
+        effacements.demander(audio)
+        Contrat.lireNomJemrec(audio.nameWithoutExtension)?.let { (debut, _) ->
+            signaler(Flux.APPELS, fenetre = (debut - Effacement.FENETRE_MS)..(debut + Effacement.FENETRE_MS)) }
+        suivreCrm()
+    }
+
     /** Un choix fait sur le téléphone : [appels], [inconnus], [conversations] (null : inchangé). */
     fun choisir(origine: String, appels: Retenue.Appels? = null, inconnus: Retenue.Mode? = null, conversations: Boolean? = null) {
         appels?.let { reglages.poserTexte("appels", it.valeur) }
@@ -273,6 +283,7 @@ class Synchro private constructor(val ctx: Context) {
         rafraichissement.execute {
             try {
                 val tw = twenty() ?: return@execute
+                effacements.appliquer(tw)
                 if (preparation.retient) return@execute
                 if (forcer || System.currentTimeMillis() - espaceLe > 600_000) lireEspace(tw)
                 suivrePersonnes(tw)

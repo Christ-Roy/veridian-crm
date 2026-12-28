@@ -232,6 +232,11 @@ la dernière lecture, à l'heure du CRM). Avant le 28/12, il fallait un nouvel �
 seulement s'il y a quelque chose à régler), la recherche (nom, numéro, mot de l'appel), la liste par jour avec les premiers mots, et
 `LecteurAppel` en bas d'écran, texte affiché d'office. L'état détaillé est dans les réglages.
 
+**Effacer un enregistrement (RGPD, 28/12/2026).** « Effacer » dans le lecteur : `Effacements` retire tout de suite le son, le texte et
+les envois en attente du téléphone, puis vide `enregistrement` et `transcription` de la fiche (repris hors réseau, repassé 10 min pour un
+envoi déjà parti). Seule la fiche qui porte ce fichier ou ce texte est touchée (`contrat/Effacement.kt`). La fiche garde date, durée et
+personne. Limite : l'historique natif de Twenty (`timelineActivity`) garde l'ancien texte, même fiche détruite, et la clé du téléphone n'y a pas accès.
+
 ## Mise à jour à distance (Robert, 24/11/2026)
 
 L'app lit un manifeste public (`manifeste.json` de la release du canal) au démarrage, au retour du réseau et après un appel,

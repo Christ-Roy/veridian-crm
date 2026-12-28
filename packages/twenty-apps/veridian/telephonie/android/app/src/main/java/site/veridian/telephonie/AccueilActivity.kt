@@ -185,9 +185,9 @@ class AccueilActivity : Activity() {
         val transcriptions = Synchro.de(this).transcriptions
         val attendues = transcriptions.lireDemandes().mapTo(HashSet()) { it.stem }
         val active = Synchro.de(this).reglages.transcriptionActive
-        return Historique.lignes(appels, fichiers) { n ->
+        return Historique.marquerEffaces(Historique.lignes(appels, fichiers) { n ->
             if (n.isNullOrBlank()) "Numéro masqué" else PhoneNumberUtils.formatNumber(n, "FR") ?: n
-        }.map { l ->
+        }, Synchro.de(this).effacements.debuts()).map { l ->
             val audio = l.fichier?.let { File(it.chemin) } ?: return@map l
             l.copy(texte = Historique.Texte(transcriptions.texte(audio), audio.nameWithoutExtension in attendues || (active && transcriptions.aTranscrire(audio))))
         }
@@ -258,6 +258,7 @@ class AccueilActivity : Activity() {
                 contentDescription = if (choisie && lecteur.joue) "Pause" else "Écouter l'appel"
                 setOnClickListener { lecteur.ouvrir(l, ecouter = true) }
             }
+            Historique.Statut.EFFACE -> v.puce("Effacé", Vues.GRIS_FOND, Vues.GRIS)
             else -> v.puce("Non enregistré", Vues.ORANGE_FOND, Vues.ORANGE)
         })
         carte.addView(haut)

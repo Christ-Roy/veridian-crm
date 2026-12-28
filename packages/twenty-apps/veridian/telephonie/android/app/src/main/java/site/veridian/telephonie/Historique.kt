@@ -18,7 +18,7 @@ object Historique {
 
     data class Fichier(val debutMs: Long, val sens: Sens, val chemin: String, val octets: Long)
 
-    enum class Statut { ENREGISTRE, NON_ENREGISTRE, AVANT_ENREGISTREMENT }
+    enum class Statut { ENREGISTRE, NON_ENREGISTRE, AVANT_ENREGISTREMENT, EFFACE }
 
     data class Ligne(
         val ms: Long,
@@ -93,6 +93,11 @@ object Historique {
         }
         val orphelins = restants.map { f -> Ligne(f.debutMs, "Numéro inconnu", null, f.sens, 0, f, Statut.ENREGISTRE) }
         return (depuisAppels + orphelins).sortedByDescending { it.ms }
+    }
+
+    /** Un appel dont l'enregistrement a été effacé à la demande n'est pas un appel perdu. */
+    fun marquerEffaces(lignes: List<Ligne>, debuts: List<Long>): List<Ligne> = if (debuts.isEmpty()) lignes else lignes.map { l ->
+        if (l.fichier == null && debuts.any { kotlin.math.abs(it - l.ms) <= TOLERANCE_MS }) l.copy(statut = Statut.EFFACE) else l
     }
 
     /** Recherche (nom, mots de la transcription ou chiffres du numéro, sans tenir compte des espaces ni des accents) puis filtre. */

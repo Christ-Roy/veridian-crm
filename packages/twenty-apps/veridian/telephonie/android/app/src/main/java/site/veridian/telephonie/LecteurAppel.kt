@@ -76,7 +76,7 @@ class LecteurAppel(private val ecran: Activity, private val v: Vues, private val
         poser(boutonVitesse)
         c.addView(commandes)
         val actions = LinearLayout(ecran).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        for ((nom, quoi) in listOf<Pair<String, () -> Unit>>("Plein texte" to { pleinTexte() }, "Partager" to { partager() }, "Rappeler" to { enCours?.let { rappeler(it) } }))
+        for ((nom, quoi) in listOf<Pair<String, () -> Unit>>("Plein texte" to { pleinTexte() }, "Partager" to { partager() }, "Rappeler" to { enCours?.let { rappeler(it) } }, "Effacer" to { effacer() }))
             actions.addView(v.petitBouton(nom, quoi).apply { maxLines = 1; setPadding(v.dp(4), 0, v.dp(4), 0) },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(v.dp(4), 0, v.dp(4), 0) })
         c.addView(actions)
@@ -92,6 +92,11 @@ class LecteurAppel(private val ecran: Activity, private val v: Vues, private val
     /** Ouvre l'appel : son texte se lit tout de suite, l'écoute attend un appui sur ▶ sauf si [ecouter]. */
     fun ouvrir(l: Historique.Ligne, ecouter: Boolean) {
         val f = l.fichier
+        if (l.statut == Historique.Statut.EFFACE) {
+            AlertDialog.Builder(ecran).setTitle("Enregistrement effacé").setMessage("Le son et le texte de cet appel ont été effacés, à votre demande.")
+                .setPositiveButton("Fermer", null).show()
+            return
+        }
         if (f == null) {
             AlertDialog.Builder(ecran).setTitle("Appel non enregistré")
                 .setMessage("Cet appel a été décroché, mais l'enregistreur ne tournait pas à ce moment-là (le plus souvent : " +
@@ -202,6 +207,21 @@ class LecteurAppel(private val ecran: Activity, private val v: Vues, private val
             putExtra(Intent.EXTRA_SUBJECT, "Appel ${enCours?.titre ?: ""}".trim())
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }, "Partager l'enregistrement"))
+    }
+
+    private fun effacer() {
+        val f = enCours?.fichier ?: return
+        AlertDialog.Builder(ecran).setTitle("Effacer cet enregistrement ?")
+            .setMessage("Le son et le texte de l'appel sont effacés de ce téléphone et de la fiche de votre CRM, pour toute l'équipe. " +
+                "L'appel reste, avec sa date et sa durée. C'est définitif.")
+            .setPositiveButton("Effacer") { _, _ ->
+                fermer()
+                Thread {
+                    val ok = try { Synchro.de(ecran).effacerEnregistrement(File(f.chemin)); !File(f.chemin).exists() }
+                        catch (e: Exception) { Journal.erreur("effacement", e); false }
+                    ui.post { Toast.makeText(ecran, if (ok) "Effacé du téléphone. Votre CRM suit dès qu'il répond." else "L'enregistrement n'a pas pu être effacé.", Toast.LENGTH_LONG).show(); change() }
+                }.start()
+            }.setNegativeButton("Annuler", null).show()
     }
 
     private fun rappeler(l: Historique.Ligne) {
