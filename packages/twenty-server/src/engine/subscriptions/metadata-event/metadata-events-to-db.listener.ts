@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 
 import { AllMetadataName } from 'twenty-shared/metadata';
+import { v4 } from 'uuid';
 
+import { type AvecLotEvenements } from 'src/engine/metadata-modules/webhook/types/webhook-job-data.type';
 import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
@@ -51,12 +53,17 @@ export class MetadataEventsToDbListener {
     >,
   ): Promise<void> {
     await this.webhookQueueService.add<
-      MetadataEventBatch<AllMetadataName, AllMetadataEventType>
-    >(CallWebhookJobsForMetadataJob.name, metadataEventBatch, {
-      retryLimit: 3,
-      workspaceId: metadataEventBatch.workspaceId,
-      isWorkspaceJob: true,
-    });
+      MetadataEventBatch<AllMetadataName, AllMetadataEventType> &
+        AvecLotEvenements
+    >(
+      CallWebhookJobsForMetadataJob.name,
+      { ...metadataEventBatch, lotEvenements: v4() },
+      {
+        retryLimit: 3,
+        workspaceId: metadataEventBatch.workspaceId,
+        isWorkspaceJob: true,
+      },
+    );
 
     if (metadataEventBatch.events.length > 0) {
       const cacheKeyName = getMetadataFlatEntityMapsKey(

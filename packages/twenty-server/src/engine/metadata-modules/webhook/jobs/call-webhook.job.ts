@@ -18,6 +18,7 @@ import { MetricsService } from 'src/engine/core-modules/metrics/metrics.service'
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
 import { SecureHttpClientService } from 'src/engine/core-modules/secure-http-client/secure-http-client.service';
 import { type WebhookJobData } from 'src/engine/metadata-modules/webhook/types/webhook-job-data.type';
+import { identifiantEvenementWebhook } from 'src/engine/metadata-modules/webhook/utils/identifiant-evenement-webhook.util';
 
 type WebhookResponse = {
   workspaceId: string;
@@ -84,9 +85,14 @@ export class CallWebhookJob {
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
+        'X-Veridian-Webhook-Event-Id': identifiantEvenementWebhook(data),
       };
 
-      const { secret, ...payloadWithoutSecret } = data;
+      const {
+        secret,
+        lotEvenements: _lotEvenements,
+        ...payloadWithoutSecret
+      } = data;
 
       if (secret) {
         headers['X-Twenty-Webhook-Timestamp'] = Date.now().toString();

@@ -9,7 +9,10 @@ import { MessageQueueService } from 'src/engine/core-modules/message-queue/servi
 import { type MetadataEventBatch } from 'src/engine/subscriptions/metadata-event/types/metadata-event-batch.type';
 import { type FlatWebhook } from 'src/engine/metadata-modules/flat-webhook/types/flat-webhook.type';
 import { CallWebhookJob } from 'src/engine/metadata-modules/webhook/jobs/call-webhook.job';
-import { type CallMetadataWebhookJobData } from 'src/engine/metadata-modules/webhook/types/webhook-job-data.type';
+import {
+  type AvecLotEvenements,
+  type CallMetadataWebhookJobData,
+} from 'src/engine/metadata-modules/webhook/types/webhook-job-data.type';
 import { WebhookRateLimitService } from 'src/engine/metadata-modules/webhook/jobs/webhook-rate-limit.service';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 
@@ -25,7 +28,9 @@ export class CallWebhookJobsForMetadataJob {
   ) {}
 
   @Process(CallWebhookJobsForMetadataJob.name)
-  async handle(metadataEventBatch: MetadataEventBatch): Promise<void> {
+  async handle(
+    metadataEventBatch: MetadataEventBatch & AvecLotEvenements,
+  ): Promise<void> {
     const eventName = metadataEventBatch.name;
     const metadataName = metadataEventBatch.metadataName;
     const operation = metadataEventBatch.type;
@@ -88,7 +93,7 @@ export class CallWebhookJobsForMetadataJob {
     metadataEventBatch,
     webhooks,
   }: {
-    metadataEventBatch: MetadataEventBatch;
+    metadataEventBatch: MetadataEventBatch & AvecLotEvenements;
     webhooks: FlatWebhook[];
   }): CallMetadataWebhookJobData[] {
     const result: CallMetadataWebhookJobData[] = [];
@@ -105,6 +110,7 @@ export class CallWebhookJobsForMetadataJob {
           apiKeyId: metadataEventBatch.apiKeyId,
           secret: webhook.secret,
           event,
+          lotEvenements: metadataEventBatch.lotEvenements,
         });
       }
     }

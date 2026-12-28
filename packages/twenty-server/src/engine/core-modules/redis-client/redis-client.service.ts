@@ -4,6 +4,7 @@ import IORedis from 'ioredis';
 import { isDefined } from 'twenty-shared/utils';
 import { RedisPubSub } from 'graphql-redis-subscriptions';
 
+import { renvoyerScriptRefuse } from 'src/engine/core-modules/redis-client/renvoyer-script-refuse.util';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 
 @Injectable()
@@ -26,6 +27,7 @@ export class RedisClientService implements OnModuleDestroy {
 
       this.redisQueueClient = new IORedis(redisQueueUrl, {
         maxRetriesPerRequest: null,
+        reconnectOnError: renvoyerScriptRefuse,
       });
     }
 

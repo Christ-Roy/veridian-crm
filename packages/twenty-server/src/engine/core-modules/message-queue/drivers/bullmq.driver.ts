@@ -40,6 +40,7 @@ import { type MessageQueueWorkerOptions } from 'src/engine/core-modules/message-
 import { DEFAULT_JOB_PRIORITY } from 'src/engine/core-modules/message-queue/constants/default-job-priority.constant';
 import { VERIDIAN_LOCK_DURATION_MIN_MS } from 'src/engine/core-modules/message-queue/constants/veridian-lock-duration-min-ms.constant';
 import { QUEUE_JOB_CHANGED_EVENT } from 'src/engine/core-modules/message-queue/constants/queue-job-changed-event.constant';
+import { rejouerSiCoupureRedis } from 'src/engine/core-modules/cache-storage/utils/retenter-pendant-bascule-redis.util';
 import { QUEUE_RETENTION } from 'src/engine/core-modules/message-queue/constants/queue-retention.constants';
 import { FairQueueScheduler } from 'src/engine/core-modules/message-queue/drivers/fairness/fair-queue-scheduler';
 import { type MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
@@ -574,7 +575,7 @@ export class BullMQDriver
     const copies = lireCopiesExigees(queueName);
 
     if (copies < 1) {
-      return preparer((jobId) => jobId)();
+      return rejouerSiCoupureRedis(preparer((jobId) => jobId));
     }
 
     return ajouterAvecCopieConfirmee({

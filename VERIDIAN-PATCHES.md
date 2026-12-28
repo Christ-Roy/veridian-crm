@@ -356,7 +356,7 @@ bloque : rien ne sort, leur aperçu reste vide.
 ## Reprise pendant une bascule Redis (28/12/2026, Redis à trois serveurs)
 
 Mesuré en préprod, maître supprimé : 6 à 8 créations sur 60 rendaient « Socket closed unexpectedly », aucune n'était écrite en
-base. `cache-storage/utils/retenter-pendant-bascule-redis.util.ts` rejoue jusqu'à 15 s les commandes sans effet double (lectures,
+base. `cache-storage/utils/retenter-pendant-bascule-redis.util.ts` rejoue jusqu'à 25 s les commandes sans effet double (lectures,
 `set` simple, `del`, ensembles) du cache et des sessions, et le script du limiteur de débit. Verrous (`NX`), compteurs, `sPop` et
 autres scripts gardent leur erreur. Branché dans `cache-storage.module-factory.ts`, `session-storage.module-factory.ts` et
 `throttler.service.ts`. Gardé par `bascule-redis.veridian.spec.ts`, éprouvé par `preuve-deux-workers.py --vagues D` : 0 refus sur 180 après
@@ -367,6 +367,21 @@ par minute, alors en place, en jette aussi.
 
 `message-queue/utils/ajouter-avec-copie-confirmee.util.ts`, branché dans `bullmq.driver.ts` : pour les files webhook, mail,
 événements et workflow, la mise en file attend qu'un second serveur ait la tâche (`WAIT`). Copie non confirmée ou connexion
-tombée entre-temps : la tâche est remise sous le même identifiant, que Redis ignore s'il le connaît déjà. Au-delà de 8 s, la
+tombée entre-temps : la tâche est remise sous le même identifiant, que Redis ignore s'il le connaît déjà. Au-delà de 25 s, la
 requête se termine et `veridian_copie_non_confirmee` est journalisé. Actif seulement avec `VERIDIAN_REDIS_COPIES=1` : la prod, sur
-un Redis seul, ne le pose pas. Réduit la perte sans la rendre impossible. Gardé par `copie-confirmee.veridian.spec.ts`.
+un Redis seul, ne le pose pas. Gardé par `copie-confirmee.veridian.spec.ts`.
+
+**Éteint partout.** Dix arrêts forcés du maître en préprod, 75 créations chacune : 0 refus, 0 perte, 0 doublon, avec comme sans. Coût : 18 ms
+par mise en file. L'arrêt forcé laisse Redis finir ses copies : seule la mort brutale d'une machine peut justifier ce code. Si
+l'essai de l'infra ne montre pas de gain non plus, le retirer.
+
+## Tâches refusées pendant un passage de main (28/12/2026, Redis à trois serveurs)
+
+Un arrêt NORMAL du maître (mise à jour, vidage de machine) refuse les écritures en `READONLY` le temps du relais. La mise en file
+échouait après l'enregistrement de la fiche : 4 fiches sur 75 sans historique, 2 webhooks jamais partis, aucune erreur rendue.
+`redis-client/renvoyer-script-refuse.util.ts` (`reconnectOnError` du client des files, serveur et worker) renvoie le script refusé au
+nouveau maître ; `bullmq.driver.ts` retente aussi la mise en file, 25 s au plus. Gardé par `renvoyer-script-refuse.veridian.spec.ts`
+et `preuve-deux-workers.py --vagues D --arret-normal`, qui compte aussi les fiches sans historique.
+
+Un envoi peut toujours être rejoué. `X-Veridian-Webhook-Event-Id` (`webhook/utils/identifiant-evenement-webhook.util.ts`) reste le même
+d'un essai à l'autre, contrairement au nonce et à la signature : c'est lui que le destinataire compare. Les mails ont leur Message-ID.

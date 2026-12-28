@@ -11,7 +11,9 @@ import {
   type ObjectRecordUpsertEvent,
 } from 'twenty-shared/database-events';
 import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
+import { v4 } from 'uuid';
 
+import { type AvecLotEvenements } from 'src/engine/metadata-modules/webhook/types/webhook-job-data.type';
 import { OnDatabaseBatchEvent } from 'src/engine/api/graphql/graphql-query-runner/decorators/on-database-batch-event.decorator';
 import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
 import { CreateEventLogFromInternalEvent } from 'src/engine/core-modules/event-logs/ingest/create-event-log-from-internal-event';
@@ -179,9 +181,11 @@ export class EntityEventsToDbListener {
       return;
     }
 
-    await this.webhookQueueService.add<WorkspaceEventBatchForWebhook<T>>(
+    await this.webhookQueueService.add<
+      WorkspaceEventBatchForWebhook<T> & AvecLotEvenements
+    >(
       CallWebhookJobsJob.name,
-      batchEventForWebhook,
+      { ...batchEventForWebhook, lotEvenements: v4() },
       {
         retryLimit: 3,
         workspaceId: batchEventForWebhook.workspaceId,

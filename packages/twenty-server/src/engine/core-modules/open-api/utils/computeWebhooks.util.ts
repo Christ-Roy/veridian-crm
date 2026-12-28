@@ -60,6 +60,16 @@ export const computeWebhooks = (
             'Unique identifier for this webhook request to prevent replay attacks. Consumers should ensure this nonce is not reused.',
           required: false,
         },
+        {
+          in: 'header',
+          name: 'X-Veridian-Webhook-Event-Id',
+          schema: {
+            type: 'string',
+          },
+          description:
+            'Stable identifier of the event. It stays the same when a delivery is replayed, unlike the nonce and the signature. Consumers should ignore an event they have already processed.',
+          required: false,
+        },
       ],
       requestBody: {
         content: {

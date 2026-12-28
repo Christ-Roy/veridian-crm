@@ -1,7 +1,7 @@
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 
-// Veridian : sur un Redis à plusieurs serveurs, un maître peut confirmer une tâche et mourir avant de l'avoir copiée. Constaté
-// en préprod le 28/12/2026 : 2 webhooks sur 180 jamais partis, sans erreur. Pour les tâches que rien ne recrée, on attend la
+// Veridian : sur un Redis à plusieurs serveurs, un maître peut confirmer une tâche et mourir avant de l'avoir copiée.
+// Risque connu de la copie asynchrone, non constaté chez nous. Pour les tâches que rien ne recrée, on attend la
 // copie (WAIT) ; sans elle, ou si la connexion est tombée entre-temps, on remet la tâche sous le MÊME identifiant : Redis
 // ignore une tâche qu'il connaît déjà, terminée comprise. Inactif sans VERIDIAN_REDIS_COPIES (Redis seul : WAIT ne vaut rien).
 export const FILES_A_COPIE_CONFIRMEE: ReadonlySet<MessageQueue> = new Set([
@@ -13,7 +13,7 @@ export const FILES_A_COPIE_CONFIRMEE: ReadonlySet<MessageQueue> = new Set([
 
 const ATTENTE_COPIE_MS = 200;
 const PAUSE_MS = 400;
-export const DUREE_MAX_CONFIRMATION_MS = 8_000;
+export const DUREE_MAX_CONFIRMATION_MS = 25_000;
 
 export type ClientACopies = {
   wait: (copies: number, delaiMs: number) => Promise<number>;

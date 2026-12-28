@@ -25,7 +25,8 @@ const COMMANDES_REJOUABLES = [
 const COUPURE =
   /socket closed|connection is closed|disconnects client|econnreset|econnrefused|epipe|^(readonly|noreplicas|masterdown|loading|clusterdown)\b/i;
 
-export const DUREE_MAX_REPRISE_REDIS_MS = 15_000;
+// Une bascule bloque les écritures jusqu'à 15,7 s (préprod, 28/12/2026).
+export const DUREE_MAX_REPRISE_REDIS_MS = 25_000;
 const PAUSE_INITIALE_MS = 100;
 const PAUSE_MAX_MS = 1_000;
 

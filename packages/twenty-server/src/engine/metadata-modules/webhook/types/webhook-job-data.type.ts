@@ -1,6 +1,9 @@
 import { type MetadataEvent } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/types/metadata-event.type';
 
-type WebhookJobBase = {
+// Veridian : tiré une fois par événement, avant la première mise en file.
+export type AvecLotEvenements = { lotEvenements?: string };
+
+type WebhookJobBase = AvecLotEvenements & {
   targetUrl: string;
   eventName: string;
   workspaceId: string;

@@ -1,7 +1,10 @@
 import type { ObjectRecordEvent } from 'twenty-shared/database-events';
 
 import { type WebhookEntity } from 'src/engine/metadata-modules/webhook/entities/webhook.entity';
-import { type CallWebhookJobData } from 'src/engine/metadata-modules/webhook/types/webhook-job-data.type';
+import {
+  type AvecLotEvenements,
+  type CallWebhookJobData,
+} from 'src/engine/metadata-modules/webhook/types/webhook-job-data.type';
 import { type WorkspaceEventBatchForWebhook } from 'src/engine/metadata-modules/webhook/types/workspace-event-batch-for-webhook.type';
 import { transformEventToWebhookEvent } from 'src/engine/metadata-modules/webhook/utils/transform-event-to-webhook-event';
 
@@ -9,7 +12,8 @@ export const transformEventBatchToWebhookEvents = ({
   workspaceEventBatch,
   webhooks,
 }: {
-  workspaceEventBatch: WorkspaceEventBatchForWebhook<ObjectRecordEvent>;
+  workspaceEventBatch: WorkspaceEventBatchForWebhook<ObjectRecordEvent> &
+    AvecLotEvenements;
   webhooks: Pick<WebhookEntity, 'id' | 'targetUrl' | 'secret'>[];
 }): CallWebhookJobData[] => {
   const result: CallWebhookJobData[] = [];
@@ -44,6 +48,9 @@ export const transformEventBatchToWebhookEvents = ({
         record,
         ...(updatedFields && { updatedFields }),
         secret,
+        ...(workspaceEventBatch.lotEvenements && {
+          lotEvenements: workspaceEventBatch.lotEvenements,
+        }),
       });
     }
   }

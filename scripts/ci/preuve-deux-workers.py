@@ -66,6 +66,7 @@ class Recepteur(BaseHTTPRequestHandler):
             charge = json.loads(corps)
         except ValueError:
             charge = {}
+        charge["_evenement"] = self.headers.get("X-Veridian-Webhook-Event-Id")
         RECUS.append((time.time(), hmac.compare_digest(attendu, self.headers.get("X-Twenty-Webhook-Signature", "")), charge))
         time.sleep(DELAI[0])
         self.send_response(200)
@@ -201,6 +202,16 @@ class Essai:
             raise ta.Echec(f"recherche de {nom} : {code} {texte[:120]}", 2)
         return json.loads(texte)["data"]["companies"]
 
+    def historiques(self, ids):
+        vues = collections.Counter()
+        for i in range(0, len(ids), 50):
+            code, texte, _ = self.c.http(f"{self.url}/rest/timelineActivities?limit=200&filter=" + quote(f"targetCompanyId[in]:[{','.join(ids[i:i + 50])}]"),
+                                         None, self.h, "GET")
+            if code != 200:
+                raise ta.Echec(f"lecture de l'historique : {code} {texte[:120]}", 2)
+            vues.update(x["targetCompanyId"] for x in json.loads(texte)["data"]["timelineActivities"])
+        return vues
+
     def actif(self, releve):
         """Un exemplaire qui livre un webhook en ce moment (Processing sans processed), et son instance."""
         for (nom, n), proc in releve.suivis.items():
@@ -231,7 +242,8 @@ class Essai:
         if not pod:
             raise ta.Echec("aucun maître Redis trouvé", 2)
         t = time.time()
-        kube("-n", self.a.ns, "delete", "pod", pod, "--grace-period=0", "--force", "--wait=false")
+        force = [] if self.a.arret_normal else ["--grace-period=0", "--force"]
+        kube("-n", self.a.ns, "delete", "pod", pod, *force, "--wait=false")
         self.coups["D"] = ("maitre-redis", pod, t)
         print(f"vague D : maître {pod} supprimé en pleine livraison", flush=True)
 
@@ -378,6 +390,14 @@ class Essai:
         for lettre, ids in self.vagues.items():
             perdus = [i for i in ids if recus[i] == 0]
             deux = [i for i in ids if recus[i] > 1]
+            if deux:
+                empreintes = [{c.get("_evenement") for _, ok, c in RECUS if ok and self.id_recu(c) == i} for i in deux]
+                self.controle(f"vague {lettre} : le destinataire reconnaît chaque doublon", all(len(e) == 1 and None not in e for e in empreintes),
+                              f"{len(deux)} doublon(s)")
+            historiques = self.historiques(sorted(ids))
+            muettes = [i for i in ids if not historiques[i]]
+            print(f"MESURE vague {lettre} : {sum(n > 1 for n in historiques.values())} fiche(s) à l'historique en double", flush=True)
+            self.controle(f"vague {lettre} : chaque fiche a son historique", not muettes, f"{len(muettes)} sur {len(ids)} sans historique")
             if lettre == "D":
                 print(f"MESURE vague D : {len(ids)} sociétés acceptées, {len(self.refus)} refusées pendant la bascule, "
                       f"{len(perdus)} livraisons perdues, {len(deux)} répétées", flush=True)
@@ -441,11 +461,14 @@ def main():
     p.add_argument("--dossier")
     p.add_argument("--paralleles", type=int, default=1, help="créations simultanées")
     p.add_argument("--vagues", default="A,B,C")
+    p.add_argument("--arret-normal", action="store_true", help="arrêter le maître Redis comme un vidage de machine, sans --force")
     p.add_argument("--redis-ha", default="crm-staging-redis-ha-server")
     e = None
     try:
         e = Essai(p.parse_args())
         print(f"dossier : {e.dossier}", flush=True)
+        if any(e.dossier.glob("*.log")):
+            raise ta.Echec("dossier déjà rempli : les journaux d'un essai précédent fausseraient le compte", 2)
         e.jouer()
     except ta.Echec as err:
         print(f"{'NON ABOUTI' if err.code == 2 else 'ECHEC'} {err}")
