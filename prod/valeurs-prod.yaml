@@ -69,6 +69,9 @@ composants:
     fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
     env:
       <<: *env
+      # Google : 6 000 unités par minute et par boîte, 60 par mail lu en entier (tarif de mai 2026). Le lot natif de 400 est
+      # refusé à chaque essai : 0 mail lu (28/12). 90 mails par minute passent.
+      MESSAGING_MESSAGES_GET_BATCH_SIZE: 90
 
   migrer:
     secrets: [crm-app]
