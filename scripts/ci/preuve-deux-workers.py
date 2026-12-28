@@ -30,6 +30,7 @@ import sys
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -176,6 +177,7 @@ class Essai:
         self.dossier = Path(a.dossier or f"/tmp/preuve-deux-workers-{time.strftime('%Y%m%d-%H%M%S')}")
         self.dossier.mkdir(parents=True, exist_ok=True)
         self.vagues, self.coups, self.refus = {}, {}, []
+        self.marque = f"Essai workers {secrets.token_hex(3)}"   # nom unique : la recherche en base ne voit que cet essai
 
     def controle(self, nom, ok, detail=""):
         print(("OK    " if ok else "ECHEC ") + nom + (f" : {detail}" if detail else ""), flush=True)
@@ -249,19 +251,25 @@ class Essai:
     def vague(self, lettre, releve, coup=None):
         debut = len(RECUS)
         ids, durees = [], []
-        for i in range(self.a.par_vague):
-            t = time.time()
-            code, texte, _ = self.c.http(self.url + "/rest/companies", json.dumps({"name": f"Essai workers {lettre} {i}"}).encode(), self.h)
-            durees.append((time.time() - t) * 1000)
-            if code != 201 and lettre == "D":
-                self.refus.append((f"Essai workers {lettre} {i}", code, texte[:160]))
-                time.sleep(1)
-                continue
-            if code != 201:
-                raise ta.Echec(f"création société {code} : {texte[:120]}", 2)
+
+        def creer(i):
             if coup == "maitre-redis" and i == self.a.par_vague // 3:
                 self.tuer_maitre()
-            ids.append(json.loads(texte)["data"]["createCompany"]["id"])
+            t = time.time()
+            code, texte, _ = self.c.http(self.url + "/rest/companies", json.dumps({"name": f"{self.marque} {lettre} {i}"}).encode(), self.h)
+            durees.append((time.time() - t) * 1000)
+            if code == 429:
+                raise ta.Echec("limite d'appels de la clé atteinte (100 par minute) : baisser --par-vague, ce refus ne dit rien de Redis", 2)
+            if code == 201:
+                ids.append(json.loads(texte)["data"]["createCompany"]["id"])
+            elif lettre == "D":
+                self.refus.append((f"{self.marque} {lettre} {i}", code, texte[:160]))
+                time.sleep(1)
+            else:
+                raise ta.Echec(f"création société {code} : {texte[:120]}", 2)
+
+        with ThreadPoolExecutor(self.a.paralleles) as groupe:
+            list(groupe.map(creer, range(self.a.par_vague)))
         self.vagues[lettre] = set(ids)
         d = sorted(durees)
         print(f"vague {lettre} : {len(ids)} sociétés créées, durée médiane {d[len(d) // 2]:.0f} ms, p95 {d[int(len(d) * .95)]:.0f} ms, "
@@ -431,6 +439,7 @@ def main():
     p.add_argument("--par-vague", type=int, default=40)
     p.add_argument("--delai", type=float, default=3)
     p.add_argument("--dossier")
+    p.add_argument("--paralleles", type=int, default=1, help="créations simultanées")
     p.add_argument("--vagues", default="A,B,C")
     p.add_argument("--redis-ha", default="crm-staging-redis-ha-server")
     e = None
