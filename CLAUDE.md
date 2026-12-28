@@ -98,7 +98,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
 | `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
 | `hub-rest-auth.veridian.spec.ts`, `mutations-jeton-app.sh`, `preuve-jeton-app.sh <hôte>` | jeton d'app du Hub (aud `crm`) : REST, GraphQL, MCP | 10 sabotages, prod (13/12) |
-| `gmail-envoi`, `connexion-native.veridian.spec.ts`, `mutations-gmail-hub.sh` | Gmail par le Hub ou natif, sans doublon | 41 sabotages |
+| `mutations-gmail-hub.sh`, `preuve-tri-mails.sh <jetable>` | Gmail par le Hub ou natif, tri, ajout sans retrait | 50 sabotages, fbef89d |
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
 | `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12) |
 
