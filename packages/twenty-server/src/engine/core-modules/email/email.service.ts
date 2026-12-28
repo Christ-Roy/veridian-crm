@@ -9,8 +9,8 @@ import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decora
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
 
-// Veridian : l'identifiant naît à la mise en file. Un mail repris après un arrêt ou un nouvel essai garde le même Message-ID,
-// la boîte destinataire peut donc y voir un seul message ; sans lui, nodemailer en tire un neuf à chaque envoi.
+// Veridian : l'identifiant naît à la mise en file, donc un mail rejoué garde le même Message-ID. Il sert à reconnaître le doublon,
+// pas à le masquer : Gmail affiche les deux copies (essai du 28/12/2026).
 const buildMessageId = (from: SendMailOptions['from']): string => {
   // nodemailer accepte une adresse, un objet, ou des listes imbriquées des deux.
   let premier: unknown = from;

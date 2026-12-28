@@ -346,6 +346,9 @@ de 20 s a été relevé en prod le 27/12, sur un nœud chargé. Contrepartie : a
 forcément : le message repris garde ainsi le même identifiant. Gardé par `message-id-stable.veridian.spec.ts`, éprouvé en
 préprod par `preuve-mail-worker.py`. Le pilote reste `logger` en prod.
 
+**Il ne masque pas le doublon** : Gmail affiche les deux copies d'un même Message-ID, dans la même conversation (essai du 28/12/2026).
+À faire avant de quitter `EMAIL_DRIVER=logger` : noter chaque mail accepté par le serveur d'envoi et ne pas renvoyer un mail noté.
+
 ## Aperçu des fichiers reçus d'un tiers (vérifié le 28/12/2026 sur `@cyntler/react-doc-viewer` 1.17.1)
 
 Un texte est lu par `readAsText` et rendu par React comme une chaîne, donc échappé ; un HTML s'ouvre dans un cadre `sandbox` sans
@@ -384,4 +387,6 @@ nouveau maître ; `bullmq.driver.ts` retente aussi la mise en file, 25 s au plus
 et `preuve-deux-workers.py --vagues D --arret-normal`, qui compte aussi les fiches sans historique.
 
 Un envoi peut toujours être rejoué. `X-Veridian-Webhook-Event-Id` (`webhook/utils/identifiant-evenement-webhook.util.ts`) reste le même
-d'un essai à l'autre, contrairement au nonce et à la signature : c'est lui que le destinataire compare. Les mails ont leur Message-ID.
+d'un essai à l'autre, contrairement au nonce et à la signature : c'est lui que le destinataire compare.
+
+Validé en préprod (`2bcaca6`) : cinq arrêts normaux, 375 créations, 0 refus, 0 perte, 0 fiche sans historique, 0 doublon.

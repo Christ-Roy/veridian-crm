@@ -386,6 +386,8 @@ class Essai:
             self.non_abouti("limite de débit des webhooks", f"{jetes} appels jetés par WEBHOOK_CALL_RATE_LIMITING_LIMIT : les pertes ne prouvent rien")
         mal = [c for _, ok, c in RECUS if not ok]
         self.controle("toutes les livraisons sont signées", not mal, f"{len(mal)} non signées")
+        anonymes = [c for _, ok, c in RECUS if ok and not c.get("_evenement")]
+        self.controle("chaque webhook porte son identifiant d'événement", not anonymes, f"{len(anonymes)} sans identifiant sur {len(RECUS)}")
         recus = collections.Counter(self.id_recu(c) for _, ok, c in RECUS if ok)
         for lettre, ids in self.vagues.items():
             perdus = [i for i in ids if recus[i] == 0]
