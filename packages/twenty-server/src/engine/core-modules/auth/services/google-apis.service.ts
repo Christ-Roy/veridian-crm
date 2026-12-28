@@ -30,6 +30,11 @@ import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queu
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
+import { estBoiteHub } from 'src/engine/core-modules/veridian-gmail-envoi/utils/boite-hub.util';
+import {
+  compteAReconnecter,
+  rendreNative,
+} from 'src/engine/core-modules/veridian-gmail-envoi/utils/connexion-native.util';
 import { CalendarChannelEntity } from 'src/engine/metadata-modules/calendar-channel/entities/calendar-channel.entity';
 import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
 import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
@@ -160,14 +165,19 @@ export class GoogleAPIsService {
 
       const userWorkspaceId = userWorkspace.id;
 
-      const connectedAccount = await this.connectedAccountRepository.findOne({
-        where: {
-          handle,
-          userWorkspaceId,
-          workspaceId,
-          provider: ConnectedAccountProvider.GOOGLE,
-        },
-      });
+      // Veridian (VER-296, 28/12/2026) : une boîte posée par le Hub (envoi seul) est reprise et devient native.
+      const connectedAccount = compteAReconnecter(
+        await this.connectedAccountRepository.find({
+          where: {
+            handle,
+            userWorkspaceId,
+            workspaceId,
+            provider: ConnectedAccountProvider.GOOGLE,
+          },
+        }),
+      );
+      const etaitBoiteHub =
+        isDefined(connectedAccount) && estBoiteHub(connectedAccount);
 
       const existingAccountId = connectedAccount?.id;
       const newOrExistingConnectedAccountId = existingAccountId ?? v4();
@@ -219,6 +229,16 @@ export class GoogleAPIsService {
               workspaceId,
               newOrExistingConnectedAccountId,
             );
+          }
+
+          if (etaitBoiteHub) {
+            await rendreNative({
+              workspaceId,
+              connectedAccountId: newOrExistingConnectedAccountId,
+              messageVisibility,
+              skipMessageChannelConfiguration,
+              transactionManager,
+            });
           }
 
           if (
@@ -302,7 +322,7 @@ export class GoogleAPIsService {
       if (
         isMessagingEnabled &&
         isMessagingAvailable &&
-        existingMessageChannels.length === 0
+        (existingMessageChannels.length === 0 || etaitBoiteHub)
       ) {
         const newMessageChannel = await this.messageChannelRepository.findOne({
           where: {

@@ -108,7 +108,7 @@ Hors du lot, arbitré par le Hub le 06/11/2026 : `suspend`, `resume`, `health`, 
 | connexion par mot de passe | `AUTH_PASSWORD_ENABLED=false` |
 | IA (avec le patch ci-dessus) | `VERIDIAN_AI_DISABLED=true` en prod ; allumée seulement derrière le seul fournisseur « veridian » avec identité signée (`patch-survival.sh`) |
 | réglages modifiables depuis l'interface (le job fait seul foi) | `IS_CONFIG_VARIABLES_IN_DB_ENABLED=false` |
-| connexion Google NATIVE (lecture Gmail, agenda) : client en mode test, jetons morts à 7 jours (19/12/2026) | `MESSAGING_PROVIDER_GMAIL_ENABLED=false`, `CALENDAR_PROVIDER_GOOGLE_ENABLED=false` ; lecture par IMAP, envoi par le Hub |
+| connexion Google NATIVE (lecture Gmail, agenda), hors prod : le client Google n'a que l'adresse de retour de prod. En prod elle est ALLUMÉE depuis le 28/12/2026 (Robert), voir VER-296 | `MESSAGING_PROVIDER_GMAIL_ENABLED` et `CALENDAR_PROVIDER_GOOGLE_ENABLED` : `false` dans `valeurs.yaml`, `true` dans `valeurs-prod.yaml` (serveurs et worker). `AUTH_GOOGLE_ENABLED=false` partout : on entre par le Hub |
 
 ## Inerts sans configuration, laissés tels quels
 
@@ -262,7 +262,9 @@ Preuves : `veridian-hub-sso/__tests__/compte-service.veridian.spec.ts` (clé ES2
 
 ## Envoi Gmail par le Hub (VER-296, 19/12/2026)
 
-Mission : le compositeur natif de Twenty (« Nouveau message » d'une fiche contact ou opportunité) envoie depuis la boîte Gmail de la personne par le Mail Gateway du Hub (CONTRAT-MAIL §4.1, `gmail.send` seul, client `veridian-envoi-gmail`). Le client Google natif (`AUTH_GOOGLE_CLIENT_ID`) reste tel quel pour la lecture ; en mode test chez Google, ses jetons expirent à 7 jours (mesuré : authFailedAt à J+7 pile sur veridian-4 et dashing-pink-hedgehog).
+Mission : le compositeur natif de Twenty (« Nouveau message » d'une fiche contact ou opportunité) envoie depuis la boîte Gmail de la personne par le Mail Gateway du Hub (CONTRAT-MAIL §4.1, `gmail.send` seul, client `veridian-envoi-gmail`). La connexion Google native (lecture, agenda, envoi) s'y ajoute : rallumée en prod le 28/12/2026 (Robert), le client « Veridian CRM Web » étant passé en production chez Google (non vérifié : écran d'avertissement, 100 personnes au plus). Coupée du 19/12 au 28/12 parce qu'en mode test ses jetons mouraient à 7 jours (mesuré : authFailedAt à J+7 sur deux espaces).
+
+**Une boîte, un seul compte (28/12).** Qui connecte par Google une boîte déjà posée par le Hub la reprend : `utils/connexion-native.util.ts`, appelé par `google-apis.service.ts` (patch inline), efface son `externalAccountId` (l'envoi passe alors par l'API Gmail) et donne à son canal les réglages d'une connexion neuve (lu, contenu en « métadonnées » tant que la personne n'a pas choisi). `VeridianHubBoitesService` ne repose pas de boîte du Hub à une adresse connectée nativement ; déconnectée, elle revient. Avant, la lecture restait coupée et l'envoi continuait par le Hub.
 
 Code neuf : `packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/`. Une boîte du Hub devient un compte connecté Google SANS jeton (`externalAccountId` = `veridian-hub:<account_id>`, scope `gmail.send`, aucun jeton). Son canal de messages a la synchronisation coupée (`isSyncEnabled` false, `PENDING_CONFIGURATION`) : rien ne lit la boîte, mais l'envoi natif garde le message envoyé dans la chronologie de la fiche (fil, participants, date). `POST /rest/veridian-gmail/synchroniser` (session standard seule) les crée, met à jour, retire. `GET /veridian/gmail/retour` : page publique où revient la fenêtre du Hub, CSP à empreinte. Front : `modules/veridian-gmail/hooks/useVeridianBoitesGmail.ts` (fenêtre surgissante vers `<HUB>/api/gmail/connect`, message de la page de retour, synchronisation, rafraîchissement des comptes).
 
@@ -278,7 +280,7 @@ Patchs inline :
 
 Garde : seule la personne propriétaire de la boîte, dans sa session standard, envoie (ni workflow, agent, clé API, application, emprunt) ; fusible 20 envois par 10 min et par personne ; plafond Gmail journalier tenu par le Hub. Configuration : `HUB_URL`, `HUB_MAIL_CLIENT_ID`, `HUB_MAIL_CLIENT_SECRET` (lues dans `nomad/jobs/crm` sous `HUB_MAIL_CRM_CLIENT_ID` / `HUB_MAIL_CRM_CLIENT_SECRET`, compte de service plateforme `crm-mail`, portée `mail:envoi`, créé par le Hub). Absentes : « pas disponible », rien d'autre ne change.
 
-Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (34).
+Preuves : `veridian-gmail-envoi/__tests__/gmail-envoi.veridian.spec.ts`, `connexion-native.veridian.spec.ts`. Sabotages : `scripts/ci/mutations-gmail-hub.sh` (41).
 
 ## Relais SMTP de Google refusé aux comptes d'utilisateurs (24/12/2026, parente)
 

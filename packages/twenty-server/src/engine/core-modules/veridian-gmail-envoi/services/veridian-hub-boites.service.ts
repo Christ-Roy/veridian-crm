@@ -122,6 +122,15 @@ export class VeridianHubBoitesService {
     const existants = await this.connectedAccountRepository.find({
       where: { workspaceId, userWorkspaceId, externalAccountId: Like(`${PREFIXE_BOITE_HUB}%`) },
     });
+    // Une boîte que la personne a connectée elle-même par Google (lue, avec ses jetons) envoie déjà : la reposer ferait un
+    // second expéditeur à la même adresse. Déconnectée (archivée) ou retirée, elle redevient une boîte du Hub.
+    const natives = new Set(
+      (
+        await this.connectedAccountRepository.find({
+          where: { workspaceId, userWorkspaceId, provider: ConnectedAccountProvider.GOOGLE, externalAccountId: IsNull(), archivedAt: IsNull() },
+        })
+      ).map((n) => n.handle.toLowerCase()),
+    );
     const vus = new Set<string>();
 
     for (const c of comptes) {
@@ -129,6 +138,7 @@ export class VeridianHubBoitesService {
       const existant = existants.find((e) => e.externalAccountId === externalAccountId);
 
       vus.add(externalAccountId);
+      if (!existant && natives.has(c.email.toLowerCase())) continue;
       const champs = { handle: c.email, provider: ConnectedAccountProvider.GOOGLE, scopes: [SCOPE_GMAIL_SEND], archivedAt: null };
 
       let connectedAccountId: string;

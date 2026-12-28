@@ -299,7 +299,8 @@ describe('Gmail par le Hub (VER-296)', () => {
     ) => {
       const kvp = { findOne: jest.fn().mockResolvedValue(lien ? { key: lien } : null) };
       const ca = {
-        find: jest.fn().mockResolvedValue(existants),
+        // Relevé des boîtes du Hub ; celui des comptes natifs (provider demandé) est vide ici : connexion-native.veridian.spec.ts.
+        find: jest.fn(async ({ where }: { where: Record<string, unknown> }) => (where.provider ? [] : existants)),
         update: jest.fn(),
         delete: jest.fn(),
         create: jest.fn((x) => x),

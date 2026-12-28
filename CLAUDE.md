@@ -18,12 +18,12 @@ Fork de `twentyhq/twenty`, base `twenty/v2.56.1`. Directives techniques de l'amo
 
 **Décisions (08/11/2026) :** le plan vient du Hub par `POST /api/tenants/update-plan` (CONTRAT-BILLING v2 §3), stocké
 sur le lien tenant avec `trial_status` et `trial_ends_at`, relus par `by-email` ; rien n'est limité ni mis en lecture seule.
-Aucun fournisseur IA tiers (Robert) : `VERIDIAN_AI_DISABLED=true` coupe l'IA, MCP reste.
+Aucune IA tierce (Robert) : `VERIDIAN_AI_DISABLED=true` coupe l'IA, MCP reste.
 L'espace d'un compte prouvé se crée à la **première ouverture** depuis le Hub, ou par `hub app-access … --app twenty`,
 tous deux par `ensureCrmWorkspace` du Hub (provisioning signé). Une signature du Hub sert une fois.
 **Dépôt public** : ni adresse ni liste de failles (rapports : `~/.claude/releves/`).
 **Impersonate natif :** vers un autre espace, ouvre l'emprunt du Hub (13/12).
-**Gmail (19/12, VER-296) :** le compositeur natif envoie par le Hub (`gmail.send`), boîte = compte connecté sans jeton ; client Google natif : jetons à 7 jours (mode test).
+**Gmail (19/12, VER-296) :** le compositeur natif envoie par le Hub (`gmail.send`), boîte = compte connecté sans jeton. Connexion Google native allumée en prod le 28/12 : elle reprend cette boîte.
 **CLI (15/12) :** `cli/twenty_admin.py` = `twenty-admin` (opérateur) + `veridian-crm` (client). Route neuve = commande ou exemption motivée ; `docs/API.md` généré (`api-reference.py --ecrire`). Espace client par fichier : `appliquer` (`docs/ESPACE-AS-CODE.md`).
 **Coupé (parente, 08/11/2026) :** e-mailing de Twenty (Notifuse fait foi), console Logs (pas de ClickHouse),
 code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), installation d'app hors couples `VERIDIAN_APP_INSTALL_ALLOW` (VER-173) ou catalogue `VERIDIAN_CATALOGUE` (rien d'imposé, 26/11), réglages en base.
@@ -98,7 +98,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
 | `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
 | `hub-rest-auth.veridian.spec.ts`, `mutations-jeton-app.sh`, `preuve-jeton-app.sh <hôte>` | jeton d'app du Hub (aud `crm`) : REST, GraphQL, MCP | 10 sabotages, prod (13/12) |
-| `gmail-envoi.veridian.spec.ts`, `mutations-gmail-hub.sh` | Gmail par le Hub, sans doublon à l'import | 34 sabotages |
+| `gmail-envoi`, `connexion-native.veridian.spec.ts`, `mutations-gmail-hub.sh` | Gmail par le Hub ou natif, sans doublon | 41 sabotages |
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
 | `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12) |
 
@@ -109,7 +109,7 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
 
 ## 5. Construire et déployer
 
-- **Image : par la CI** (`veridian-crm-ci.yaml`, nos runners) : `ghcr.io/christ-roy/veridian-crm:<branche>-<sha7>`. Relancer : `gh workflow run veridian-crm-ci.yaml --ref staging`.
+- **Image : par la CI** (`veridian-crm-ci.yaml`, nos runners) : `ghcr.io/christ-roy/veridian-crm:<branche>-<sha7>`. Relancer : `gh workflow run veridian-crm-ci.yaml`.
 - **Ne déployer qu'un run vert EN ENTIER** : l'image se construit en parallèle des tests (24/11).
 - `[skip ci]` si le produit ne bouge pas (un push normal annule la CI en cours).
 - **k3s depuis le 23/12** (`deploy/k8s/`, chart `veridian-app`) : déployer = commit de `image.tag` dans
@@ -117,10 +117,10 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
   `deploiement` (`prod/`, `staging/`), écrite par `deploiement-k8s` seul (`gh workflow run` pour relancer). Préprod : `deploiement-crm` écrit seul le tag de `valeurs-staging.yaml` (CI verte). Retour arrière : `deploy/k8s/RECETTE.md`.
 - **Nomad arrêté, jamais relancé à côté de k3s** (deux workers = chaque cron joué deux fois). `deploy/*.nomad.hcl` : archive du retour arrière.
 - **Prod :** base `twenty` par `crm-pg.bases.svc` (TLS vérifié), Redis du namespace, 2 serveurs sur 2 zones, 1 worker ; la migration inscrit les crons.
-- **pg-saas :** plafond de connexions 16 par serveur, 8 par worker (300 en tout)
+- **pg-saas :** 16 connexions par serveur, 8 par worker (300 en tout)
 - **Piège :** `TRUST_PROXY` inclut `100.64.0.0/10` (tailnet), sinon boucle de connexion.
 - **Piège IA :** après `VERIDIAN_AI_DISABLED`, `scripts/ci/invalider-cache-roles.sh <job>` (cache figé).
-- Après un sync amont, rejouer `scripts/ci/marque.sh <icon.svg du Hub>`.
+- Après un sync amont : `scripts/ci/marque.sh <icon.svg du Hub>`.
 - **Fichiers sur Garage :** S3, bucket `crm`/`crm-staging`, `garage-s3.garage.svc:3900` ; retour : `STORAGE_TYPE=local`.
 
 ## 6. Sync amont

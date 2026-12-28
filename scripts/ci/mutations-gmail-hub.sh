@@ -19,7 +19,7 @@ UTIL=$S/utils/boite-hub.util.ts
 DISP=packages/twenty-server/src/modules/messaging/message-outbound-manager/services/messaging-message-outbound.service.ts
 
 jouer() {
-  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern 'veridian-gmail-envoi/__tests__/gmail-envoi' >"$TMPD/log" 2>&1)
+  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern 'veridian-gmail-envoi/__tests__/' >"$TMPD/log" 2>&1)
 }
 
 jouer || { tail -60 "$TMPD/log"; echo "NON ABOUTI : spec rouge sans sabotage"; exit 2; }
@@ -96,6 +96,16 @@ saboter "32. fenêtre de 5 minutes ignorée" "$RAT" "Math.abs(new Date(c.receive
 saboter "33. expéditeur ignoré au secours" "$RAT" "adresses(c.messageParticipants, 'from').has(de) &&" "true &&"
 
 saboter "34. secours sur les mails anciens" "$RAT" "maintenant - new Date(m.receivedAt).getTime() < RECENT_MS" "true"
+
+GOO=packages/twenty-server/src/engine/core-modules/auth/services/google-apis.service.ts
+NAT=$S/utils/connexion-native.util.ts
+saboter "35. boîte du Hub reprise sans devenir native (28/12)" "$GOO" "          if (etaitBoiteHub) {" "          if (false) {"
+saboter "36. l'envoi continue par le Hub" "$NAT" "{ externalAccountId: null }" "{}"
+saboter "37. lecture laissée coupée" "$NAT" "      isSyncEnabled: true," ""
+saboter "38. contenu partagé à tout l'espace sans choix" "$NAT" "messageVisibility || MessageChannelVisibility.METADATA" "messageVisibility || MessageChannelVisibility.SHARE_EVERYTHING"
+saboter "39. dossiers Gmail non relevés" "$GOO" "(existingMessageChannels.length === 0 || etaitBoiteHub)" "existingMessageChannels.length === 0"
+saboter "40. ancien compte archivé préféré, deux expéditeurs" "$NAT" "comptes.find(estBoiteHub) ?? " ""
+saboter "41. boîte du Hub reposée à côté du compte natif" "$BOI" "      if (!existant && natives.has(c.email.toLowerCase())) continue;" ""
 
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de l'envoi Gmail par le Hub est vue échouer"; exit 0; }
 exit 1
