@@ -80,12 +80,6 @@
             android:label="@string/app_name" />
 
         <!-- Réglages (envoi, personnes, options, mises à jour, connexion, détails techniques) et connexion au CRM. -->
-        <!-- Appels enregistrés : liste, lecteur, transcription, partage. -->
-        <activity
-            android:name=".AppelsActivity"
-            android:exported="false"
-            android:label="@string/app_name" />
-
         <activity
             android:name=".ReglagesActivity"
             android:exported="false"

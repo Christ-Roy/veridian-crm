@@ -82,4 +82,34 @@ class RetenueTest {
         assertEquals(Mode.FICHE, Mode.de("n'importe"))
         assertEquals(Mode.TOUT, Mode.de("tout"))
     }
+
+    @Test fun seulsLesAppelsSortantsPartent() {
+        val sens = listOf("SORTANT", "ENTRANT", "MANQUE", "REJETE", "BLOQUE", "MESSAGERIE", "AUTRE")
+        val v = sens.map { appel(it, "+33611111111") + ("direction" to it) }
+        for (mode in Mode.entries) {
+            val t = Retenue.trier("appels", v, index, mode, Retenue.Appels.SORTANTS)
+            assertEquals("$mode", listOf("SORTANT"), ids(t.envoyes))
+            assertEquals("$mode", sens.drop(1), ids(t.retenus))
+            assertEquals(6, t.horsSens)
+            assertEquals("$mode", 7, Retenue.trier("appels", v, index, mode, Retenue.Appels.TOUS).envoyes.size)
+        }
+    }
+
+    @Test fun lesDeuxChoixSeCombinent() {
+        val v = listOf(appel("connu", "+33611111111") + ("direction" to "SORTANT"), appel("inconnu", "+33622222222") + ("direction" to "SORTANT"),
+            appel("entrant", "+33611111111"))
+        assertEquals(listOf("connu"), ids(Retenue.trier("appels", v, index, Mode.RIEN, Retenue.Appels.SORTANTS).envoyes))
+        assertEquals(listOf("connu", "inconnu"), ids(Retenue.trier("appels", v, index, Mode.TOUT, Retenue.Appels.SORTANTS).envoyes))
+        val fiche = Retenue.trier("appels", v, index, Mode.FICHE, Retenue.Appels.SORTANTS)
+        assertEquals(listOf("connu", "inconnu"), ids(fiche.envoyes))
+        assertFalse(fiche.envoyes[1].containsKey("transcription"))
+        assertEquals(listOf("entrant"), ids(fiche.retenus))
+    }
+
+    @Test fun leSensNeToucheNiSmsNiLeDefaut() {
+        val s = listOf(sms("a", "+33611111111") + ("sens" to "RECU"))
+        assertEquals(1, Retenue.trier("textMessages", s, index, Mode.RIEN, Retenue.Appels.SORTANTS).envoyes.size)
+        assertEquals(Retenue.Appels.TOUS, Retenue.Appels.de(null))
+        assertEquals(Retenue.Appels.SORTANTS, Retenue.Appels.de("sortants"))
+    }
 }

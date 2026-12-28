@@ -146,4 +146,10 @@ class AccueilTest {
             textes.forEach { assertTrue("jargon dans « $it »", !interdits.containsMatchIn(it)) }
         }
     }
+
+    @Test
+    fun quandToutVaUneSeuleLigneSuffit() {
+        assertEquals("Tout fonctionne ✓  ·  veridian-4  ·  dernier envoi 18:40", Accueil.ligneEtat(accueil()))
+        assertEquals("Tout fonctionne ✓  ·  veridian-4", Accueil.ligneEtat(accueil(envois = emptyList())))
+    }
 }

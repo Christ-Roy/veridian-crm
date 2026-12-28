@@ -374,6 +374,10 @@ object Contrat {
         if (pluriel == "appels") listOf(e["numero"], texte(e["debutLe"]).take(19), e["direction"])
         else listOf(e["numero"], texte(e["envoyeLe"]).take(19), e["sens"], empreinte(texte(e["texte"])))
 
+    /** Le même message lu par une autre voie (shell, script) : espaces et retours à la ligne peuvent différer, pas les mots. */
+    private fun cleMots(e: Map<String, Any?>): List<Any?> =
+        listOf(e["numero"], texte(e["envoyeLe"]).take(19), e["sens"], pySplit(texte(e["texte"])))
+
     data class Creation(val corps: Map<String, Any?>, val fichiers: Map<String, List<String>>?)
     /** `idSource` : celui du voulu (pour savoir quel élément de la file est concerné), hors du contrat Python. */
     data class Complement(val id: String, val champs: Map<String, Any?>, val fichiers: Map<String, List<String>>?, val idSource: String = "")
@@ -392,6 +396,7 @@ object Contrat {
         existants.forEach { if (pyVrai(it["idSource"])) parSource[it["idSource"]] = it }
         val parSeconde = HashMap<List<Any?>, Map<String, Any?>>()
         existants.forEach { parSeconde[cleSeconde(pluriel, it)] = it }
+        val parMots = if (pluriel == "textMessages") existants.associateBy { cleMots(it) } else emptyMap()
         val creations = mutableListOf<Creation>()
         val complements = mutableListOf<Complement>()
         var sansPersonne = 0
@@ -400,7 +405,7 @@ object Contrat {
             val e164 = voulu["_e164"] as String?
             val personne = if (!e164.isNullOrEmpty()) index[e164] else null
             if (personne == null) sansPersonne++
-            val existant = parSource[voulu["idSource"]] ?: parSeconde[cleSeconde(pluriel, voulu)]
+            val existant = parSource[voulu["idSource"]] ?: parSeconde[cleSeconde(pluriel, voulu)] ?: parMots[cleMots(voulu)]
             val fichiersVoulus = voulu["_fichiers"] as Map<String, List<String>>?
             if (existant == null) {
                 val corps = LinkedHashMap<String, Any?>()

@@ -3,6 +3,8 @@ package site.veridian.telephonie
 import android.app.Application
 import android.content.Context
 import site.veridian.telephonie.capture.AccesRegle
+import site.veridian.telephonie.contrat.ReglageEspace
+import site.veridian.telephonie.contrat.Retenue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -102,8 +104,22 @@ class Reglages(private val ctx: Context) {
     /** Mise à jour de l'app : canal suivi (stable par défaut), et automatique sauf coupée à l'écran. */
     val canalMaj get() = site.veridian.telephonie.contrat.MiseAJour.Canal.de(texte("canal_maj"))
     val majAuto get() = prefs.getString("r.maj_auto", null) != "0"
-    /** Numéros inconnus du CRM : ce qui part, ce qui attend sur le téléphone (contrat/Retenue.kt). */
-    val inconnus get() = site.veridian.telephonie.contrat.Retenue.Mode.de(prefs.getString("r.inconnus", null))
+    /** Réglé dans le CRM pour tout l'espace (contrat/ReglageEspace.kt), gardé ici pour valoir hors ligne ; relu par
+     *  Synchro.suivreCrm. Un champ rempli l'emporte sur le choix du téléphone. */
+    var espace: ReglageEspace
+        get() = ReglageEspace(Retenue.Appels.exact(prefs.getString("espace.appels", null)), Retenue.Mode.exact(prefs.getString("espace.inconnus", null)),
+            prefs.getString("espace.conversations", null)?.let { it == "1" })
+        set(v) {
+            prefs.edit().putString("espace.appels", v.appels?.valeur).putString("espace.inconnus", v.inconnus?.valeur)
+                .putString("espace.conversations", v.conversationsChiffrees?.let { if (it) "1" else "0" }).commit()
+        }
+    /** Quels appels partent, et de qui : ce qui ne part pas attend sur le téléphone (contrat/Retenue.kt). */
+    val appels get() = espace.appels ?: Retenue.Appels.de(prefs.getString("r.appels", null))
+    val inconnus get() = espace.inconnus ?: Retenue.Mode.de(prefs.getString("r.inconnus", null))
+    /** Messages qu'Android 17 cache aux applications (conversations chiffrées), lus par le shell du téléphone. */
+    val conversationsVoulues get() = espace.conversationsChiffrees ?: drapeau("conversations")
+    /** L'espace ne suffit pas : l'accès au shell se choisit sur le téléphone (messagerie vocale, ou cette option). */
+    val conversationsActives get() = conversationsVoulues && (messagerieActive || drapeau("conversations"))
     /** Événements plus anciens que cette date (ms) ignorés ; 0 = tout l'historique. */
     val historiqueDepuisMs get() = nombre("historique_depuis_ms").toLong()
 
@@ -159,6 +175,7 @@ class Reglages(private val ctx: Context) {
         .put("reconnexion", reconnexion).put("appareil", appareil).put("schema", prefs.getInt("schema", 1))
         .put("transcription", transcriptionVoulue).put("messagerie", messagerieActive)
         .put("historique_depuis_ms", historiqueDepuisMs).put("inconnus", inconnus.valeur)
+        .put("appels", appels.valeur).put("conversations", conversationsActives).put("regle_par_espace", espace.libelle())
         .put("cle_sha256_12", cle?.let { site.veridian.telephonie.contrat.Contrat.sha256(it).take(12) })
         .put("canal_maj", canalMaj.valeur).put("maj_auto", majAuto)
         .put("modele", modele.path).put("modele_present", modele.exists()).put("troncon_s", tronconS)
@@ -195,6 +212,10 @@ object Json {
         is Int -> x.toLong()
         else -> x
     }
+
+    @Suppress("UNCHECKED_CAST")
+    fun liste(reponse: JSONObject, pluriel: String): List<Map<String, Any?>> =
+        versKotlin(reponse.getJSONObject("data").getJSONArray(pluriel)) as List<Map<String, Any?>>
 
     @Suppress("UNCHECKED_CAST")
     fun objet(texte: String): MutableMap<String, Any?> = versKotlin(JSONObject(texte)) as MutableMap<String, Any?>

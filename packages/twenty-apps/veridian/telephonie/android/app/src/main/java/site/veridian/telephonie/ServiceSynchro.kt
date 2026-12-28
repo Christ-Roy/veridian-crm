@@ -64,11 +64,13 @@ class ServiceSynchro : Service() {
         handler = Handler(fil.looper)
         enregistreur = Enregistreur(this, synchro, handler).also { Enregistreur.instance = it }
         observer(CallLog.Calls.CONTENT_URI) { synchro.signaler(Synchro.Flux.APPELS) }
-        observer(Uri.parse("content://sms")) { synchro.signaler(Synchro.Flux.SMS) }
-        observer(Uri.parse("content://mms")) { synchro.signaler(Synchro.Flux.MMS) }
+        observer(Uri.parse("content://sms")) { synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.PROTEGES) }
+        observer(Uri.parse("content://mms")) { synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES) }
         // Un MMS envoyé par Google Messages ne notifie que content://mms-sms (mesuré le 12/11 : _id 31 à 17h03:20,
         // aucun réveil sur content://mms) : ce point de convergence relit SMS et MMS.
-        observer(Uri.parse("content://mms-sms/")) { synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.MMS) }
+        observer(Uri.parse("content://mms-sms/")) {
+            synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES)
+        }
         observer(Uri.parse(Sources.MESSAGERIE)) { rafale() }
         surveillerEnregistrements()
         surveillerReseau()
@@ -96,6 +98,7 @@ class ServiceSynchro : Service() {
         handler.postDelayed(filet, FILET_MS)
         handler.postDelayed(etatNotification, 5_000)
         handler.post(sondeLocale)
+        handler.postDelayed(suiviCrm, 10_000)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -289,7 +292,17 @@ class ServiceSynchro : Service() {
                     }
                 } catch (e: Exception) { Journal.erreur("sonde locale $uri", e) }
             }
+            if (synchro.sources.protegesIncomplets) synchro.signaler(Synchro.Flux.PROTEGES)
             handler.postDelayed(this, 60_000)
+        }
+    }
+
+    /** Fiches ajoutées au CRM et réglage de l'espace. Le compteur du Handler s'arrête avec le processeur : téléphone endormi,
+     *  aucune requête ; il repart au réveil. */
+    private val suiviCrm = object : Runnable {
+        override fun run() {
+            if (getSystemService(ConnectivityManager::class.java).activeNetwork != null) synchro.suivreCrm()
+            handler.postDelayed(this, 120_000)
         }
     }
 

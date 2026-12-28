@@ -11,6 +11,7 @@ Deux ports : HTTPS (l'app) et HTTP sur 127.0.0.1 (pilotage) :
   POST /panne?code=503|0      toute requête REST rend ce code (0 : rétabli)
   POST /reinit                tout vider, puis Alice (+33611111111) et Bob (+33622222222)
   POST /personne              corps {"nom", "numero"} : ajoute une personne
+  POST /reglage               corps {"appels", "personnes", "conversationsChiffrees"} : le réglage de l'espace ({} : aucun)
   POST /oauth/revoquer        les jetons émis ne valent plus
 
   faux_crm.py --cle CLE --certificat c.pem --cle-privee k.pem --https 8443 --pilotage 8444 --journal j.jsonl
@@ -27,8 +28,12 @@ import urllib.parse
 import uuid
 from datetime import datetime, timezone
 
-OBJETS = ("people", "appels", "textMessages")
-CHAMPS_DATE = ("debutLe", "envoyeLe")
+OBJETS = ("people", "appels", "textMessages", "reglagesTelephonie")
+CHAMPS_DATE = ("debutLe", "envoyeLe", "updatedAt")
+
+
+def maintenant():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def date(v):
@@ -271,16 +276,20 @@ def pilotage(etat):
                     etat.panne = 0
                     etat.jetons, etat.refresh, etat.codes, etat.clients, etat.revoque = {}, {}, {}, {}, False
                     for nom, numero in (("Alice", "+33611111111"), ("Bob", "+33622222222")):
-                        etat.records["people"].append({"id": str(uuid.uuid4()), "name": {"firstName": nom, "lastName": ""},
+                        etat.records["people"].append({"id": str(uuid.uuid4()), "updatedAt": maintenant(), "name": {"firstName": nom, "lastName": ""},
                                                        "phones": {"primaryPhoneNumber": numero, "primaryPhoneCallingCode": "",
                                                                   "additionalPhones": []}})
                 return self.repondre({"reinit": True})
             if url.path == "/panne":
                 etat.panne = int(urllib.parse.parse_qs(url.query).get("code", ["0"])[0])
                 return self.repondre({"panne": etat.panne})
+            if url.path == "/reglage":
+                with etat.verrou:
+                    etat.records["reglagesTelephonie"] = [dict(corps, id=str(uuid.uuid4()))] if corps else []
+                return self.repondre({"reglage": corps})
             if url.path == "/personne":
                 with etat.verrou:
-                    etat.records["people"].append({"id": str(uuid.uuid4()), "name": {"firstName": corps["nom"], "lastName": ""},
+                    etat.records["people"].append({"id": str(uuid.uuid4()), "updatedAt": maintenant(), "name": {"firstName": corps["nom"], "lastName": ""},
                                                    "phones": {"primaryPhoneNumber": corps["numero"], "primaryPhoneCallingCode": "",
                                                               "additionalPhones": []}})
                 return self.repondre({"personnes": len(etat.records["people"])})

@@ -11,6 +11,8 @@ import site.veridian.telephonie.contrat.Adresse
 import site.veridian.telephonie.contrat.Contrat
 import site.veridian.telephonie.contrat.Enregistrement
 import site.veridian.telephonie.contrat.Installation
+import site.veridian.telephonie.contrat.Personnes
+import site.veridian.telephonie.contrat.ReglageEspace
 import site.veridian.telephonie.contrat.Retenue
 import site.veridian.telephonie.contrat.Suite
 import java.io.File
@@ -39,7 +41,9 @@ class Synchro private constructor(val ctx: Context) {
     val misesAJour = MiseAJourApp(this)
 
     enum class Flux(val nom: String, val pluriel: String) {
-        APPELS("appels", "appels"), SMS("sms", "textMessages"), MMS("mms", "textMessages"), MESSAGERIE("messagerie", "appels")
+        APPELS("appels", "appels"), SMS("sms", "textMessages"), MMS("mms", "textMessages"), MESSAGERIE("messagerie", "appels"),
+        /** Conversations chiffrées, lues par le shell : leur propre curseur, qui attend quand le shell manque. */
+        PROTEGES("proteges", "textMessages")
     }
 
     /** Null tant que l'accès manque ou attend une reconnexion : la file garde tout. */
@@ -53,7 +57,7 @@ class Synchro private constructor(val ctx: Context) {
     fun reconnecte() {
         reglages.reconnexion = null
         Acces.effacerNotification(ctx)
-        index = emptyMap(); indexLe = 0
+        index = emptyMap(); indexLe = 0; espaceLe = 0
         preparation.verifier("connexion", forcer = true)
         signalerTout()
         demanderVidange()
@@ -70,8 +74,9 @@ class Synchro private constructor(val ctx: Context) {
         if (autre) {
             Journal.log("CRM : adresse changée, empreintes et personnes de l'ancien oubliées, retour en mode essai")
             reglages.mode = "miroir"
+            reglages.espace = ReglageEspace()
             base.oublierAncienCrm()
-            index = emptyMap(); indexLe = 0
+            index = emptyMap(); indexLe = 0; espaceLe = 0
         }
         base.ecrire("crm.url", url)
         if (autre) signalerTout(complet = true)
@@ -126,6 +131,7 @@ class Synchro private constructor(val ctx: Context) {
             Flux.SMS -> sources.sms(depuis)
             Flux.MMS -> sources.mms(depuis)
             Flux.MESSAGERIE -> lireMessagerie() ?: return
+            Flux.PROTEGES -> sources.proteges(depuis) ?: return
         }
         var enfiles = 0
         var max = curseur
@@ -240,12 +246,75 @@ class Synchro private constructor(val ctx: Context) {
         base.taille() == 0
     }
 
-    /** Le choix sur les inconnus change : tout est rejoué contre le CRM (ce qui y est déjà n'est ni recréé ni modifié). */
-    fun inconnusChanges(mode: Retenue.Mode) {
-        reglages.poserTexte("inconnus", mode.valeur)
-        Journal.log("numéros inconnus du CRM : ${mode.libelle} (écran)")
+    /** Un choix fait sur le téléphone : [appels], [inconnus], [conversations] (null : inchangé). */
+    fun choisir(origine: String, appels: Retenue.Appels? = null, inconnus: Retenue.Mode? = null, conversations: Boolean? = null) {
+        appels?.let { reglages.poserTexte("appels", it.valeur) }
+        inconnus?.let { reglages.poserTexte("inconnus", it.valeur) }
+        conversations?.let { reglages.poserDrapeau("conversations", it, origine); sources.reessayerAdb() }
+        Journal.log("ce qui part au CRM : ${reglages.appels.libelle}, ${reglages.inconnus.libelle.lowercase()} ($origine)")
+        toutRejouer()
+    }
+
+    /** Ce qui part a changé : tout est rejoué contre le CRM (ce qui y est déjà n'est ni recréé ni modifié). */
+    private fun toutRejouer() {
         base.oublierTout()
         signalerTout(complet = true)
+    }
+
+    // ------------------------------------------------------------ ce qui change dans le CRM
+
+    @Volatile private var espaceLe = 0L
+
+    /** Appelé toutes les 2 min par le service : les fiches modifiées depuis la dernière lecture (une requête, presque toujours
+     *  vide) et, toutes les 10 min ou sur demande, le réglage de l'espace. Une fiche ajoutée au CRM libère ce qui l'attendait. */
+    fun suivreCrm(forcer: Boolean = false) {
+        if (rafraichissementEnCours) return
+        rafraichissementEnCours = true
+        rafraichissement.execute {
+            try {
+                val tw = twenty() ?: return@execute
+                if (preparation.retient) return@execute
+                if (forcer || System.currentTimeMillis() - espaceLe > 600_000) lireEspace(tw)
+                suivrePersonnes(tw)
+            } catch (_: ReconnexionRequise) {  // la notification le dit déjà
+            } catch (e: NonAbouti) {  // hors réseau : au prochain passage
+            } catch (e: Exception) { Journal.erreur("suivi du CRM", e) } finally { rafraichissementEnCours = false }
+        }
+    }
+
+    private fun lireEspace(tw: Twenty) {
+        val avant = reglages.espace
+        val lu = try { ReglageEspace.de(Json.liste(tw.requete("GET", ReglageEspace.CHEMIN), ReglageEspace.PLURIEL)) } catch (e: Refus) {
+            espaceLe = System.currentTimeMillis()  // refusé : au prochain tour de 10 min, le dernier réglage lu reste
+            if (!ReglageEspace.absent(e.code, e.corps)) throw e
+            ReglageEspace()
+        }
+        espaceLe = System.currentTimeMillis()
+        if (lu == avant) return
+        val (appels, inconnus, conversations) = Triple(reglages.appels, reglages.inconnus, reglages.conversationsActives)
+        reglages.espace = lu
+        Journal.log("réglage de l'espace : ${lu.libelle().ifEmpty { "aucun, le téléphone choisit" }}")
+        if (appels == reglages.appels && inconnus == reglages.inconnus && conversations == reglages.conversationsActives) return
+        AvisEspace.publier(ctx, reglages)
+        sources.reessayerAdb()
+        toutRejouer()
+    }
+
+    @Synchronized
+    private fun suivrePersonnes(tw: Twenty) {
+        if (index.isEmpty()) chargerIndexDisque()
+        val depuis = personnesVues
+        // La liste entière ne sert plus qu'aux fiches supprimées, que rien d'autre ne montre.
+        if (depuis == null || System.currentTimeMillis() - indexLe > 6 * 3_600_000L) { rafraichirIndex(tw); return }
+        val modifiees = tw.toutLister("people", Personnes.filtreDepuis(depuis))
+        val suite = Personnes.appliquer(index, ambigus, modifiees)
+        if (suite.relireTout) { rafraichirIndex(tw); return }
+        val vues = Personnes.dernier(modifiees, depuis)
+        if (vues == depuis && suite.index == index) return
+        personnesVues = vues
+        index = suite.index
+        garderIndex()
+        rattacher(suite.apparus)
     }
 
     private fun programmerTravail(apresMs: Long = 0) {
@@ -276,12 +345,13 @@ class Synchro private constructor(val ctx: Context) {
         val fichiers = if (pluriel == "appels") fichiersNotres() else emptyList()
         val tous = if (pluriel == "appels") tousSansAttente.filterNot { enAttenteDuFichier(it, fichiers, debut) } else tousSansAttente
         // Un retenu garde son numéro : dès qu'il apparaît au CRM, oublierNumeros le remet en jeu et le téléphone est relu.
-        val tri = Retenue.trier(pluriel, tous.map { Json.objet(it.voulu) }, index, reglages.inconnus)
+        val tri = Retenue.trier(pluriel, tous.map { Json.objet(it.voulu) }, index, reglages.inconnus, reglages.appels)
         val voulus = tri.envoyes
         val envoyes = voulus.map { it["idSource"] as String }.toSet()
         val elements = tous.filter { it.idSource in envoyes }
         (tous - elements.toSet()).forEach { base.termine(it, Json.objet(it.voulu)["_e164"] as String?) }
-        if (tri.retenus.isNotEmpty()) Journal.log("$pluriel : ${tri.retenus.size} d'un numéro inconnu du CRM, gardés sur le téléphone")
+        if (tri.horsSens > 0) Journal.log("$pluriel : ${tri.horsSens} non sortants, gardés sur le téléphone")
+        if (tri.retenus.size > tri.horsSens) Journal.log("$pluriel : ${tri.retenus.size - tri.horsSens} d'un numéro inconnu du CRM, gardés sur le téléphone")
         if (tri.reduits > 0) Journal.log("$pluriel : ${tri.reduits} d'un numéro inconnu du CRM, ligne seule")
         if (elements.isEmpty()) return
         if (pluriel == "appels" && !reglages.miroir) MoteurEtat.noterEnvoi(ctx)
@@ -341,6 +411,9 @@ class Synchro private constructor(val ctx: Context) {
 
     @Volatile private var index: Map<String, String> = emptyMap()
     @Volatile private var indexLe = 0L
+    @Volatile private var ambigus: Set<String> = emptySet()
+    /** Dernière modification de fiche vue, à l'heure du CRM ; null : l'index du disque date d'avant, liste entière d'abord. */
+    @Volatile private var personnesVues: String? = null
     private val rafraichissement = Executors.newSingleThreadExecutor()
     @Volatile private var rafraichissementEnCours = false
 
@@ -362,25 +435,35 @@ class Synchro private constructor(val ctx: Context) {
             val j = org.json.JSONObject(texte)
             index = j.getJSONObject("index").let { o -> o.keys().asSequence().associateWith { o.getString(it) } }
             indexLe = j.getLong("le")
+            ambigus = j.optJSONArray("ambigus")?.let { a -> (0 until a.length()).mapTo(HashSet()) { a.getString(it) } } ?: emptySet()
+            personnesVues = j.optString("vues").ifEmpty { null }
         } catch (_: Exception) {}
     }
 
     @Synchronized
     private fun rafraichirIndex(tw: Twenty) {
         val debut = System.currentTimeMillis()
-        val nouveau = Contrat.indexTelephones(tw.toutLister("people")).first
+        val personnes = tw.toutLister("people")
+        val (nouveau, partages) = Contrat.indexTelephones(personnes)
         val apparus = nouveau.keys - index.keys
         // « Jamais chargé », pas « vide » : dans un CRM sans personne, la première personne doit libérer ce qui attend.
         val premier = indexLe == 0L
-        index = nouveau; indexLe = System.currentTimeMillis()
-        base.ecrire("personnes.index", org.json.JSONObject().put("le", indexLe).put("index", org.json.JSONObject(nouveau)).toString())
+        index = nouveau; ambigus = partages; indexLe = System.currentTimeMillis()
+        personnesVues = Personnes.dernier(personnes)
+        garderIndex()
         Journal.log("personnes : ${nouveau.size} numéros en ${System.currentTimeMillis() - debut} ms")
-        if (!premier && apparus.isNotEmpty()) {
-            // Une personne ou un numéro ajouté au CRM : ses appels et messages déjà portés sont rattachés.
-            val n = base.oublierNumeros(apparus)
-            Journal.log("personnes : ${apparus.size} numéros nouveaux, $n événements à rattacher")
-            if (n > 0) signalerTout(complet = true)
-        }
+        if (!premier) rattacher(apparus)
+    }
+
+    private fun garderIndex() = base.ecrire("personnes.index", org.json.JSONObject().put("le", indexLe).put("index", org.json.JSONObject(index))
+        .put("ambigus", org.json.JSONArray(ambigus)).put("vues", personnesVues ?: "").toString())
+
+    /** Une personne ou un numéro ajouté au CRM : ses appels et messages, portés ou retenus, sont relus et rattachés. */
+    private fun rattacher(apparus: Set<String>) {
+        if (apparus.isEmpty()) return
+        val n = base.oublierNumeros(apparus)
+        Journal.log("personnes : ${apparus.size} numéros nouveaux, $n événements à rattacher")
+        if (n > 0) signalerTout(complet = true)
     }
 
     /** Au démarrage du service : l'index part en avance, le premier événement ne l'attend pas. */

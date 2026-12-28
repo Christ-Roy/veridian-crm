@@ -40,7 +40,7 @@ class NonSuiviActivity : Activity() {
         ajout.addView(v.bouton("Ajouter ce numéro", plein = false) { ajouter(saisie.text.toString()) })
 
         val exclus = NonSuivi.liste(this).sorted()
-        v.section(if (exclus.isEmpty()) "AUCUN CONTACT EXCLU" else "EXCLUS (${exclus.size})")
+        racine.addView(v.section(if (exclus.isEmpty()) "AUCUN CONTACT EXCLU" else "EXCLUS (${exclus.size})"))
         for (c in exclus) {
             val carte = v.carte(racine)
             carte.addView(v.ligne(

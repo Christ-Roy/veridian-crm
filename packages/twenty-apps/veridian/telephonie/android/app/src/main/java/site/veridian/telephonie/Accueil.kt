@@ -81,6 +81,10 @@ object Accueil {
         )
     }
 
+    /** La ligne d'état quand tout va : l'accueil est aux enregistrements, le détail est dans les réglages. */
+    fun ligneEtat(e: Entree): String = "Tout fonctionne ✓  ·  ${e.crmNom ?: "CRM connecté"}" +
+        (e.derniersEnvois.firstOrNull()?.let { "  ·  dernier envoi ${it.heure}" } ?: "")
+
     fun cartes(e: Entree): List<Carte> = listOf(
         Carte(
             "Derniers appels envoyés au CRM",

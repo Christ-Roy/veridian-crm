@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import org.json.JSONObject
 import site.veridian.telephonie.contrat.MiseAJour
+import site.veridian.telephonie.contrat.Retenue
 import java.io.File
 
 /**
@@ -19,6 +20,9 @@ import java.io.File
  *  - `etat` : écrit etat.json (aussi écrit seul par le service à chaque nouvelle ligne de journal), et copie délais et
  *    plan miroir dans le dossier externe (pour adb pull) ; le journal y est déjà, écrit en direct ;
  *  - `relire` [--ez complet true] : relit le téléphone ;
+ *  - `ce-qui-part` [--es appels tous|sortants] [--es inconnus fiche|rien|tout] [--ez conversations true|false] : les réglages de
+ *    ce qui part au CRM (sans valeur : les dit) ; un champ réglé par l'espace l'emporte ;
+ *  - `suivre-crm` : relit tout de suite le réglage de l'espace et les fiches modifiées ;
  *  - `retranscrire` --es fichier <stem,…> | --es depuis AAAA-MM-JJ [--es jusqua …] | --es moteur <texte> | --ez tout true
  *    [--ez maintenant true] : comme `telephone.py retranscrire` ;
  *  - `rattraper` [--es depuis AAAA-MM-JJ] : appels enregistrés sans transcription remis en file (72 h par défaut) ;
@@ -63,6 +67,15 @@ class Commandes : BroadcastReceiver() {
         }
         "demarrer" -> { ServiceSynchro.demarrer(ctx, origine = "commande"); "service démarré" }
         "relire" -> { s.signalerTout(complet = i.getBooleanExtra("complet", false)); "relecture demandée" }
+        "ce-qui-part" -> {
+            val appels = i.getStringExtra("appels")?.let { Retenue.Appels.exact(it) ?: error("appels : tous ou sortants") }
+            val inconnus = i.getStringExtra("inconnus")?.let { Retenue.Mode.exact(it) ?: error("inconnus : fiche, rien ou tout") }
+            val conversations = if (i.hasExtra("conversations")) i.getBooleanExtra("conversations", false) else null
+            if (appels != null || inconnus != null || conversations != null) s.choisir("commande", appels, inconnus, conversations)
+            "appels ${s.reglages.appels.valeur}, inconnus ${s.reglages.inconnus.valeur}, conversations ${s.reglages.conversationsActives}" +
+                (if (s.reglages.espace.vide) "" else " (réglé par l'espace : ${s.reglages.espace.libelle()})")
+        }
+        "suivre-crm" -> { s.suivreCrm(forcer = true); "relecture du CRM demandée" }
         "etat" -> etat(ctx, s).also { if (i.getBooleanExtra("synchro", false)) s.base.exporterSynchro(File(s.reglages.dossierExterne, "synchro.tsv")) }
         "effacer-exports" -> { listOf("synchro.tsv", "miroir.jsonl", "journal.log", "delais.tsv", "etat.json", "essai-transcription.txt")
             .forEach { File(s.reglages.dossierExterne, it).delete() }; "exports effacés" }
@@ -77,7 +90,7 @@ class Commandes : BroadcastReceiver() {
             ctx.startService(Intent(ctx, ServiceTranscription::class.java).setAction(ServiceTranscription.ESSAI).putExtra("fichier", f.path))
             "essai lancé sur ${f.name}"
         }
-        else -> "commandes : configurer, mode, canal, relire, etat, retranscrire, rattraper, essai-transcription"
+        else -> "commandes : configurer, mode, canal, relire, ce-qui-part, suivre-crm, etat, retranscrire, rattraper, essai-transcription"
     }
 
     private fun etat(ctx: Context, s: Synchro): String {

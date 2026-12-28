@@ -9,10 +9,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.switchmaterial.SwitchMaterial
 
 /**
@@ -100,6 +102,14 @@ class Vues(private val ctx: Context) {
         gravity = Gravity.CENTER
     }
 
+    /** Pastille ronde : lettre d'un contact, ou bouton du lecteur. */
+    fun rond(t: String, fondCouleur: Int, texteCouleur: Int, taille: Int = 44): TextView = TextView(ctx).apply {
+        text = t; gravity = Gravity.CENTER; setTextColor(texteCouleur); textSize = 16f; setTypeface(typeface, Typeface.BOLD)
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fondCouleur) }
+        layoutParams = LinearLayout.LayoutParams(dp(taille), dp(taille))
+        minWidth = dp(taille); minHeight = dp(taille)
+    }
+
     /** Ligne « texte à gauche, valeur ou action à droite ». */
     fun ligne(gauche: View, droite: View?): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -115,6 +125,18 @@ class Vues(private val ctx: Context) {
             setPadding(0, dp(6), 0, dp(6))
             setOnCheckedChangeListener { _, v -> action(v) }
         }
+
+    /** Un choix parmi quelques-uns, tous visibles : une ligne par possibilité, celle qui vaut est cochée. */
+    fun <T> choix(possibles: List<Pair<T, String>>, valeur: T, actif: Boolean = true, action: (T) -> Unit): RadioGroup = RadioGroup(ctx).apply {
+        for ((i, p) in possibles.withIndex()) addView(MaterialRadioButton(ctx).apply {
+            id = i + 1; text = p.second; textSize = 16f; isEnabled = actif
+            setTextColor(if (actif || p.first == valeur) BRUN else GRIS)
+            buttonTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(GRIS, AMBRE))
+            minHeight = dp(48)
+        }, RadioGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        check(possibles.indexOfFirst { it.first == valeur } + 1)
+        setOnCheckedChangeListener { _, id -> possibles.getOrNull(id - 1)?.let { action(it.first) } }
+    }
 
     fun champ(indice: String, valeur: String, motDePasse: Boolean): EditText = EditText(ctx).apply {
         hint = indice; setText(valeur); isSingleLine = true; textSize = 16f

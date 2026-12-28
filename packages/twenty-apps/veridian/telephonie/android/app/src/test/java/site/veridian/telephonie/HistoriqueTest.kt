@@ -102,4 +102,33 @@ class HistoriqueTest {
         assertEquals("1,5×", Historique.libelleVitesse(1.5f))
         assertEquals("2×", Historique.libelleVitesse(2f))
     }
+
+    private val brut = "[  0.0-  2.0] Bonjour, c'est Hélène.\n[ 65.4- 68.2] Je voulais un devis.\n"
+
+    @Test
+    fun leTexteSeLitSansSesReperesTechniques() {
+        assertEquals("0:00  Bonjour, c'est Hélène.\n1:05  Je voulais un devis.", Historique.lisible(brut))
+        assertEquals("Bonjour, c'est Hélène. Je voulais un devis.", Historique.extrait(brut))
+        assertEquals("texte du serveur, sans repère", Historique.lisible("texte du serveur, sans repère"))
+        assertEquals(20, Historique.extrait("mot ".repeat(50), 20).length)
+        assertEquals("", Historique.extrait(""))
+    }
+
+    @Test
+    fun chaqueAppelEnregistreDitOuEnEstSonTexte() {
+        val l = Historique.lignes(emptyList(), listOf(f(t0))).single()
+        assertEquals("Pas de texte pour cet appel", Historique.sousTitre(l))
+        assertEquals("Texte en préparation", Historique.sousTitre(l.copy(texte = Historique.Texte("", enPreparation = true))))
+        assertEquals("Bonjour, c'est Hélène. Je voulais un devis.", Historique.sousTitre(l.copy(texte = Historique.Texte(brut))))
+        assertNull(Historique.sousTitre(l.copy(fichier = null)))
+    }
+
+    @Test
+    fun laRechercheTrouveUnMotDitPendantLAppel() {
+        val l = Historique.lignes(emptyList(), listOf(f(t0), f(t0 + 200_000)))
+        val avec = listOf(l[0].copy(texte = Historique.Texte(brut)), l[1])
+        assertEquals(1, Historique.filtrer(avec, "devis", Filtre.TOUS).size)
+        assertEquals("les repères de temps ne se cherchent pas", 0, Historique.filtrer(avec, "68.2", Filtre.TOUS).size)
+        assertEquals(0, Historique.filtrer(avec, "facture", Filtre.TOUS).size)
+    }
 }

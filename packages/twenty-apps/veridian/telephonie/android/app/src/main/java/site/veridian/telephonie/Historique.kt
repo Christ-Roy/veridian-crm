@@ -28,7 +28,34 @@ object Historique {
         val dureeS: Int,
         val fichier: Fichier?,
         val statut: Statut,
+        val texte: Texte = Texte.AUCUN,
     )
+
+    /** La transcription d'un appel : [contenu] sans ses repères de temps, ou [enPreparation] quand elle va se faire. */
+    data class Texte(val contenu: String, val enPreparation: Boolean = false) {
+        companion object { val AUCUN = Texte("") }
+    }
+
+    private val REPERE = Regex("^\\[ *(\\d+)(?:\\.\\d+)?- *\\d+(?:\\.\\d+)?\\] *")
+
+    /** « [ 65.0- 68.2] Bonjour » → « 1:05  Bonjour » : un repère lisible, pour retrouver le passage dans le lecteur. */
+    fun lisible(brut: String): String = brut.lines().joinToString("\n") { l ->
+        REPERE.find(l)?.let { "${chrono(it.groupValues[1].toInt() * 1000)}  ${l.substring(it.range.last + 1)}" } ?: l
+    }.trim()
+
+    /** Les premiers mots, sur la ligne de l'appel : sans repères, sans retours à la ligne. */
+    fun extrait(brut: String, longueur: Int = 160): String {
+        val t = brut.lines().joinToString(" ") { it.replace(REPERE, "") }.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        return if (t.length <= longueur) t else t.take(longueur - 1).trimEnd() + "…"
+    }
+
+    /** Ce que l'écran dit sous un appel enregistré. */
+    fun sousTitre(l: Ligne): String? = when {
+        l.fichier == null -> null
+        l.texte.contenu.isNotBlank() -> extrait(l.texte.contenu)
+        l.texte.enPreparation -> "Texte en préparation"
+        else -> "Pas de texte pour cet appel"
+    }
 
     data class Jour(val libelle: String, val lignes: List<Ligne>)
 
@@ -68,7 +95,7 @@ object Historique {
         return (depuisAppels + orphelins).sortedByDescending { it.ms }
     }
 
-    /** Recherche (nom ou chiffres du numéro, sans tenir compte des espaces ni des accents) puis filtre. */
+    /** Recherche (nom, mots de la transcription ou chiffres du numéro, sans tenir compte des espaces ni des accents) puis filtre. */
     fun filtrer(lignes: List<Ligne>, requete: String, filtre: Filtre): List<Ligne> {
         val q = sansAccents(requete.trim().lowercase())
         val chiffres = q.filter { it.isDigit() }
@@ -80,6 +107,7 @@ object Historique {
             }
         }.filter { l ->
             q.isEmpty() || sansAccents(l.titre.lowercase()).contains(q) ||
+                (q.length >= 3 && sansAccents(extrait(l.texte.contenu, Int.MAX_VALUE).lowercase()).contains(q)) ||
                 (chiffres.length >= 2 && numeroContient(l.numero, chiffres))
         }
     }

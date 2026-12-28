@@ -121,6 +121,8 @@ C="am broadcast -a site.veridian.telephonie.COMMANDE -n site.veridian.telephonie
 pixel shell "$C etat"                              # mode, file, adb, curseurs
 pixel shell "$C mode --es valeur ecriture"          # miroir → écriture (tout est replanifié une fois)
 pixel shell "$C relire --ez complet true"
+pixel shell "$C ce-qui-part --es appels sortants --es inconnus tout"   # sans valeur : dit ce qui vaut
+pixel shell "$C suivre-crm"                          # réglage de l'espace et fiches modifiées, tout de suite
 pixel shell "$C retranscrire --es depuis 2026-11-10 [--ez maintenant true]"
 ```
 
@@ -195,25 +197,40 @@ qu'elle a (Parakeet sur le téléphone, JemRec pour les appels). Pas possible : 
 de Google produit, faute d'API publique pour une app tierce ; l'app ne la lit donc pas et ne la remonte pas. Non vérifié sur
 un téléphone, aucun test n'a été joué sur ce point.
 
-## Numéros inconnus du CRM (Robert, 25/11/2026)
+## Ce qui part au CRM : quels appels, et de qui (Robert, 25/11 puis 28/12/2026)
 
-« On transfère uniquement les SMS et transcripts des personnes présentes dans Twenty, mais être sûr que la data est bien reliée. »
-Trois choix à l'écran (`contrat/Retenue.kt`), par défaut le premier :
+« L'app téléphonie doit avoir des réglages genre appels sortant unique, appel entrant sortant, prospect uniquement présent dans le crm
+ou alors tout, et moi c'est tout pour mon workspace. » Deux choix visibles ensemble dans les réglages (`contrat/Retenue.kt`) :
 
-- les personnes du CRM, plus la ligne des appels inconnus (numéro, date, durée ; ni nom, ni audio, ni texte) : SMS inconnus retenus ;
-- seulement les personnes du CRM ;
-- tout.
+| Choix | Valeurs |
+|---|---|
+| Quels appels | entrants et sortants (défaut) ; sortants uniquement (un message vocal, un appel manqué ou rejeté est entrant ; les SMS n'en dépendent pas) |
+| De qui | les personnes du CRM, avec (`fiche`, défaut) ou sans (`rien`) la ligne des appels inconnus (numéro, date, durée ; ni nom, ni audio, ni texte) ; tout le monde (`tout`) |
 
-Rien n'est jeté : un retenu garde son numéro dans `synchro`. Quand il apparaît sur une personne, `oublierNumeros` le remet en jeu, le
-téléphone est relu, la ligne déjà au CRM se complète (nom, audio, texte, personne) sans doublon. Un numéro porté par deux personnes
-compte comme inconnu : rien n'est rattaché au hasard. Le côté privé est donc le téléphone : le partage ligne à ligne de Twenty
-(`record-share`, `private-record`, `rls`) est sous licence Enterprise, interdit ici. Limite : un SMS effacé du téléphone avant que la
-personne entre au CRM est perdu ; un expéditeur sans numéro (« BNP ») ne part jamais, sauf en « tout ».
+Rien n'est jeté : un retenu garde son numéro dans `synchro`. Quand il apparaît sur une personne (`oublierNumeros`) ou quand un choix
+change, le téléphone est relu et ce qui manque part, sans doublon. Un numéro porté par deux personnes compte comme inconnu. Le
+partage ligne à ligne de Twenty (`record-share`, `private-record`, `rls`) est sous licence Enterprise, interdit ici : le côté privé est
+le téléphone. Limite : un SMS effacé du téléphone avant que la personne entre au CRM est perdu.
 
-**Transcription de l'enregistreur natif (Pixel, 24/11/2026).** Possible : tout ce que l'app transcrit elle-même, à partir de l'audio
-qu'elle a (Parakeet sur le téléphone, JemRec pour les appels). Pas possible : lire la transcription que l'enregistreur natif
-de Google produit, faute d'API publique pour une app tierce ; l'app ne la lit donc pas et ne la remonte pas. Non vérifié sur
-un téléphone, aucun test n'a été joué sur ce point.
+**Par espace.** Une fiche « Réglage Téléphonie » dans le CRM (plugin Téléphonie 0.4.1, objet `reglageTelephonie`, `contrat/ReglageEspace.kt`)
+vaut pour tous les téléphones de l'espace : relue toutes les 10 min, gardée hors ligne, elle l'emporte champ par champ sur le téléphone,
+qui prévient son propriétaire par une notification et grise le choix. Champ vide, fiche absente ou plugin ancien : le téléphone décide.
+Une panne n'efface jamais le dernier réglage lu. Tout membre qui peut modifier les fiches peut modifier celle-ci.
+
+**Conversations chiffrées (28/12/2026).** Android 17 marque `restricted=1` les messages des conversations chiffrées de Google Messages et les
+cache aux applications (`READ_RESTRICTED_MESSAGES` refusée) : 33 SMS sur 147 et 148 MMS/RCS sur 1 026 sur le Pixel de Robert. Le shell
+les voit : l'option « Conversations chiffrées » les lit par l'accès adb de l'app, comme la messagerie vocale (`contrat/Fournisseur.kt`,
+`Sources.proteges`, curseur à part qui attend quand le shell manque). Coupée par défaut, expliquée avant d'être activée ; un réglage
+d'espace ne suffit pas, l'accès adb se donne sur le téléphone. Les messages à code (`contains_otp`) ne sont jamais demandés.
+
+**Une personne ajoutée au CRM** est prise en deux minutes environ, téléphone éveillé (`Synchro.suivreCrm` : seules les fiches modifiées depuis
+la dernière lecture, à l'heure du CRM). Avant le 28/12, il fallait un nouvel événement et un index de plus de 30 min.
+
+## L'accueil : les appels et leur texte (Robert, 28/12/2026)
+
+« Sur la page racine on veut les enregistrements directement […] avec les transcripts. » `AccueilActivity` : une ligne d'état (une carte
+seulement s'il y a quelque chose à régler), la recherche (nom, numéro, mot de l'appel), la liste par jour avec les premiers mots, et
+`LecteurAppel` en bas d'écran, texte affiché d'office. L'état détaillé est dans les réglages.
 
 ## Mise à jour à distance (Robert, 24/11/2026)
 

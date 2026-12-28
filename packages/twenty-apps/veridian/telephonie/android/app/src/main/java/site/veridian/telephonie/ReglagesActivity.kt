@@ -59,7 +59,7 @@ class ReglagesActivity : Activity() {
             v.petitBouton("Retour") { finish() }))
 
         // Envoi : la pause du tout.
-        v.section("ENVOI")
+        racine.addView(v.section("ENVOI"))
         val envoi = v.carte(racine)
         val actif = !reglages.miroir
         envoi.addView(v.interrupteur("Envoyer au CRM", actif) { basculerEnvoi(it) })
@@ -67,22 +67,20 @@ class ReglagesActivity : Activity() {
             if (actif) "Chaque appel, SMS et MMS part dans votre CRM dans les secondes qui suivent."
             else "En pause : rien n'est envoyé au CRM tant que vous ne réactivez pas l'envoi.", petit = true, gris = true))
 
+        ceQuiPart()
+
         // Personnes et numéros.
-        v.section("PERSONNES ET NUMÉROS")
+        racine.addView(v.section("JAMAIS AU CRM"))
         val personnes = v.carte(racine)
         personnes.addView(v.ligne(
             v.texte("Ne pas suivre", gras = true),
             v.petitBouton("Gérer") { startActivity(Intent(this, NonSuiviActivity::class.java)) }))
         personnes.addView(v.texte("Les contacts et numéros de cette liste ne partent jamais au CRM.", petit = true, gris = true))
-        personnes.addView(v.espace(10))
-        personnes.addView(v.ligne(
-            v.texte("Numéros inconnus du CRM", gras = true),
-            v.petitBouton("Choisir") { choisirInconnus() }))
-        personnes.addView(v.texte(reglages.inconnus.libelle + ". Ce qui ne part pas reste sur le téléphone, et part " +
-            "dès que la personne est ajoutée au CRM.", petit = true, gris = true))
+
+        etat()
 
         // Options.
-        v.section("OPTIONS")
+        racine.addView(v.section("OPTIONS"))
         val options = v.carte(racine)
         val transcription = reglages.transcriptionVoulue
         options.addView(v.interrupteur("Transcrire les appels enregistrés", transcription) { basculerTranscription(it) })
@@ -98,7 +96,7 @@ class ReglagesActivity : Activity() {
             .also { it.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = v.dp(8) } })
 
         // Mises à jour : une seule action cohérente.
-        v.section("MISES À JOUR")
+        racine.addView(v.section("MISES À JOUR"))
         val maj = v.carte(racine)
         maj.addView(v.ligne(
             v.texte("Version ${versionCourte()}", gras = true),
@@ -117,7 +115,7 @@ class ReglagesActivity : Activity() {
         maj.addView(v.texte("Téléchargées en Wi-Fi, jamais pendant un appel.", petit = true, gris = true))
 
         // Connexion.
-        v.section("CONNEXION")
+        racine.addView(v.section("CONNEXION"))
         val connexion = v.carte(racine)
         connexion.addView(v.texte(
             if (reglages.configure) "Compte : ${reglages.url}" else "Pas encore connecté à votre Twenty.", gras = true))
@@ -126,7 +124,7 @@ class ReglagesActivity : Activity() {
             startActivity(Intent(this, OnboardingActivity::class.java)) })
 
         // Détails techniques : repliés par défaut.
-        v.section("DÉTAILS TECHNIQUES")
+        racine.addView(v.section("DÉTAILS TECHNIQUES"))
         val repli = v.carte(racine)
         val contenu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = if (detailsOuverts) View.VISIBLE else View.GONE }
         repli.addView(v.bouton(if (detailsOuverts) "Masquer les détails" else "Afficher les détails", plein = false) {
@@ -143,6 +141,21 @@ class ReglagesActivity : Activity() {
             }
             texteDetails = t
             contenu.addView(t)
+        }
+    }
+
+    /** L'enregistrement, la connexion et les derniers envois : l'accueil n'en montre qu'une ligne quand tout va. */
+    private fun etat() {
+        racine.addView(v.section("ÉTAT"))
+        val carte = v.carte(racine)
+        for ((i, c) in Accueil.cartes(entreeAccueil(this)).withIndex()) {
+            if (i > 0) carte.addView(v.espace(10))
+            carte.addView(v.ligne(v.texte(c.titre, gras = true), when (c.signe) {
+                Accueil.Signe.OK -> v.puce("✓", Vues.VERT_FOND, Vues.VERT)
+                Accueil.Signe.ATTENTION -> v.puce("À régler", Vues.ORANGE_FOND, Vues.ORANGE)
+                Accueil.Signe.NEUTRE -> null
+            }))
+            carte.addView(v.texte(c.texte, petit = true, gris = true))
         }
     }
 
@@ -232,13 +245,50 @@ class ReglagesActivity : Activity() {
         afficher()
     }
 
-    private fun choisirInconnus() {
-        val modes = Retenue.Mode.entries
-        AlertDialog.Builder(this).setTitle("Numéros inconnus du CRM")
-            .setSingleChoiceItems(modes.map { it.libelle }.toTypedArray(), modes.indexOf(reglages.inconnus)) { d, i ->
-                d.dismiss()
-                if (modes[i] != reglages.inconnus) Thread { Synchro.de(this).inconnusChanges(modes[i]); ui.post { afficher() } }.start()
-            }.setNegativeButton("Fermer", null).show()
+    /** Les deux choix côte à côte : quels appels, et de qui. Un choix réglé dans le CRM pour l'espace se voit et ne se change pas ici. */
+    private fun ceQuiPart() {
+        val espace = reglages.espace
+        racine.addView(v.section("CE QUI PART AU CRM"))
+        if (!espace.vide) v.carte(racine, fond = Vues.VERT_FOND).addView(v.texte(
+            "Réglé dans votre CRM${reglages.url?.let { " (${Uri.parse(it).host?.substringBefore('.')})" } ?: ""}, pour tous les téléphones de cet espace.", petit = true))
+
+        val sens = v.carte(racine)
+        sens.addView(v.texte("Quels appels ?", gras = true))
+        sens.addView(v.choix(Retenue.Appels.entries.map { it to it.libelle }, reglages.appels, espace.appels == null) { choisir(appels = it) })
+        sens.addView(v.texte("Les SMS ne dépendent pas de ce choix.", petit = true, gris = true))
+
+        val qui = v.carte(racine)
+        val tous = reglages.inconnus == Retenue.Mode.TOUT
+        qui.addView(v.texte("De qui ?", gras = true))
+        qui.addView(v.choix(listOf(false to "Seulement les personnes présentes dans le CRM", true to Retenue.Mode.TOUT.libelle), tous, espace.inconnus == null) {
+            choisir(inconnus = if (it) Retenue.Mode.TOUT else Retenue.Mode.FICHE) })
+        if (!tous) {
+            qui.addView(v.interrupteur("Garder une ligne pour les appels inconnus", reglages.inconnus == Retenue.Mode.FICHE, espace.inconnus == null) {
+                choisir(inconnus = if (it) Retenue.Mode.FICHE else Retenue.Mode.RIEN) })
+            qui.addView(v.texte("Numéro, date et durée seulement : ni nom, ni audio, ni texte.", petit = true, gris = true))
+        }
+        qui.addView(v.texte(if (tous) "Appels et messages de tous les numéros partent dans votre CRM."
+            else "Le reste attend sur le téléphone, et part dès que la personne est ajoutée au CRM.", petit = true, gris = true).apply { setPadding(0, v.dp(8), 0, 0) })
+
+        val chiffrees = v.carte(racine)
+        chiffrees.addView(v.interrupteur("Conversations chiffrées (avancé)", reglages.conversationsVoulues, espace.conversationsChiffrees == null) { basculerConversations(it) })
+        chiffrees.addView(v.texte("Android cache aux applications les messages des conversations chiffrées de Google Messages (RCS). Cette option les lit " +
+            "par le débogage du téléphone, comme la messagerie vocale, et les envoie dans votre CRM." +
+            (if (reglages.conversationsVoulues && !reglages.conversationsActives) " Pour l'instant en attente : activez d'abord la messagerie vocale, plus bas." else ""),
+            petit = true, gris = true))
+    }
+
+    private fun choisir(appels: Retenue.Appels? = null, inconnus: Retenue.Mode? = null, conversations: Boolean? = null) {
+        Thread { Synchro.de(this).choisir("écran", appels, inconnus, conversations); ui.post { if (!isDestroyed) afficher() } }.start()
+    }
+
+    private fun basculerConversations(actif: Boolean) {
+        if (!actif) { choisir(conversations = false); return }
+        AlertDialog.Builder(this).setTitle("Envoyer aussi les conversations chiffrées ?")
+            .setMessage("Android les protège volontairement des autres applications. Une fois l'option activée, leur texte et leurs pièces jointes " +
+                "partent dans votre CRM, où les membres de votre espace peuvent les lire. Il faut l'accès de débogage du téléphone (en Wi-Fi).")
+            .setPositiveButton("Activer") { _, _ -> choisir(conversations = true) }
+            .setNegativeButton("Annuler") { _, _ -> afficher() }.setOnCancelListener { afficher() }.show()
     }
 
     private fun aideMessagerie() {
