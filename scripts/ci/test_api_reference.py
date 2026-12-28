@@ -154,5 +154,25 @@ class Garde(unittest.TestCase):
             self.assertEqual(twenty_admin.valider_description(json.load(h)), [])
 
 
+class LienDEmprunt(unittest.TestCase):
+    """La page d'emprunt du Hub ne consomme son jeton qu'au POST (CASA C13) : l'outil le poste, et ne le met jamais dans une URL."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.path.join(RACINE, "cli"))
+        import twenty_admin
+        cls.requete = staticmethod(twenty_admin._requete_du_lien)
+
+    def test_le_jeton_du_fragment_est_poste(self):
+        r = self.requete("https://hub.test/api/auth/impersonate-callback#t=abc&vers=crm")
+        self.assertEqual((r.get_method(), r.full_url), ("POST", "https://hub.test/api/auth/impersonate-callback"))
+        self.assertEqual(r.data, b"token=abc&vers=crm")
+        self.assertEqual(r.get_header("Origin"), "https://hub.test")
+
+    def test_une_etape_ordinaire_reste_un_get(self):
+        r = self.requete("https://hub.test/suite?code=1")
+        self.assertEqual((r.get_method(), r.data), ("GET", None))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

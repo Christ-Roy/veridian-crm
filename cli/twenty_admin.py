@@ -16,7 +16,7 @@ import urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urljoin, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse
 
 CREDS = Path.home() / "credentials" / ".all-creds.env"
 ENVS = {
@@ -170,6 +170,19 @@ def _hub_cli():
     return SourceFileLoader("hub_cli", str(Path.home() / ".claude/skills/hub-admin/bin/hub")).load_module()
 
 
+def _requete_du_lien(url):
+    """Une étape du lien. La page d'emprunt du Hub (CASA C13) ne consomme rien au GET : son jeton est dans le fragment, que son
+    formulaire poste au même chemin, depuis la même origine. Le jeton ne passe donc jamais dans une URL."""
+    cible = urlparse(url)
+    fragment = parse_qs(cible.fragment)
+    entetes = {"User-Agent": "twenty-admin"}
+    if not fragment.get("t"):
+        return urllib.request.Request(url, headers=entetes)
+    champs = {"token": fragment["t"][0]} | ({"vers": fragment["vers"][0]} if fragment.get("vers") else {})
+    return urllib.request.Request(cible._replace(fragment="").geturl(), data=urlencode(champs).encode(), method="POST",
+                                  headers=entetes | {"Origin": f"{cible.scheme}://{cible.netloc}"})
+
+
 def _session_par_emprunt(self, email):
     """Suit le lien d'emprunt du Hub, redirection par redirection, jusqu'au loginToken du CRM. Rend (code, cible)."""
     hub = _hub_cli()
@@ -184,7 +197,7 @@ def _session_par_emprunt(self, email):
     url, code = lien, 0
     for _ in range(12):
         try:
-            with pot.open(urllib.request.Request(url, headers={"User-Agent": "twenty-admin"}), timeout=45) as r:
+            with pot.open(_requete_du_lien(url), timeout=45) as r:
                 code, suivant = r.status, None
         except urllib.error.HTTPError as e:
             code, suivant = e.code, e.headers.get("Location")
