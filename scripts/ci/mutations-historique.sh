@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mutations-historique.sh : éprouve effacer-copies-historique.veridian.spec.ts (28/12/2026). Le son ou le texte d'un appel, effacé
+# mutations-historique.sh : éprouve les specs de veridian-historique (28/12/2026). Le son ou le texte d'un appel, effacé
 # de sa fiche, doit quitter aussi l'historique de cette fiche, et d'elle seule. Chaque sabotage doit faire tomber la spec.
 # Sortie : 0 tous détectés · 1 sabotage non détecté · 2 base non verte ou sabotage inapplicable
 set -uo pipefail
@@ -14,7 +14,7 @@ restaurer() { [ -n "$FICHIER_EN_COURS" ] && [ -s "$SAUVE" ] && cp "$SAUVE" "$FIC
 trap restaurer EXIT
 
 jouer() {
-  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern 'effacer-copies-historique' >"$LOG" 2>&1)
+  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern 'veridian-historique/__tests__' >"$LOG" 2>&1)
 }
 jouer || { tail -40 "$LOG"; echo "NON ABOUTI : spec rouge sans sabotage"; exit 2; }
 echo "base verte"
@@ -54,6 +54,15 @@ saboter "6. toutes les fiches du lot, au lieu de celle qui est vidée" "$U" "   
 saboter "7. copies sur la chronologie de la personne oubliées" "$U" '("linkedRecordId" = ANY($2::uuid[]) AND "linkedObjectMetadataId" = $3::uuid)' 'false'
 saboter "8. colonne inexistante pour un objet sans chronologie" "$U" "  const propre = historiquePropre" "  const propre = true"
 saboter "9. transaction ouverte à chaque modification" "$U" "  if (fichesParChamps.size === 0) return;" ""
+
+L=packages/twenty-server/src/engine/core-modules/veridian-historique/fichiers-retires.listener.ts
+M=packages/twenty-server/src/engine/core-modules/file/files-field/files-field.module.ts
+saboter "10. détecteur de fichiers retirés non branché" "$M" "    FichiersRetiresListener,
+" ""
+saboter "11. pièce d'un champ historisé détruite" "$L" "            champ.type === FieldMetadataType.FILES &&
+            champ.isAuditLogged === false," "            champ.type === FieldMetadataType.FILES,"
+saboter "12. fichier encore porté détruit" "$L" "champsHorsHistorique.has(champ) && !encorePortes.has(fileId)," "champsHorsHistorique.has(champ),"
+saboter "13. champs lus à chaque modification" "$L" "    if (retires.length === 0) return;" ""
 
 echo "$detectes sabotages détectés sur $total"
 [ "$rate" -eq 0 ] && { echo "CONFORME"; exit 0; }
