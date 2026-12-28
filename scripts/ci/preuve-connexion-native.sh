@@ -2,7 +2,7 @@
 # preuve-connexion-native.sh <espace jetable de staging> : une boîte posée par le Hub, reconnectée par Google natif, est lue,
 # sans second compte ni mail en double (VER-296). Vrais services et vraie base de staging, dans un processus à part du pod
 # serveur ; seules les réponses de Google et du Hub sont simulées. L'écran d'accord et une vraie boîte restent à voir en prod.
-# Vue échouer sur staging-4a1c6f6, avant le correctif : 5 échecs, code 1 (28/12/2026).
+# Vue échouer sur staging-4a1c6f6, avant le correctif : 6 échecs, code 1 (28/12/2026).
 # Codes : 0 vrai, 1 faux, 2 non abouti.
 set -uo pipefail
 ESPACE="${1:?espace jetable}"
@@ -29,6 +29,8 @@ const dire = (ok, quoi) => { if (!ok) faux++; console.log(`${ok ? 'OK   ' : 'ECH
   const M = 'modules/messaging/message-import-manager/services/';
   const lecture = charger(M + 'messaging-message-list-fetch.service', 'MessagingMessageListFetchService');
   const garder = charger(M + 'messaging-save-messages-and-enqueue-contact-creation.service', 'MessagingSaveMessagesAndEnqueueContactCreationService');
+  const sortie = charger('modules/messaging/message-outbound-manager/services/messaging-message-outbound.service', 'MessagingMessageOutboundService');
+  const { workspaceAuthContextStorage } = require(D + 'engine/core-modules/auth/storage/workspace-auth-context.storage');
   const { messageIdEnvoi } = require(D + 'engine/core-modules/veridian-gmail-envoi/utils/rattacher-envois.util');
   const comptes = google.connectedAccountRepository;
   const canaux = google.messageChannelRepository;
@@ -69,6 +71,16 @@ const dire = (ok, quoi) => { if (!ok) faux++; console.log(`${ok ? 'OK   ' : 'ECH
     const avant = await leCanal(hub.id);
     if (avant.isSyncEnabled) throw new Error('départ faux : le canal du Hub est déjà lu');
 
+    // Aucun mail ne part : les deux transports, Hub et Gmail, sont remplacés avant le premier envoi.
+    const partis = [];
+    boites.hub.envoyer = async ({ accountId, mime }) => { partis.push({ par: 'hub', accountId, mime: String(mime) }); return { message_id: gmailId(), idempotent_replay: false }; };
+    sortie.gmailMessageOutboundService = { sendMessage: async () => { partis.push({ par: 'gmail' }); return {}; } };
+    const envoyer = (compte) => workspaceAuthContextStorage.run({ type: 'user', userSessionVariant: 'standard', userWorkspaceId: e.uw },
+      () => sortie.sendMessage({ to: client, subject: `Épreuve ${marque}`, body: 'épreuve', html: '<p>épreuve</p>', attachments: [] }, compte));
+    await envoyer(hub);
+    dire(partis.length === 1 && partis[0].par === 'hub' && partis[0].accountId === `epreuve-${marque}` && partis[0].mime.includes(adresse),
+      `boîte du Hub, avant la reprise : l'envoi part par le Hub (${partis.map((p) => p.par)})`);
+
     const imap = await comptes.save(comptes.create({ workspaceId: e.id, userWorkspaceId: e.uw, handle: adresse, provider: 'imap_smtp_caldav', scope: 'USER' }));
     poses.add(imap.id);
     const { id: _i, connectedAccount: _c, messageFolders: _f, ...modele } = avant;
@@ -88,7 +100,10 @@ const dire = (ok, quoi) => { if (!ok) faux++; console.log(`${ok ? 'OK   ' : 'ECH
 
     const apres = await lesComptes();
     dire(apres.length === 1 && apres[0].id === hub.id, `un seul compte Google à cette adresse (${apres.length})`);
-    dire(!apres[0].externalAccountId, "le compte n'est plus une boîte du Hub : l'envoi passe par Gmail");
+    dire(!apres[0].externalAccountId, "le compte n'est plus une boîte du Hub");
+    partis.length = 0;
+    await envoyer(apres[0]);
+    dire(partis.length === 1 && partis[0].par === 'gmail', `boîte reprise : l'envoi part par Gmail (${partis.map((p) => p.par)})`);
     const canal = await leCanal(hub.id);
     dire(canal.isSyncEnabled === true, `lecture allumée (isSyncEnabled=${canal.isSyncEnabled})`);
     dire(canal.visibility === 'METADATA', `contenu privé par défaut (${canal.visibility})`);
