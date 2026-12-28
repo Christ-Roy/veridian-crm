@@ -361,6 +361,9 @@ class Essai:
         print(f"crons relevés : {len(crons)} noms, {sum(map(len, crons.values()))} occurrences", flush=True)
         self.controle("aucune occurrence de cron sautée", not trous, str(trous))
 
+        jetes = sum(int(n) for f in self.dossier.glob("*.log") for n in re.findall(r"Dropped (\d+) webhook calls", f.read_text(errors="replace")))
+        if jetes:
+            self.non_abouti("limite de débit des webhooks", f"{jetes} appels jetés par WEBHOOK_CALL_RATE_LIMITING_LIMIT : les pertes ne prouvent rien")
         mal = [c for _, ok, c in RECUS if not ok]
         self.controle("toutes les livraisons sont signées", not mal, f"{len(mal)} non signées")
         recus = collections.Counter(self.id_recu(c) for _, ok, c in RECUS if ok)

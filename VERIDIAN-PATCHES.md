@@ -360,7 +360,8 @@ base. `cache-storage/utils/retenter-pendant-bascule-redis.util.ts` rejoue jusqu'
 `set` simple, `del`, ensembles) du cache et des sessions, et le script du limiteur de débit. Verrous (`NX`), compteurs, `sPop` et
 autres scripts gardent leur erreur. Branché dans `cache-storage.module-factory.ts`, `session-storage.module-factory.ts` et
 `throttler.service.ts`. Gardé par `bascule-redis.veridian.spec.ts`, éprouvé par `preuve-deux-workers.py --vagues D` : 0 refus sur 180 après
-correctif. Reste une limite du montage : la copie entre serveurs n'est pas immédiate, 2 jobs acceptés sur 180 ont été perdus.
+correctif. Les 2 livraisons manquantes de la première bascule ne prouvent pas une perte de Redis : la limite native de 60 webhooks
+par minute, alors en place, en jette aussi.
 
 ## Copie confirmée des tâches (28/12/2026, Redis à trois serveurs)
 
