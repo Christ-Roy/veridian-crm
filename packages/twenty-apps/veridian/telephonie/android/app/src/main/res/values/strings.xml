@@ -12,14 +12,14 @@
     <string name="mise_titre">Mise en route</string>
     <string name="mise_etape">Étape %1$d sur 4</string>
 
-    <string name="mise_accueil_titre">Enregistrer les appels sans JemRec</string>
+    <string name="mise_accueil_titre">Enregistrer vos appels</string>
     <string name="mise_accueil_corps">Cette app enregistre elle-même les appels de ce téléphone. Il suffit de la configurer une fois : quatre étapes, environ cinq minutes. À chaque étape, l\'app vous dit quoi toucher et ce qui se passe si ça échoue.</string>
     <string name="mise_commencer">Commencer</string>
 
     <string name="mise_options_titre">Options pour les développeurs</string>
-    <string name="mise_options_corps">Ouvrez Paramètres, puis À propos du téléphone. Touchez 7 fois « Numéro de build ». Ce téléphone tourne sous Android %1$s.</string>
-    <string name="mise_options_masquees">Si les options pour les développeurs sont déjà visibles, passez à l\'étape suivante. Sur certains téléphones, « Numéro de build » se trouve dans Informations sur le logiciel.</string>
-    <string name="mise_options_pas_encore">Les options pour les développeurs ne sont pas encore activées. Touchez 7 fois « Numéro de build », puis essayez à nouveau.</string>
+    <string name="mise_options_corps">Ouvrez Paramètres, puis À propos du téléphone. Touchez 7 fois « Numéro de build ». Sur Samsung : « Informations sur le logiciel », puis 7 fois « Numéro de version ». Ce téléphone tourne sous Android %1$s.</string>
+    <string name="mise_options_masquees">Si les options pour les développeurs sont déjà visibles, passez à l\'étape suivante.</string>
+    <string name="mise_options_pas_encore">Les options pour les développeurs ne sont pas encore activées. Touchez 7 fois « Numéro de build » (« Numéro de version » sur Samsung), puis essayez à nouveau.</string>
     <string name="mise_ouvrir_apropos">Ouvrir À propos du téléphone</string>
     <string name="mise_ouvrir_options">Ouvrir les options pour les développeurs</string>
     <string name="mise_suivant">Continuer</string>

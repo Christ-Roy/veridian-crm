@@ -192,7 +192,7 @@ class Adb(private val ctx: Context) {
                 nsd.resolveService(s, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(s: NsdServiceInfo?, e: Int) {}
                     override fun onServiceResolved(s: NsdServiceInfo) {
-                        val adresses = s.hostAddresses.map { it.hostAddress }
+                        val adresses = site.veridian.telephonie.capture.Appairage.adressesDe(s).map { it.hostAddress }
                         if (adresses.any { estLocale(it) }) { port = s.port; trouve.countDown() }
                     }
                 })

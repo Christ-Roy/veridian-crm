@@ -49,7 +49,8 @@ android {
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    lint { abortOnError = false; checkReleaseBuilds = false }
+    // Une fonction absente du plus vieil Android accepté (minSdk) plante chez le client : lancé par construire.sh, il bloque.
+    lint { checkOnly += "NewApi"; abortOnError = true; checkReleaseBuilds = false }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 

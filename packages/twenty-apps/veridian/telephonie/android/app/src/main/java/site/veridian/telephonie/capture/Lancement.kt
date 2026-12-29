@@ -10,6 +10,8 @@ import kotlinx.coroutines.CancellationException
 import site.veridian.telephonie.Journal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -41,7 +43,7 @@ object Lancement {
      * Met le démon en marche, ou ne fait rien s'il tourne déjà avec le bon jar.
      * Rend [Resultat.Ok] seulement après un PONG du démon ; le reste est un [Resultat.Echec] ou [Resultat.NonAbouti].
      */
-    suspend fun demarrer(ctx: Context): Resultat = withContext(Dispatchers.IO) {
+    suspend fun demarrer(ctx: Context): Resultat = withContext(Dispatchers.IO) { unSeul.withLock {
         val resultat = try {
             essayer(ctx)
         } catch (e: CancellationException) {
@@ -52,7 +54,10 @@ object Lancement {
         }
         enregistrer(ctx, resultat)
         resultat
-    }
+    } }
+
+    /** Le guide et la surveillance peuvent lancer en même temps : le second attend, puis trouve le démon en marche. */
+    private val unSeul = Mutex()
 
     /** Une phrase pour l'accueil : l'état de la dernière mise en route. */
     fun resume(ctx: Context): String =

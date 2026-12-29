@@ -15,20 +15,26 @@ import site.veridian.telephonie.Journal
 class AppairageService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** La notification reste après l'arrêt du service : elle porte le résultat. */
+    private fun finir(texte: String, saisie: Boolean, startId: Int) {
+        stopForeground(STOP_FOREGROUND_DETACH)
+        SaisieCodeNotification.afficher(applicationContext, texte, saisie)
+        stopSelf(startId)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Dû à Android à chaque démarrage : sans cet appel, l'app plantait juste après l'association (S10e, 29/12/2026).
+        startForeground(SaisieCodeNotification.ID, SaisieCodeNotification.construire(this, "Association en cours…", saisie = false))
         val code = intent?.let { RemoteInput.getResultsFromIntent(it) }
             ?.getCharSequence(SaisieCodeNotification.CLE)?.toString()?.trim().orEmpty()
         if (code.isEmpty()) {
-            SaisieCodeNotification.afficher(this, "Ouvrez « Associer l'appareil avec un code », puis tapez le code ici.")
-            stopSelf(startId)
+            finir("Ouvrez « Associer l'appareil avec un code », puis tapez le code ici.", saisie = true, startId)
             return START_NOT_STICKY
         }
         if (!Decisions.codeValide(code)) {
-            SaisieCodeNotification.afficher(this, "Le code tient en 6 chiffres. Ouvrez le volet et réessayez.")
-            stopSelf(startId)
+            finir("Le code tient en 6 chiffres. Ouvrez le volet et réessayez.", saisie = true, startId)
             return START_NOT_STICKY
         }
-        SaisieCodeNotification.afficher(this, "Association en cours…", saisie = false)
         Thread {
             val ctx: Context = applicationContext
             val port = runBlocking { Appairage.trouverPort(ctx, Appairage.TYPE_APPAIRAGE, 4_000) }
@@ -46,8 +52,7 @@ class AppairageService : Service() {
                 is Resultat.NonAbouti -> "Pas encore : ${resultat.raison}"
             }
             Journal.log("association par notification : ${resultat::class.simpleName}")
-            SaisieCodeNotification.afficher(ctx, texte, saisie = false)
-            stopSelf(startId)
+            finir(texte, saisie = false, startId)
         }.start()
         return START_NOT_STICKY
     }

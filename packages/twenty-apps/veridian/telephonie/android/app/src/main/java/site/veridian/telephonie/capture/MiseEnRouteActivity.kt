@@ -23,6 +23,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import site.veridian.telephonie.R
 
 /**
@@ -67,6 +68,16 @@ class MiseEnRouteActivity : Activity() {
         if (!enCours) avancerSiFait()
         afficher()
         if (etape == Etape.APPAIRAGE) demarrerRecherche()
+        verifierDemon()
+    }
+
+    /** Le code se tape dans le volet : au retour, l'enregistreur tourne déjà et le guide restait à l'étape du code. */
+    private fun verifierDemon() {
+        if (enCours || etape == Etape.ACCUEIL || etape == Etape.PRETE) return
+        portee.launch {
+            val tourne = withContext(Dispatchers.IO) { Decisions.reponseDemon(Lancement.sonde()) }
+            if (tourne && !enCours && etape != Etape.ACCUEIL) { recherche?.cancel(); changer(Etape.PRETE) }
+        }
     }
 
     override fun onPause() {
@@ -281,7 +292,7 @@ class MiseEnRouteActivity : Activity() {
 
     private fun ouvrirOptions() {
         try {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            startActivity(horsDeLApp(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
         } catch (e: ActivityNotFoundException) {
             ouvrir(Settings.ACTION_SETTINGS)
         }
@@ -289,9 +300,9 @@ class MiseEnRouteActivity : Activity() {
 
     private fun ouvrir(action: String) {
         try {
-            startActivity(Intent(action))
+            startActivity(horsDeLApp(action))
         } catch (e: ActivityNotFoundException) {
-            startActivity(Intent(Settings.ACTION_SETTINGS))
+            startActivity(horsDeLApp(Settings.ACTION_SETTINGS))
         }
     }
 
@@ -330,4 +341,7 @@ class MiseEnRouteActivity : Activity() {
         setText(valeur)
         racine.addView(this)
     }
+
+    /** Dans leur propre tâche : sinon toucher l'icône de l'app ramène aux réglages d'Android, jamais au guide. */
+    private fun horsDeLApp(action: String) = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
