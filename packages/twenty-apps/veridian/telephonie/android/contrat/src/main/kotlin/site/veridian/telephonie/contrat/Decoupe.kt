@@ -140,6 +140,16 @@ object Decoupe {
         else motsAnglais(reprise) == 0 && total(reprise) > total(avant)
     }
 
+    const val MAL_COMPRIS = "(passage mal compris)"
+
+    /**
+     * L'anglais qui résiste aux reprises n'a pas été dit : la ligne garde sa place dans l'appel, sans le faux texte (parente,
+     * 29/12/2026). Un appel tenu pour moitié au moins en anglais est un vrai appel en anglais : rien n'y change.
+     */
+    fun signalerFauxAnglais(lignes: List<String>): List<String> =
+        if (motsAnglais(lignes) * 2 >= lignes.sumOf { mots(it).size }) lignes
+        else lignes.map { l -> if (estAnglais(l)) (Regex("^\\[[^\\]]*\\]").find(l)?.value?.plus(" ") ?: "") + MAL_COMPRIS else l }
+
     /** Tailles de reprise, essayées dans l'ordre tant qu'il reste de l'anglais : (durée visée, marge), en secondes. */
     val REPRISES = listOf(10.0 to 3.0, 15.0 to 4.0, 7.0 to 2.0)
 

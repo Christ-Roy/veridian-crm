@@ -224,7 +224,8 @@ class ServiceTranscription : Service() {
             Journal.log("parakeet : ${restants.size} tronçons, $refaits douteux refaits dont $ameliores améliorés et $encoreAnglais encore en anglais, ${"%.1f".format(java.util.Locale.ROOT, audioS / 60)} min d'audio en " +
                 "${"%.0f".format(java.util.Locale.ROOT, s)} s (${"%.0f".format(java.util.Locale.ROOT, s / maxOf(audioS, 1.0) * 60)} s par minute)")
         }
-        val lignes = morceaux.indices.flatMap { i -> JSONArray(File(travail, "%04d.json".format(i)).readText()).let { a -> (0 until a.length()).map { a.getString(it) } } }
+        val lignes = morceaux.indices.flatMap { i -> JSONArray(File(travail, "%04d.json".format(i)).readText()).let { a -> (0 until a.length()).map { a.getString(it) } } }.let { Decoupe.signalerFauxAnglais(it) }
+        lignes.count { it.endsWith(Decoupe.MAL_COMPRIS) }.takeIf { it > 0 }?.let { Journal.log("transcription : $it passage(s) mal compris, signalés") }
         travail.deleteRecursively()
         pcm.delete()
         return lignes

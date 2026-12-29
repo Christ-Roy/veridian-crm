@@ -47,6 +47,18 @@ class DouteuxTest {
     }
 
     @Test
+    fun lAnglaisQuiResisteEstSignaleASaPlace() {
+        val rendu = Decoupe.signalerFauxAnglais(francais + francais + anglais.take(1))
+        assertEquals(francais + francais, rendu.dropLast(1))
+        assertEquals("[  0.0-  4.0] ${Decoupe.MAL_COMPRIS}", rendu.last())
+    }
+
+    @Test
+    fun unVraiAppelEnAnglaisNEstPasMasque() {
+        assertEquals(anglais + francais.take(1), Decoupe.signalerFauxAnglais(anglais + francais.take(1)))
+    }
+
+    @Test
     fun lesSecondesParleesRetirentLesSilences() {
         assertEquals(21.0, Decoupe.parlees(30.0, listOf(0.0 to 4.0, 25.0 to 31.0)), 0.001)
     }
