@@ -1,6 +1,6 @@
 # Prod (job Nomad `crm`) : crm.app.veridian.site et un sous-domaine par espace client, base twenty sur pg-saas.
 environnement: prod
-image: { tag: "prod-1cabfa2" }          # connexion Google native d'une boîte du Hub (28/12) ; retour : prod-30bf7ce
+image: { tag: "prod-8a84c78" }          # 29/12 ; retour : prod-1cabfa2, seulement si aucune boîte n'a de mails en attente (elle viderait la liste)
 
 composants:
   crm:
@@ -69,9 +69,6 @@ composants:
     fichiersSecrets: { /ac: { secret: pg-saas-ca, cles: [ca.crt] } }
     env:
       <<: *env
-      # Google : 6 000 unités par minute et par boîte, 60 par mail lu en entier (tarif de mai 2026). Le lot natif de 400 est
-      # refusé à chaque essai : 0 mail lu (28/12). 90 mails par minute passent.
-      MESSAGING_MESSAGES_GET_BATCH_SIZE: 90
 
   migrer:
     secrets: [crm-app]
