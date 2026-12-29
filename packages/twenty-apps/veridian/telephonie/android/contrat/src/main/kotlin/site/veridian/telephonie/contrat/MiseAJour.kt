@@ -173,6 +173,9 @@ object MiseAJour {
         else -> null
     }
 
+    /** Pixel, 29/12/2026 : « Vérifier » touché une minute après un appel était oublié, l'app n'y revenait que le lendemain. */
+    fun demandeTient(manuel: Boolean, occupe: String?): Boolean = manuel && occupe != null
+
     // ------------------------------------------------------------ avant d'installer
 
     data class Paquet(val nom: String, val versionCode: Long, val certificats: Set<String>)

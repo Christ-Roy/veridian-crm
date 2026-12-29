@@ -131,6 +131,12 @@ class MiseAJourTest {
         assertEquals(Action.INSTALLER, action(tel.copy(fichierSha256 = sha, gesteAttendu = true, manuel = true)))
     }
 
+    @Test fun `une demande faite pendant un appel tient jusqu'à ce que l'app soit libre`() {
+        assertTrue(MiseAJour.demandeTient(manuel = true, occupe = "un enregistrement se termine"))
+        assertFalse("servie", MiseAJour.demandeTient(manuel = true, occupe = null))
+        assertFalse("personne n'a rien demandé", MiseAJour.demandeTient(manuel = false, occupe = "un appel est en cours"))
+    }
+
     @Test fun `la notification n'est annoncée que si elle existe`() {
         fun raison(notifie: Boolean) = MiseAJour.decider(lire(), tel.copy(fichierSha256 = sha, gesteAttendu = true, accordNotifie = notifie)).raison
         assertTrue(raison(true), "notification" in raison(true))

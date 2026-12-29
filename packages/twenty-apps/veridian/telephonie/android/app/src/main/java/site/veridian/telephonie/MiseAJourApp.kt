@@ -43,12 +43,14 @@ class MiseAJourApp(private val synchro: Synchro) {
     @Volatile var etat: String = "pas encore vérifiée"; private set
     @Volatile var finAppelMs = 0L
     @Volatile private var prevu = false
+    /** « Vérifier » touché pendant un appel ou une transcription : la demande tient jusqu'à ce que l'app soit libre. */
+    @Volatile private var demande = false
 
     /** Un événement du service (démarrage, réseau, fin d'appel, filet) : au plus une lecture par jour. */
     fun evenement(origine: String) {
         if (prevu) return
         prevu = true
-        fil.execute { prevu = false; passer(origine, manuel = false) }
+        fil.execute { prevu = false; passer(origine, manuel = demande) }
     }
 
     /** Bouton « Vérifier » : lecture tout de suite. Réseau limité, appel et coupe-circuit valent toujours. */
@@ -92,7 +94,7 @@ class MiseAJourApp(private val synchro: Synchro) {
         } catch (e: Exception) {
             Journal.erreur("mise à jour ($origine)", e)
             etat = "non vérifiée : ${e.message?.take(120)}"
-        }
+        } finally { demande = MiseAJour.demandeTient(manuel, occupation()) }
     }
 
     private fun poser(texte: String) {
