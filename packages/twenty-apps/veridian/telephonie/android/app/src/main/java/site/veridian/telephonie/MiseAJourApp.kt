@@ -313,6 +313,8 @@ class MiseAJourApp(private val synchro: Synchro) {
         notifications().notify(NOTIF, Notification.Builder(ctx, CANAL).setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Mise à jour de Téléphonie CRM").setContentText(texte)
             .setStyle(Notification.BigTextStyle().bigText("$texte (version $version)")).setContentIntent(ouvrir).setAutoCancel(true).setOnlyAlertOnce(true)
+            // Sans groupe à elle, Android la range avec celle du service : le toucher ouvrait l'app au lieu d'installer (29/12/2026).
+            .setGroup(CANAL)
             .addAction(Notification.Action.Builder(null, "Installer", ouvrir).build()).build())
     }
 
