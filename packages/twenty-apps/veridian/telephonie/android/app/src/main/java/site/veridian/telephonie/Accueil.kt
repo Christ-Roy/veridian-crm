@@ -74,7 +74,7 @@ object Accueil {
                 1 -> "1 chose à régler"
                 else -> "${a.size} choses à régler"
             },
-            detail = premier?.phrase ?: "Les appels et SMS partent seuls vers votre CRM.",
+            detail = premier?.phrase ?: "Les appels ${Edition.selon("et SMS ", "")}partent seuls vers votre CRM.",
             action = premier?.action,
             libelleAction = premier?.libelleBouton,
             aRegler = a.size,

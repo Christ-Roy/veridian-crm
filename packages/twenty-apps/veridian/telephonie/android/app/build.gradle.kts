@@ -30,6 +30,14 @@ android {
         }
     }
 
+    // Deux applications, jamais l'une pour l'autre : contrat/MiseAJour.kt, Edition (paquets, canaux, SMS).
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "edition"
+    productFlavors {
+        create("complete") { dimension = "edition" }
+        create("client") { dimension = "edition"; applicationIdSuffix = ".client" }
+    }
+
     signingConfigs {
         if (signature != null) create("release") {
             storeFile = file(signature.getProperty("storeFile"))

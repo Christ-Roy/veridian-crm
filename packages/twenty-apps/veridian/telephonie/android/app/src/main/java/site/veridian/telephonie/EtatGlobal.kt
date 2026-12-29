@@ -1,8 +1,6 @@
 package site.veridian.telephonie
 
-import android.Manifest
 import android.content.Context
-import android.os.Build
 import android.os.PowerManager
 import android.content.pm.PackageManager
 import site.veridian.telephonie.contrat.Installation
@@ -95,11 +93,8 @@ object EtatGlobalCalcul {
     const val LIBELLE_ATTEND_WIFI = "Arrêté, repart en Wi-Fi"
     const val LIBELLE_WIFI_A_AUTORISER = "Arrêté, Wi-Fi à autoriser"
 
-    /** Autorisations qui font marcher l'envoi des appels et SMS (et l'enregistrement). */
-    val PERMISSIONS = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,
-        Manifest.permission.RECEIVE_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_CONTACTS,
-        Manifest.permission.READ_PHONE_STATE,
-        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+    /** Autorisations qui font marcher l'envoi (et l'enregistrement). */
+    val PERMISSIONS = Edition.permissions
 }
 
 /** Ce que le moteur écrit au fil de l'eau (envois, surveillance du démon) et relit ici. */

@@ -101,6 +101,7 @@ class Synchro private constructor(val ctx: Context) {
 
     /** Réveille la lecture d'un type. `fenetre` (ms) : relire aussi ces appels-là (enregistrement fini, transcription prête). */
     fun signaler(flux: Flux, complet: Boolean = false, fenetre: LongRange? = null) {
+        if (!Edition.lit(flux)) return
         val maintenant = System.currentTimeMillis()
         synchronized(demandes) {
             val d = demandes[flux]
@@ -124,6 +125,7 @@ class Synchro private constructor(val ctx: Context) {
     private fun curseur(flux: Flux) = base.lire("curseur.${flux.nom}")?.toLongOrNull() ?: 0L
 
     private fun lire(flux: Flux, d: Demande) {
+        check(Edition.lit(flux)) { "${flux.nom} : hors de cette édition" }
         val debut = System.currentTimeMillis()
         val curseur = curseur(flux)
         // 15 min de recouvrement : un SMS qui passe de la boîte d'envoi à « envoyé » ou « échec » est relu.

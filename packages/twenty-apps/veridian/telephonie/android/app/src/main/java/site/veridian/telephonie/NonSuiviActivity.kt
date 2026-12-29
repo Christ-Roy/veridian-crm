@@ -26,8 +26,8 @@ class NonSuiviActivity : Activity() {
     private fun afficher() {
         racine.removeAllViews()
         racine.addView(v.ligne(v.titre("Ne pas suivre"), v.petitBouton("Retour") { finish() }))
-        racine.addView(v.texte("Pour les contacts et numéros ci-dessous, rien ne part au CRM : ni appels, ni SMS, ni MMS, " +
-            "ni messages vocaux, ni transcriptions, et aucun enregistrement n'est gardé sur ce téléphone.", gris = true))
+        racine.addView(v.texte("Pour les contacts et numéros ci-dessous, rien ne part au CRM : ni appels, " +
+            "${Edition.selon("ni SMS, ni MMS, ni messages vocaux, ", "")}ni transcriptions, et aucun enregistrement n'est gardé sur ce téléphone.", gris = true))
 
         val ajout = v.carte(racine)
         ajout.addView(v.bouton("Choisir un contact") {

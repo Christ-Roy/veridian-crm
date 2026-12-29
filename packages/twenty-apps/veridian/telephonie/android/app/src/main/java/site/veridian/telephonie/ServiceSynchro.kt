@@ -64,14 +64,8 @@ class ServiceSynchro : Service() {
         handler = Handler(fil.looper)
         enregistreur = Enregistreur(this, synchro, handler).also { Enregistreur.instance = it }
         observer(CallLog.Calls.CONTENT_URI) { synchro.signaler(Synchro.Flux.APPELS) }
-        observer(Uri.parse("content://sms")) { synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.PROTEGES) }
-        observer(Uri.parse("content://mms")) { synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES) }
-        // Un MMS envoyé par Google Messages ne notifie que content://mms-sms (mesuré le 12/11 : _id 31 à 17h03:20,
-        // aucun réveil sur content://mms) : ce point de convergence relit SMS et MMS.
-        observer(Uri.parse("content://mms-sms/")) {
-            synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES)
-        }
-        observer(Uri.parse(Sources.MESSAGERIE)) { rafale() }
+        if (Edition.sms) observerMessages()
+        if (Edition.sms) observer(Uri.parse(Sources.MESSAGERIE)) { rafale() }
         surveillerEnregistrements()
         surveillerReseau()
         surveillerAppels()
@@ -98,7 +92,7 @@ class ServiceSynchro : Service() {
         handler.post(boucleSonde)
         handler.postDelayed(filet, FILET_MS)
         handler.postDelayed(etatNotification, 5_000)
-        handler.post(sondeLocale)
+        if (Edition.sms) handler.post(sondeLocale)
         handler.postDelayed(suiviCrm, 10_000)
     }
 
@@ -162,6 +156,16 @@ class ServiceSynchro : Service() {
         override fun run() {
             try { publierEtat() } catch (e: Exception) { Journal.erreur("notification", e) }
             handler.postDelayed(this, 15_000)
+        }
+    }
+
+    private fun observerMessages() {
+        observer(Uri.parse("content://sms")) { synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.PROTEGES) }
+        observer(Uri.parse("content://mms")) { synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES) }
+        // Un MMS envoyé par Google Messages ne notifie que content://mms-sms (mesuré le 12/11 : _id 31 à 17h03:20,
+        // aucun réveil sur content://mms) : ce point de convergence relit SMS et MMS.
+        observer(Uri.parse("content://mms-sms/")) {
+            synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES)
         }
     }
 

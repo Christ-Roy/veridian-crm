@@ -10,14 +10,29 @@ package site.veridian.telephonie.contrat
  * Le doute refuse ou attend, jamais n'installe.
  */
 object MiseAJour {
-    const val PAQUET = "site.veridian.telephonie"
     const val FORMAT = 1L
     private const val PUBLIC = "https://github.com/Christ-Roy/veridian-crm/releases/download/"
 
-    /** `tag` : la release GitHub qui porte le canal. */
-    enum class Canal(val valeur: String, val tag: String, val libelle: String) {
-        STABLE("stable", "telephonie-android", "stable"),
-        ESSAI("essai", "telephonie-android-essai", "d'essai");
+    /**
+     * Deux applications distinctes (29/12/2026). Google Play Protect refuse, téléchargée par un navigateur, une app qui lit les
+     * SMS ou les notifications : les clients reçoivent l'édition CLIENT, qui ne les demande pas et ne les lit par aucune voie.
+     * Une édition ne devient jamais l'autre : paquet, release et champ « edition » du manifeste diffèrent. Changer cela
+     * contournerait Google.
+     */
+    enum class Edition(val valeur: String, val paquet: String, val tag: String, val sms: Boolean) {
+        COMPLETE("complete", "site.veridian.telephonie", "telephonie-android", true),
+        CLIENT("client", "site.veridian.telephonie.client", "telephonie-client", false);
+
+        companion object {
+            /** Un paquet inconnu a le moins de droits. */
+            fun de(paquet: String?) = entries.firstOrNull { it.paquet == paquet } ?: CLIENT
+        }
+    }
+
+    /** `suffixe` : ajouté au tag de l'édition, il nomme la release GitHub qui porte le canal. */
+    enum class Canal(val valeur: String, val suffixe: String, val libelle: String) {
+        STABLE("stable", "", "stable"),
+        ESSAI("essai", "-essai", "d'essai");
 
         companion object {
             /** Toute valeur inconnue suit le canal stable. */
@@ -28,12 +43,12 @@ object MiseAJour {
         }
     }
 
-    fun adresseManifeste(canal: Canal) = "$PUBLIC${canal.tag}/manifeste.json"
-    fun adresseApk(canal: Canal, versionCode: Long) = "$PUBLIC${canal.tag}/telephonie-crm-$versionCode.apk"
+    fun adresseManifeste(edition: Edition, canal: Canal) = "$PUBLIC${edition.tag}${canal.suffixe}/manifeste.json"
+    fun adresseApk(edition: Edition, canal: Canal, versionCode: Long) = "$PUBLIC${edition.tag}${canal.suffixe}/telephonie-crm-$versionCode.apk"
 
-    data class Manifeste(val canal: Canal, val versionCode: Long, val versionName: String, val taille: Long, val sha256: String,
+    data class Manifeste(val edition: Edition, val canal: Canal, val versionCode: Long, val versionName: String, val taille: Long, val sha256: String,
                          val versionMinimale: Long, val pourcentage: Int, val minSdk: Int) {
-        val url get() = adresseApk(canal, versionCode)
+        val url get() = adresseApk(edition, canal, versionCode)
     }
 
     /** Une lecture : un manifeste complet, une suspension (coupe-circuit), ou rien d'utilisable. */
@@ -47,9 +62,11 @@ object MiseAJour {
     private val SHA256 = Regex("[0-9a-f]{64}")
 
     /** `j` : le JSON lu, entiers en Long. Le coupe-circuit se lit avant tout le reste : un manifeste réduit à lui suffit. */
-    fun lire(j: Map<String, Any?>, canal: Canal): Lecture {
+    fun lire(j: Map<String, Any?>, edition: Edition, canal: Canal): Lecture {
         fun refus(quoi: String) = Lecture.Refuse("manifeste refusé : $quoi")
         if (j["format"] != FORMAT) return refus("format inconnu (${j["format"]})")
+        // Absent des manifestes d'avant le 29/12/2026, tous de l'édition complète.
+        if ((j["edition"] ?: Edition.COMPLETE.valeur) != edition.valeur) return refus("édition ${j["edition"]} au lieu de ${edition.valeur}")
         if (j["canal"] != canal.valeur) return refus("canal ${j["canal"]} au lieu de ${canal.valeur}")
         val suspendu = j["suspendu"] as? Boolean ?: return refus("suspendu absent")
         if (suspendu) return Lecture.Suspendu((j["raison"] as? String).orEmpty().take(200))
@@ -57,11 +74,11 @@ object MiseAJour {
         val nom = (j["versionName"] as? String)?.takeIf { it.isNotBlank() && it.length <= 100 } ?: return refus("versionName")
         val taille = (j["taille"] as? Long)?.takeIf { it in 1..TAILLE_MAX } ?: return refus("taille")
         val sha = (j["sha256"] as? String)?.takeIf { SHA256.matches(it) } ?: return refus("sha256")
-        if (j["url"] != adresseApk(canal, code)) return refus("adresse de l'APK")
+        if (j["url"] != adresseApk(edition, canal, code)) return refus("adresse de l'APK")
         val minimale = (j["versionMinimale"] as? Long)?.takeIf { it in 0..code } ?: return refus("versionMinimale")
         val pourcentage = (j["pourcentage"] as? Long)?.takeIf { it in 0..100 } ?: return refus("pourcentage")
         val minSdk = (j["minSdk"] as? Long)?.takeIf { it in 1..1000 } ?: return refus("minSdk")
-        return Lecture.Bon(Manifeste(canal, code, nom, taille, sha, minimale, pourcentage.toInt(), minSdk.toInt()))
+        return Lecture.Bon(Manifeste(edition, canal, code, nom, taille, sha, minimale, pourcentage.toInt(), minSdk.toInt()))
     }
 
     // ------------------------------------------------------------ quand lire
@@ -190,7 +207,7 @@ object MiseAJour {
     /** Null si l'APK peut remplacer l'app installée ; sinon pourquoi. Un certificat illisible est un refus. */
     fun verifierApk(m: Manifeste, apk: Paquet?, installe: Paquet): String? = when {
         apk == null -> "fichier illisible par Android"
-        apk.nom != installe.nom || apk.nom != PAQUET -> "paquet ${apk.nom}"
+        apk.nom != installe.nom || apk.nom != m.edition.paquet -> "paquet ${apk.nom}"
         apk.certificats.isEmpty() || installe.certificats.isEmpty() -> "certificat illisible"
         apk.certificats != installe.certificats -> "certificat différent de celui de l'app installée"
         apk.versionCode != m.versionCode -> "versionCode ${apk.versionCode} au lieu de ${m.versionCode}"

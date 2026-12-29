@@ -1,11 +1,9 @@
 package site.veridian.telephonie
 
-import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
@@ -20,10 +18,7 @@ class OnboardingActivity : Activity() {
     private lateinit var v: Vues
     private lateinit var racine: LinearLayout
 
-    private val permissions = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,
-        Manifest.permission.RECEIVE_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_CONTACTS,
-        Manifest.permission.READ_PHONE_STATE,
-        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+    private val permissions = Edition.permissions
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,7 +44,7 @@ class OnboardingActivity : Activity() {
         val etat = etat()
         val complet = Onboarding.complet(etat)
         racine.addView(v.ligne(v.titre("Mise en route"), v.petitBouton("Retour") { finish() }))
-        racine.addView(v.texte(if (complet) "Tout est prêt. Les appels et SMS partent au CRM sans rien faire."
+        racine.addView(v.texte(if (complet) "Tout est prêt. Les appels ${Edition.selon("et SMS ", "")}partent au CRM sans rien faire."
             else "Quelques réglages restent à faire. Touchez « Activer » : l'écran correspondant s'ouvre.", gris = true))
         for (e in Etape.entries) carte(e, etat)
         if (complet) {
@@ -68,7 +63,8 @@ class OnboardingActivity : Activity() {
             Etape.CRM -> etat.crm
         }
         val (titre, corps) = when (e) {
-            Etape.PERMISSIONS -> "Téléphone et messages" to "Journal d'appels, SMS, contacts, état d'appel, notifications."
+            Etape.PERMISSIONS -> Edition.selon("Téléphone et messages", "Téléphone") to
+                "Journal d'appels, ${Edition.selon("SMS, ", "")}contacts, état d'appel, notifications."
             Etape.FICHIERS -> "Fichiers des enregistrements" to "Pour lire les enregistrements de notre enregistreur."
             Etape.BATTERIE -> "Ne pas arrêter l'app" to "Sans cela, Android peut couper l'envoi en arrière-plan."
             Etape.MISES_A_JOUR -> "Mises à jour automatiques" to "Autorise l'app à se mettre à jour elle-même, une seule fois."

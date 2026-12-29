@@ -314,9 +314,9 @@ class AccueilActivity : Activity() {
         stopService(Intent(this, ServiceSynchro::class.java)); ServiceSynchro.demarrer(this, origine = "autorisations")
         if (refusees.isNotEmpty() && refusees.none { shouldShowRequestPermissionRationale(it) }) {
             AlertDialog.Builder(this).setTitle("Autorisation bloquée par Android")
-                .setMessage("Android bloque le journal d'appels et les SMS pour une app installée hors Play Store. " +
+                .setMessage("Android bloque le journal d'appels ${Edition.selon("et les SMS ", "")}pour une app installée hors Play Store. " +
                     "Dans l'écran qui va s'ouvrir : menu ⋮ en haut à droite, « Autoriser les paramètres restreints », " +
-                    "puis Autorisations, et accordez Journal d'appels, SMS, Contacts et Téléphone. Revenez ensuite ici.")
+                    "puis Autorisations, et accordez Journal d'appels, ${Edition.selon("SMS, ", "")}Contacts et Téléphone. Revenez ensuite ici.")
                 .setPositiveButton("Ouvrir") { _, _ ->
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }.setNegativeButton("Plus tard", null).show()
@@ -327,10 +327,7 @@ class AccueilActivity : Activity() {
     companion object {
         private const val CODE_PERMISSIONS = 7
 
-        fun permissionsVoulues() = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,
-            Manifest.permission.RECEIVE_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_CONTACTS,
-            Manifest.permission.READ_PHONE_STATE,
-            if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+        fun permissionsVoulues() = Edition.permissions
 
         /** Le nom lisible de chaque autorisation, pour la phrase « Autorisez l'accès à : … ». */
         val LIBELLES = mapOf(

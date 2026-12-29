@@ -92,8 +92,8 @@ class Acces(private val ctx: Context, private val reglages: Reglages) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
             nm.notify(NOTIF, Notification.Builder(ctx, CANAL).setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle("Reconnecter à Twenty")
-                .setContentText("Les appels et SMS attendent sur le téléphone, rien n'est perdu. Touchez pour vous reconnecter.")
-                .setStyle(Notification.BigTextStyle().bigText("Les appels et SMS attendent sur le téléphone, rien n'est perdu. " +
+                .setContentText("Les appels ${Edition.selon("et SMS ", "")}attendent sur le téléphone, rien n'est perdu. Touchez pour vous reconnecter.")
+                .setStyle(Notification.BigTextStyle().bigText("Les appels ${Edition.selon("et SMS ", "")}attendent sur le téléphone, rien n'est perdu. " +
                     "Touchez pour vous reconnecter.\nCause : $raison"))
                 .setContentIntent(ouvrir).setOngoing(true).setAutoCancel(false).build())
         }
@@ -199,7 +199,7 @@ object OAuth {
     }
 
     private fun repondre(c: java.net.Socket, code: Int, texte: String) {
-        val retourApp = "intent://ouvrir#Intent;scheme=telephonie-crm;package=site.veridian.telephonie;end"
+        val retourApp = "intent://ouvrir#Intent;scheme=telephonie-crm;package=${BuildConfig.APPLICATION_ID};end"
         val html = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
             "<body style='font-family:sans-serif;padding:24px'><h2>$texte</h2>" +
             "<p><a href='$retourApp' style='font-size:20px'>Revenir à Téléphonie CRM</a></p></body>"

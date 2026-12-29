@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import site.veridian.telephonie.contrat.MiseAJour.Action
 import site.veridian.telephonie.contrat.MiseAJour.Canal
+import site.veridian.telephonie.contrat.MiseAJour.Edition
 import site.veridian.telephonie.contrat.MiseAJour.Lecture
 import site.veridian.telephonie.contrat.MiseAJour.Paquet
 import site.veridian.telephonie.contrat.MiseAJour.Telephone
@@ -15,13 +16,13 @@ import java.io.File
 
 class MiseAJourTest {
     private val sha = "a".repeat(64)
-    private val json = mapOf<String, Any?>("format" to 1L, "canal" to "stable", "suspendu" to false, "raison" to "",
+    private val json = mapOf<String, Any?>("format" to 1L, "edition" to "complete", "canal" to "stable", "suspendu" to false, "raison" to "",
         "versionCode" to 200L, "versionName" to "20261124.1800-abc", "taille" to 13_000_000L, "sha256" to sha,
         "url" to "https://github.com/Christ-Roy/veridian-crm/releases/download/telephonie-android/telephonie-crm-200.apk",
         "versionMinimale" to 50L, "pourcentage" to 100L, "minSdk" to 31L)
     private val tel = Telephone(versionCode = 100, sdk = 34, tranche = 42, auto = true, nonLimite = true, occupe = null, fichierSha256 = null)
 
-    private fun lire(vararg change: Pair<String, Any?>, canal: Canal = Canal.STABLE) = MiseAJour.lire(json + change, canal)
+    private fun lire(vararg change: Pair<String, Any?>, canal: Canal = Canal.STABLE) = MiseAJour.lire(json + change, Edition.COMPLETE, canal)
     private fun action(t: Telephone, vararg change: Pair<String, Any?>) = MiseAJour.decider(lire(*change), t).action
     private val bon get() = (lire() as Lecture.Bon).m
 
@@ -29,19 +30,19 @@ class MiseAJourTest {
 
     @Test fun `manifeste complet`() {
         assertEquals(200L, bon.versionCode); assertEquals(json["url"], bon.url)
-        assertEquals("https://github.com/Christ-Roy/veridian-crm/releases/download/telephonie-android/manifeste.json", MiseAJour.adresseManifeste(Canal.STABLE))
-        assertEquals("https://github.com/Christ-Roy/veridian-crm/releases/download/telephonie-android-essai/manifeste.json", MiseAJour.adresseManifeste(Canal.ESSAI))
+        assertEquals("https://github.com/Christ-Roy/veridian-crm/releases/download/telephonie-android/manifeste.json", MiseAJour.adresseManifeste(Edition.COMPLETE, Canal.STABLE))
+        assertEquals("https://github.com/Christ-Roy/veridian-crm/releases/download/telephonie-android-essai/manifeste.json", MiseAJour.adresseManifeste(Edition.COMPLETE, Canal.ESSAI))
     }
 
     @Test fun `chaque champ absent ou faux est un refus, jamais une supposition`() {
-        for (champ in json.keys - "raison") assertTrue("$champ absent", MiseAJour.lire(json - champ, Canal.STABLE) is Lecture.Refuse)
+        for (champ in json.keys - "raison" - "edition") assertTrue("$champ absent", MiseAJour.lire(json - champ, Edition.COMPLETE, Canal.STABLE) is Lecture.Refuse)
         for ((champ, valeur) in listOf("format" to 2L, "canal" to "essai", "suspendu" to "false", "versionCode" to 0L, "versionCode" to "200",
             "versionCode" to 3_000_000_000L, "versionName" to " ", "taille" to 0L, "taille" to 300_000_000L, "sha256" to "A".repeat(64),
             "sha256" to "a".repeat(63), "versionMinimale" to 201L, "versionMinimale" to -1L, "pourcentage" to 101L, "pourcentage" to -1L, "minSdk" to 0L))
             assertTrue("$champ=$valeur", lire(champ to valeur) is Lecture.Refuse)
         // Android plafonne le versionCode : au-delà, aucun APK ne peut le porter, même avec une adresse cohérente.
         val trop = 2_100_000_001L
-        assertTrue(lire("versionCode" to trop, "url" to MiseAJour.adresseApk(Canal.STABLE, trop)) is Lecture.Refuse)
+        assertTrue(lire("versionCode" to trop, "url" to MiseAJour.adresseApk(Edition.COMPLETE, Canal.STABLE, trop)) is Lecture.Refuse)
     }
 
     @Test fun `l'APK ne vient que de la release du canal suivi, sous son nom versionné`() {
@@ -53,7 +54,7 @@ class MiseAJourTest {
     }
 
     @Test fun `le coupe-circuit passe avant tout et se suffit`() {
-        val seul = MiseAJour.lire(mapOf("format" to 1L, "canal" to "stable", "suspendu" to true, "raison" to "essai"), Canal.STABLE)
+        val seul = MiseAJour.lire(mapOf("format" to 1L, "canal" to "stable", "suspendu" to true, "raison" to "essai"), Edition.COMPLETE, Canal.STABLE)
         assertEquals(Lecture.Suspendu("essai"), seul)
         for (t in listOf(tel, tel.copy(fichierSha256 = sha), tel.copy(manuel = true, fichierSha256 = sha), tel.copy(versionCode = 1, fichierSha256 = sha)))
             assertEquals(Action.ATTENDRE, MiseAJour.decider(seul, t).action)
@@ -61,6 +62,46 @@ class MiseAJourTest {
 
     @Test fun `canal inconnu, stable`() {
         assertEquals(Canal.STABLE, Canal.de(null)); assertEquals(Canal.STABLE, Canal.de("nimporte")); assertEquals(Canal.ESSAI, Canal.de("essai"))
+    }
+
+    // ------------------------------------------------------------ éditions
+
+    private val b = "https://github.com/Christ-Roy/veridian-crm/releases/download/"
+    private val jsonClient = json + mapOf("edition" to "client", "url" to b + "telephonie-client/telephonie-crm-200.apk")
+
+    @Test fun `chaque édition a son paquet et ses releases, aucun en commun`() {
+        assertEquals(Edition.COMPLETE, Edition.de("site.veridian.telephonie")); assertEquals(Edition.CLIENT, Edition.de("site.veridian.telephonie.client"))
+        for (p in listOf(null, "", "site.veridian.autre")) assertFalse("$p : moins de droits", Edition.de(p).sms)
+        assertEquals(b + "telephonie-client/manifeste.json", MiseAJour.adresseManifeste(Edition.CLIENT, Canal.STABLE))
+        assertEquals(b + "telephonie-client-essai/manifeste.json", MiseAJour.adresseManifeste(Edition.CLIENT, Canal.ESSAI))
+        val adresses = Edition.entries.flatMap { e -> Canal.entries.map { MiseAJour.adresseManifeste(e, it) } }
+        assertEquals(4, adresses.toSet().size); assertEquals(2, Edition.entries.map { it.paquet }.toSet().size)
+    }
+
+    @Test fun `l'édition client ne reçoit jamais l'édition complète, ni l'inverse`() {
+        assertTrue(MiseAJour.lire(jsonClient, Edition.CLIENT, Canal.STABLE) is Lecture.Bon)
+        assertTrue("manifeste d'avant les éditions", MiseAJour.lire(json - "edition", Edition.COMPLETE, Canal.STABLE) is Lecture.Bon)
+        for ((quoi, j) in listOf("manifeste complet" to json, "sans édition" to json - "edition", "adresse complète" to jsonClient + ("url" to json["url"]),
+            "sans édition, adresse client" to jsonClient - "edition"))
+            assertTrue(quoi, MiseAJour.lire(j, Edition.CLIENT, Canal.STABLE) is Lecture.Refuse)
+        for ((quoi, j) in listOf("manifeste client" to jsonClient, "adresse client" to json + ("url" to jsonClient["url"])))
+            assertTrue(quoi, MiseAJour.lire(j, Edition.COMPLETE, Canal.STABLE) is Lecture.Refuse)
+        val m = (MiseAJour.lire(jsonClient, Edition.CLIENT, Canal.STABLE) as Lecture.Bon).m
+        val cert = setOf("cert")
+        assertNull(MiseAJour.verifierApk(m, Paquet(Edition.CLIENT.paquet, 200, cert), Paquet(Edition.CLIENT.paquet, 100, cert)))
+        assertNotNull(MiseAJour.verifierApk(m, Paquet(Edition.COMPLETE.paquet, 200, cert), Paquet(Edition.CLIENT.paquet, 100, cert)))
+        assertNotNull(MiseAJour.verifierApk(m, Paquet(Edition.COMPLETE.paquet, 200, cert), Paquet(Edition.COMPLETE.paquet, 100, cert)))
+    }
+
+    /** Ce que Google Play Protect refuse, et ce qui ne sert qu'aux SMS et MMS, n'est déclaré que par l'édition complète. */
+    @Test fun `le manifeste commun ne demande ni SMS, ni MMS, ni notifications, ni accessibilité`() {
+        val commun = File("../app/src/main/AndroidManifest.xml").readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+        val complete = File("../app/src/complete/AndroidManifest.xml").readText()
+        for (interdit in listOf("READ_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "SMS_RECEIVED", "WAP_PUSH_RECEIVED", "BIND_NOTIFICATION_LISTENER_SERVICE")) {
+            assertFalse(interdit, interdit in commun); assertTrue(interdit, interdit in complete)
+        }
+        assertFalse("BIND_ACCESSIBILITY_SERVICE" in commun + complete)
+        assertFalse("l'édition client n'ajoute rien", File("../app/src/client/AndroidManifest.xml").exists())
     }
 
     // ------------------------------------------------------------ décision
@@ -257,7 +298,7 @@ class MiseAJourTest {
         assertEquals("aucun autre en-tête", 1, Regex("setRequestProperty\\(").findAll(f).count())
         for (interdit in listOf("Authorization", "acces.jeton", "oauth", "reglages.url", "Build.MODEL", "ANDROID_ID", "DownloadManager", "doOutput", "POST", "Cookie"))
             assertFalse(interdit, interdit in f)
-        assertTrue("jamais de paramètre dans l'adresse", '?' !in MiseAJour.adresseManifeste(Canal.STABLE) + MiseAJour.adresseApk(Canal.ESSAI, 1))
+        assertTrue("jamais de paramètre dans l'adresse", '?' !in MiseAJour.adresseManifeste(Edition.COMPLETE, Canal.STABLE) + MiseAJour.adresseApk(Edition.COMPLETE, Canal.ESSAI, 1))
     }
 
     private companion object { const val NOW = 1_800_000_000_000L }

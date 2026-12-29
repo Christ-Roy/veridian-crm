@@ -108,14 +108,14 @@ class MiseAJourApp(private val synchro: Synchro) {
 
     private fun lecture(canal: MiseAJour.Canal): Lecture? {
         val texte = base.lire("maj.manifeste")?.takeIf { it.isNotEmpty() } ?: return null
-        return try { MiseAJour.lire(Json.objet(texte), canal) } catch (_: org.json.JSONException) { Lecture.Refuse("manifeste illisible") }
+        return try { MiseAJour.lire(Json.objet(texte), Edition.courante, canal) } catch (_: org.json.JSONException) { Lecture.Refuse("manifeste illisible") }
     }
 
     private fun lireManifeste(canal: MiseAJour.Canal): Boolean {
         base.ecrire("maj.essai", System.currentTimeMillis().toString())
         return try {
             val octets = java.io.ByteArrayOutputStream()
-            lirePublic(MiseAJour.adresseManifeste(canal), 64_000) { b, n -> octets.write(b, 0, n) }
+            lirePublic(MiseAJour.adresseManifeste(Edition.courante, canal), 64_000) { b, n -> octets.write(b, 0, n) }
             base.ecrire("maj.manifeste", octets.toString(Charsets.UTF_8.name()))
             base.ecrire("maj.lu", System.currentTimeMillis().toString())
             true
@@ -231,7 +231,7 @@ class MiseAJourApp(private val synchro: Synchro) {
         abandonner()
         val pi = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(MiseAJour.PAQUET)
+            setAppPackageName(Edition.courante.paquet)
             setSize(m.taille)
             setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
@@ -309,7 +309,7 @@ class MiseAJourApp(private val synchro: Synchro) {
     private fun notifier(version: String, confirmer: Intent) {
         notifications().createNotificationChannel(NotificationChannel(CANAL, "Mise à jour de l'app", NotificationManager.IMPORTANCE_DEFAULT))
         val ouvrir = PendingIntent.getActivity(ctx, NOTIF, confirmer.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val texte = "Une nouvelle version est prête. Vos appels, vos SMS en attente et votre connexion sont gardés."
+        val texte = "Une nouvelle version est prête. Vos appels ${Edition.selon("et SMS ", "")}en attente et votre connexion sont gardés."
         notifications().notify(NOTIF, Notification.Builder(ctx, CANAL).setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Mise à jour de Téléphonie CRM").setContentText(texte)
             .setStyle(Notification.BigTextStyle().bigText("$texte (version $version)")).setContentIntent(ouvrir).setAutoCancel(true).setOnlyAlertOnce(true)

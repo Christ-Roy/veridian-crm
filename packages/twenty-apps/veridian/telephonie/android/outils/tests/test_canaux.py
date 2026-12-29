@@ -21,8 +21,8 @@ COMMIT = "0123456789abcdef"
 class FauxGitHub(k.GitHub):
     """Les releases en mémoire ; chaque écriture est notée, dans l'ordre. `couper` : nombre d'écritures avant une panne."""
 
-    def __init__(self, a_blanc=False):
-        super().__init__(DEPOT, "jeton", a_blanc)
+    def __init__(self, a_blanc=False, edition="complete"):
+        super().__init__(DEPOT, "jeton", a_blanc, edition)
         self.releases, self.ecritures, self.couper = {}, [], None
 
     def _noter(self, quoi):
@@ -208,6 +208,40 @@ class Promotion(Base):
             self.c.promouvoir(102, 10)
 
 
+class Editions(Base):
+    """L'édition client a ses releases, son manifeste et son guide : rien de l'édition complète ne peut l'atteindre."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = FauxGitHub(edition="client")
+        self.client.releases["stable"] = {"draft": False, "corps": "", "fichiers": {}}
+        self.cc = k.Canaux(DEPOT, self.client)
+
+    def test_aucune_release_ni_aucun_nom_en_commun(self):
+        for cle in ("tags", "noms"):
+            a, b = (set(k.EDITIONS[e][cle].values()) for e in ("complete", "client"))
+            self.assertEqual((len(a), len(b), a & b), (2, 2, set()))
+
+    def test_le_manifeste_dit_son_edition_et_son_adresse(self):
+        m = self.cc.essai(100, "v100", COMMIT, b"apk-client", b"tgz")
+        self.assertEqual(m["edition"], "client")
+        self.assertIn("/telephonie-client-essai/", m["url"])
+        m = self.cc.promouvoir(100, 100)
+        self.assertIn("/telephonie-client/", m["url"])
+        self.assertEqual(self.essai(100)["edition"], "complete")
+
+    def test_son_guide_ne_parle_pas_des_sms(self):
+        tampon = io.BytesIO()
+        with tarfile.open(fileobj=tampon, mode="w:gz") as tgz:
+            for nom, texte in (("LISEZMOI.md", b"SMS et appels"), ("LISEZMOI-CLIENT.md", b"appels seulement")):
+                info = tarfile.TarInfo("telephonie/" + nom); info.size = len(texte)
+                tgz.addfile(info, io.BytesIO(texte))
+        self.cc.essai(100, "v100", COMMIT, b"apk-client", tampon.getvalue())
+        self.cc.promouvoir(100, 100)
+        self.assertIn("appels seulement", self.client.releases["stable"]["corps"])
+        self.assertNotIn("SMS et appels", self.client.releases["stable"]["corps"])
+
+
 class Reglages(Base):
     def setUp(self):
         super().setUp()
@@ -317,8 +351,12 @@ class ContratAvecLApp(Base):
         self.assertEqual(lus, set(self.manifeste("essai")))
 
     def test_tags_adresses_et_bornes(self):
-        for canal, tag in k.TAGS.items():
-            self.assertIn(f'"{canal}", "{tag}"', self.KT)
+        for edition, e in k.EDITIONS.items():
+            paquet = re.search(rf'"{edition}", "([\w.]+)", "{e["tags"]["stable"]}"', self.KT)
+            self.assertIsNotNone(paquet, edition)
+            self.assertEqual(e["tags"]["essai"], e["tags"]["stable"] + "-essai")
+        self.assertIn('STABLE("stable", "",', self.KT)
+        self.assertIn('ESSAI("essai", "-essai",', self.KT)
         self.assertIn(f'"https://github.com/{DEPOT}/releases/download/"', self.KT)
         self.assertIn("telephonie-crm-$versionCode.apk", self.KT)
         self.assertIn("in 1..2_100_000_000L", self.KT)
@@ -358,7 +396,8 @@ class Workflow(unittest.TestCase):
         apk = next(j for j in jobs if j.strip().startswith("apk:"))
         canal = next(j for j in jobs if j.strip().startswith("canal:"))
         self.assertIn('canaux.py" essai', apk)
-        self.assertEqual(len(re.findall(r"canaux\.py\" \w+", apk)), 1)
+        self.assertEqual(re.findall(r"canaux\.py\" (\w+)", apk), ["essai", "essai"])
+        self.assertEqual(re.findall(r"--edition (\w+)", apk), ["complete", "client"])
         for interdit in ("promouvoir", "pourcentage", "publier_release"):
             self.assertNotIn(interdit, apk)
         self.assertIn("github.event_name == 'workflow_dispatch'", canal)
@@ -370,17 +409,22 @@ class Workflow(unittest.TestCase):
 
     def test_la_ligne_de_commande_du_workflow_se_lit(self):
         # 24/11/2026 : fichiers après les options, argparse refusait (code 2) et la CI ne publiait rien.
-        ligne = re.search(r'canaux\.py" (essai (?:.*\\\n)*.*)', self.texte).group(1).replace("\\\n", " ")
-        mots = [m.strip('"') for m in ligne.split()]
+        lignes = re.findall(r'canaux\.py" (essai (?:.*\\\n)*.*)', self.texte)
+        self.assertEqual(len(lignes), 2)
         valeurs = {"$GITHUB_REPOSITORY": "moi/depot", "$CODE": "29925660", "$VERSION": "20261124.1800-abc", "$SOURCE": "d70bf9edc4d7"}
-        with tempfile.TemporaryDirectory() as d:
-            argv = [valeurs.get(m, m) for m in mots]
-            for i, nom in ((-2, "app-release.apk"), (-1, "telephonie-twenty-app.tgz")):
-                argv[i] = str(Path(d, nom))
-                Path(argv[i]).write_bytes(nom.encode())
-            with mock.patch.object(k.Canaux, "essai", return_value={}) as essai, contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(k.main(argv), 0)
-        essai.assert_called_once_with(29925660, "20261124.1800-abc", "d70bf9edc4d7", b"app-release.apk", b"telephonie-twenty-app.tgz")
+        for ligne, edition in zip(lignes, ("complete", "client")):
+            mots = [m.strip('"') for m in ligne.replace("\\\n", " ").split()]
+            self.assertTrue(mots[-2].endswith(f"apk/{edition}/release/app-{edition}-release.apk"), mots[-2])
+            with tempfile.TemporaryDirectory() as d:
+                argv = [valeurs.get(m, m) for m in mots]
+                for n, nom in ((-2, "app-release.apk"), (-1, "telephonie-twenty-app.tgz")):
+                    argv[n] = str(Path(d, nom))
+                    Path(argv[n]).write_bytes(nom.encode())
+                with mock.patch.object(k.Canaux, "essai", autospec=True, return_value={}) as essai, contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(k.main(argv), 0)
+            c, *recu = essai.call_args.args
+            self.assertEqual(c.gh.edition, edition)
+            self.assertEqual(recu, [29925660, "20261124.1800-abc", "d70bf9edc4d7", b"app-release.apk", b"telephonie-twenty-app.tgz"])
 
 
 if __name__ == "__main__":
