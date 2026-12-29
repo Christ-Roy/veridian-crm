@@ -38,6 +38,11 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, veridian-jit]
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      scripts: ${{ steps.epreuves.outputs.scripts }}
     steps:
       # Pas d'historique complet (2,6 Go, plus de 10 min) : le script récupère le marqueur seul.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +59,14 @@ jobs:
       - run: bash scripts/ci/garde-runners.sh
         env:
           DEPOT_PRIVE: ${{ github.event.repository.private }}
+      # Seules les épreuves dont les fichiers ont bougé depuis la dernière CI verte ; toutes à la main et sur main (exigé avant la prod).
+      - run: python3 .github/scripts/test_choisir_epreuves.py
+      - id: epreuves
+        run: python3 .github/scripts/choisir-epreuves.py ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && '--tout' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCHE: staging
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - if: always()
         run: git clean -ffdx
 
@@ -67,47 +80,10 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 6   # runners du compte partagés entre toutes les apps (infra, 23/12/2026)
+      max-parallel: 10   # runners du compte partagés entre toutes les apps (infra, 23/12/2026, relevé de 6 le 29/12)
       matrix:
-        # Chaque comportement du §6bis.8.0 est retiré tour à tour : la spec doit casser à chaque fois.
-        script:
-          - patch-survival
-          - mutations-connexion
-          - mutations-identite-ia
-          - mutations-initiative-ia
-          - mutations-connecter-claude
-          - mutations-historique
-          - mutations-oidc-hub
-          - mutations-libelle-mcp
-          - mutations-jeton-action
-          - mutations-catalogue
-          - mutations-apps-mcp
-          - mutations-outils-mcp
-          - mutations-api-mcp
-          - mutations-role-hub
-          - mutations-organisation
-          - mutations-suspension
-          - mutations-suspension-cache
-          - mutations-retrait-acces
-          - mutations-identite-hub
-          - mutations-delegation
-          - mutations-aide-en-ligne
-          - mutations-oauth-redirection
-          - mutations-webhook-champs
-          - mutations-signature-unique
-          - mutations-apps-de-base
-          - mutations-naissance
-          - mutations-interface-commerciale
-          - mutations-admin-plateforme
-          - mutations-modules-natifs
-          - mutations-editeur-apps
-          - mutations-emprunt-borne
-          - mutations-compte-service
-          - mutations-magic-link-hub-seul
-          - mutations-jeton-app
-          - mutations-gmail-hub
-          - mutations-locale-hub
-          - mutations-hote-fichier
+        # Chaque comportement du §6bis.8.0 est retiré tour à tour : la spec doit casser à chaque fois. Liste : choisir-epreuves.py.
+        script: ${{ fromJSON(needs.garde-legale.outputs.scripts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -133,15 +109,6 @@ jobs:
         env:
           YARN_ENABLE_SCRIPTS: 'false'
       - run: bash "scripts/ci/${{ matrix.script }}.sh"
-      # Un script de sabotage ajouté au dépôt et oublié ici ne serait jamais joué.
-      - name: Aucun script de sabotage oublié
-        if: matrix.script == 'patch-survival'
-        run: |
-          set -euo pipefail
-          for f in scripts/ci/mutations-*.sh; do
-            n="$(basename "$f" .sh)"
-            grep -qxE " +- $n" .github/workflows/veridian-crm-ci.yaml || { echo "::error::$n absent de la matrice"; exit 1; }
-          done
 
   # Suite unitaire jest de l'AMONT (Twenty) jouée sur notre code : un patch qui casse un comportement natif devient rouge.
   # Les échecs connus s'excluent nommément dans scripts/ci/tests-amont-exclus.txt (chemin exact + raison, jamais de joker).
@@ -153,7 +120,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 6   # runners du compte partagés entre toutes les apps (infra, 23/12/2026)
+      max-parallel: 10   # runners du compte partagés entre toutes les apps (infra, 23/12/2026, relevé de 6 le 29/12)
       matrix:
         include:
           - { nom: shared, paquet: twenty-shared, shard: '', cible: serveur }

@@ -110,7 +110,7 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
 ## 5. Construire et déployer
 
 - **Image : par la CI** (`veridian-crm-ci.yaml`, nos runners) : `ghcr.io/christ-roy/veridian-crm:<branche>-<sha7>`. Relancer : `gh workflow run veridian-crm-ci.yaml`.
-- **Ne déployer qu'un run vert EN ENTIER** : l'image se construit en parallèle des tests (24/11).
+- **Ne déployer qu'un run vert EN ENTIER**, toutes épreuves jouées (run à la main ; une poussée ne joue que les touchées).
 - `[skip ci]` si le produit ne bouge pas (un push normal annule la CI en cours).
 - **k3s depuis le 23/12** (`deploy/k8s/`, chart `veridian-app`) : déployer = commit de `image.tag` dans
   `deploy/k8s/valeurs-prod.yaml` (main), sans `[skip ci]` : `deploy/k8s` seul ne lance pas la CI. Argo CD lit la branche
