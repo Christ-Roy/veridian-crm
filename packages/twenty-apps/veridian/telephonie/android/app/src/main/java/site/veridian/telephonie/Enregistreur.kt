@@ -57,6 +57,11 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         val notreRepond = DaemonClient.ping() != null && !DaemonClient.autreInstallation(ctx)
         // Pas d'état « arrêté » posé avant la fin de la vérification : il faisait osciller l'alerte (14/12/2026).
         if (notreRepond) MoteurEtat.poserDemon(ctx, EtatDemon.VIVANT)
+        else if (!Lancement.dejaActive(ctx)) {
+            MoteurEtat.poserDemon(ctx, EtatDemon.NON_ACTIVE)
+            poser(false, "jamais activé sur ce téléphone", origine)
+            return
+        }
         verifierNotre(Choix(lancerNotre = true), notreRepond, origine)
     }
 
@@ -162,6 +167,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
     fun fichierEcrit() = fil.execute { if (actif != true) verifierMaintenant("fichier écrit") }
 
     private fun controlerFichiers(depuisMs: Long) {
+        if (!Lancement.dejaActive(ctx)) return
         // Notre démon : ses fichiers sont rapatriés avant le contrôle, sinon un appel bien enregistré serait signalé.
         Recuperation.vider(ctx, reglages.dossierEnregistrements)
         val debuts = fichiers(reglages.dossierEnregistrements)

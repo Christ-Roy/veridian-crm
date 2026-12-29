@@ -22,6 +22,7 @@ data class EtatGlobal(
         EtatDemon.INCONNU -> EtatGlobalCalcul.LIBELLE_NON_VERIFIE
         EtatDemon.ATTEND_WIFI -> EtatGlobalCalcul.LIBELLE_ATTEND_WIFI
         EtatDemon.WIFI_A_AUTORISER -> EtatGlobalCalcul.LIBELLE_WIFI_A_AUTORISER
+        EtatDemon.NON_ACTIVE -> EtatGlobalCalcul.LIBELLE_NON_ACTIVE
     }
 
     val toutFonctionne: Boolean get() = problemes.isEmpty()
@@ -42,8 +43,9 @@ enum class Reparation(val libelle: String) {
 /** ATTEND_WIFI : arrêté et impossible à relancer avant le Wi-Fi (après un redémarrage, Android ne rouvre le
  *  débogage sans fil qu'en Wi-Fi) ; refaire la mise en route n'y change rien, le retour du Wi-Fi le relance seul.
  *  WIFI_A_AUTORISER : en Wi-Fi, mais Android referme aussitôt le débogage sans fil sur un réseau jamais marqué « Toujours
- *  autoriser sur ce réseau » (S10e, 29/12/2026). */
-enum class EtatDemon { VIVANT, MORT, INCONNU, ATTEND_WIFI, WIFI_A_AUTORISER }
+ *  autoriser sur ce réseau » (S10e, 29/12/2026).
+ *  NON_ACTIVE : jamais mis en route ici. L'enregistrement est facultatif, ce n'est pas un problème à régler. */
+enum class EtatDemon { VIVANT, MORT, INCONNU, ATTEND_WIFI, WIFI_A_AUTORISER, NON_ACTIVE }
 
 enum class EtatCrm { CONNECTE, NON_CONFIGURE, RECONNEXION, INJOIGNABLE }
 
@@ -76,7 +78,7 @@ object EtatGlobalCalcul {
                 EtatDemon.WIFI_A_AUTORISER -> add(Probleme("L'enregistrement des appels est arrêté : Android attend votre accord pour ce Wi-Fi. " +
                     "Activez « Débogage sans fil », cochez « Toujours autoriser sur ce réseau », puis touchez « Autoriser ». Il repart seul ensuite. " +
                     "Sous Android 12, la question revient après chaque redémarrage du téléphone", Reparation.DEBOGAGE))
-                EtatDemon.VIVANT -> Unit
+                EtatDemon.VIVANT, EtatDemon.NON_ACTIVE -> Unit
             }
             when (crm) {
                 EtatCrm.NON_CONFIGURE -> add(Probleme("Pas encore relié à votre CRM", Reparation.CRM))
@@ -92,6 +94,7 @@ object EtatGlobalCalcul {
     const val LIBELLE_NON_VERIFIE = "Pas encore vérifié"
     const val LIBELLE_ATTEND_WIFI = "Arrêté, repart en Wi-Fi"
     const val LIBELLE_WIFI_A_AUTORISER = "Arrêté, Wi-Fi à autoriser"
+    const val LIBELLE_NON_ACTIVE = "Pas activé (facultatif) : Réglages, mise en route pas à pas"
 
     /** Autorisations qui font marcher l'envoi (et l'enregistrement). */
     val PERMISSIONS = Edition.permissions

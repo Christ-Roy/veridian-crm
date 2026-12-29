@@ -57,7 +57,8 @@ class EtatGlobalTest {
         assertEquals(EtatGlobalCalcul.LIBELLE_NON_VERIFIE, e.enregistrement)
     }
 
-    /** Le démon qui répond donne « Actif ✓ » ; « tout fonctionne » ne peut jamais aller avec autre chose qu'un démon vivant. */
+    /** Le démon qui répond donne « Actif ✓ » ; « tout fonctionne » ne va qu'avec un démon vivant, ou un
+     *  enregistrement jamais activé (facultatif). */
     @Test
     fun laCarteEtLaDecisionNeSeContredisentJamais() {
         for (demon in EtatDemon.entries) for (permissions in listOf(true, false)) for (batterie in listOf(true, false))
@@ -66,9 +67,15 @@ class EtatGlobalTest {
                     crmConfigure = crmConfigure, reconnexion = reconnexion, crmPret = crmPret))
                 val actif = e.enregistrement == EtatGlobalCalcul.LIBELLE_ACTIF
                 assertEquals("démon $demon", demon == EtatDemon.VIVANT, actif)
-                if (e.toutFonctionne) assertEquals("tout fonctionne avec démon $demon", EtatDemon.VIVANT, demon)
-                if (demon != EtatDemon.VIVANT) assertFalse(e.toutFonctionne)
+                if (demon !in setOf(EtatDemon.VIVANT, EtatDemon.NON_ACTIVE)) assertFalse("tout fonctionne avec démon $demon", e.toutFonctionne)
             }
+    }
+
+    @Test
+    fun unEnregistrementJamaisActiveNEstPasUnProbleme() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.NON_ACTIVE))
+        assertTrue(e.toutFonctionne)
+        assertEquals(EtatGlobalCalcul.LIBELLE_NON_ACTIVE, e.enregistrement)
     }
 
     @Test

@@ -2,6 +2,7 @@ package site.veridian.telephonie.capture
 
 import android.content.Context
 import site.veridian.telephonie.Adb
+import site.veridian.telephonie.Reglages
 import site.veridian.telephonie.Synchro
 import java.io.File
 import java.io.IOException
@@ -62,6 +63,11 @@ object Lancement {
     /** Une phrase pour l'accueil : l'état de la dernière mise en route. */
     fun resume(ctx: Context): String =
         prefs(ctx).getString(CLE_DERNIER, null) ?: "Enregistrement des appels : pas encore mis en route."
+
+    /** L'enregistrement a-t-il déjà été activé sur ce téléphone ? Tant que non, rien ne le lance, ne l'attend ni ne s'en plaint. */
+    fun dejaActive(ctx: Context): Boolean =
+        prefs(ctx).getString(CLE_EMPREINTE, null) != null || shellDejaAccorde(ctx) ||
+            Reglages(ctx).dossierEnregistrements.listFiles { f -> f.name.endsWith(".ogg") }?.isNotEmpty() == true
 
     /** Le démon répond-il ? La ligne PONG brute, sans jeton (DaemonClient.ping). Null si rien ne répond. */
     fun sonde(): String? = DaemonClient.ping()?.brut

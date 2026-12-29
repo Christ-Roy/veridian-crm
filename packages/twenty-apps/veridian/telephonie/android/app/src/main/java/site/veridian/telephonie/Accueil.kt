@@ -99,6 +99,7 @@ object Accueil {
             EtatDemon.INCONNU -> Carte("Enregistrement des appels", "Pas encore vérifié", Signe.ATTENTION)
             EtatDemon.ATTEND_WIFI -> Carte("Enregistrement des appels", EtatGlobalCalcul.LIBELLE_ATTEND_WIFI, Signe.ATTENTION)
             EtatDemon.WIFI_A_AUTORISER -> Carte("Enregistrement des appels", EtatGlobalCalcul.LIBELLE_WIFI_A_AUTORISER, Signe.ATTENTION)
+            EtatDemon.NON_ACTIVE -> Carte("Enregistrement des appels", EtatGlobalCalcul.LIBELLE_NON_ACTIVE, Signe.NEUTRE)
         },
         when (e.etat.crm) {
             EtatCrm.CONNECTE -> Carte("Connexion au CRM", "Connecté à ${e.crmNom ?: "votre CRM"} ✓", Signe.OK)
