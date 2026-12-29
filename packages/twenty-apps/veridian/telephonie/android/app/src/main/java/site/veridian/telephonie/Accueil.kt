@@ -9,7 +9,7 @@ object Accueil {
     enum class Ton { OK, A_REGLER }
 
     /** Ce que le bouton principal fait. Chaque valeur a un seul écran ou une seule demande système derrière. */
-    enum class Action { AUTORISER, CONNECTER, REESSAYER, MISE_EN_ROUTE, BATTERIE, WIFI, DEBOGAGE }
+    enum class Action { AUTORISER, CONNECTER, REESSAYER, MISE_EN_ROUTE, BATTERIE, WIFI, DEBOGAGE, ENVOI }
 
     /** Signe d'une carte : coche verte, point orange, ou rien à dire encore. */
     enum class Signe { OK, ATTENTION, NEUTRE }
@@ -56,6 +56,7 @@ object Accueil {
             Reparation.BATTERIE -> Reglage(p.titre, "Laisser l'app active", Action.BATTERIE)
             Reparation.WIFI -> Reglage(p.titre, p.reparation.libelle, Action.WIFI)
             Reparation.DEBOGAGE -> Reglage(p.titre, p.reparation.libelle, Action.DEBOGAGE)
+            Reparation.ENVOI -> Reglage(p.titre, p.reparation.libelle, Action.ENVOI)
             Reparation.CRM -> when (crm) {
                 EtatCrm.INJOIGNABLE -> Reglage(p.titre, "Réessayer", Action.REESSAYER)
                 EtatCrm.NON_CONFIGURE -> Reglage(p.titre, "Se connecter à Twenty", Action.CONNECTER)

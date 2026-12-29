@@ -199,7 +199,9 @@ class AccueilActivity : Activity() {
         for (j in Historique.parJour(visibles, System.currentTimeMillis(), zone)) { elements.add(j.libelle); elements.addAll(j.lignes) }
         resume.text = Historique.resume(toutes)
         vide.text = when {
-            toutes.none { it.statut != Historique.Statut.AVANT_ENREGISTREMENT } -> "Aucun appel enregistré pour l'instant. Le prochain appel décroché apparaîtra ici."
+            toutes.none { it.statut != Historique.Statut.AVANT_ENREGISTREMENT } -> if (MoteurEtat.demon(this) == EtatDemon.NON_ACTIVE)
+                "L'enregistrement des appels n'est pas activé (facultatif). Pour réécouter et lire vos appels ici : Réglages, « Refaire la mise en route pas à pas »."
+                else "Aucun appel enregistré pour l'instant. Le prochain appel décroché apparaîtra ici."
             else -> "Aucun appel ne correspond."
         }
         vide.visibility = if (lues && visibles.isEmpty()) View.VISIBLE else View.GONE
@@ -300,6 +302,7 @@ class AccueilActivity : Activity() {
                 afficherEtat()
             }
             Accueil.Action.MISE_EN_ROUTE -> startActivity(Intent(this, MiseEnRouteActivity::class.java))
+            Accueil.Action.ENVOI -> startActivity(Intent(this, ReglagesActivity::class.java).putExtra(ReglagesActivity.ENVOYER, true))
             Accueil.Action.WIFI -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
             Accueil.Action.DEBOGAGE -> startActivity(site.veridian.telephonie.capture.DebogageSansFil.ecran())
             Accueil.Action.BATTERIE -> startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,

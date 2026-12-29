@@ -79,6 +79,13 @@ class EtatGlobalTest {
     }
 
     @Test
+    fun relieSansEnvoiNEstPasToutFonctionne() {
+        assertEquals(listOf(Reparation.ENVOI), EtatGlobalCalcul.calculer(tout.copy(envoi = false)).problemes.map { it.reparation })
+        val sansCrm = EtatGlobalCalcul.calculer(tout.copy(envoi = false, crmConfigure = false))
+        assertEquals("la connexion d'abord", listOf(Reparation.CRM), sansCrm.problemes.map { it.reparation })
+    }
+
+    @Test
     fun uneReconnexionDemandeLeCrm() {
         val e = EtatGlobalCalcul.calculer(tout.copy(reconnexion = true))
         assertEquals(EtatCrm.RECONNEXION, e.crm)

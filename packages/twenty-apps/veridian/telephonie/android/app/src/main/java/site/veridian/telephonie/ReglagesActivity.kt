@@ -37,10 +37,16 @@ class ReglagesActivity : Activity() {
         val (defilement, colonne) = v.page()
         racine = colonne
         setContentView(defilement)
-        if (savedInstanceState == null) installerSiDemande(intent)
+        if (savedInstanceState == null) { installerSiDemande(intent); envoyerSiDemande(intent) }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); installerSiDemande(intent) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); installerSiDemande(intent); envoyerSiDemande(intent) }
+
+    private fun envoyerSiDemande(demande: Intent?) {
+        if (demande?.getBooleanExtra(ENVOYER, false) != true) return
+        demande.removeExtra(ENVOYER)
+        if (reglages.miroir) ui.post { if (!isDestroyed) basculerEnvoi(true) }
+    }
 
     private fun installerSiDemande(demande: Intent?) {
         if (demande?.getBooleanExtra(INSTALLER, false) != true) return
@@ -339,5 +345,7 @@ class ReglagesActivity : Activity() {
     companion object {
         /** Posé par la notification de mise à jour : l'installation repart, téléphone en main. */
         const val INSTALLER = "installer"
+        /** Posé par l'accueil quand rien ne part encore : la question « depuis quand ? » s'ouvre tout de suite. */
+        const val ENVOYER = "envoyer"
     }
 }

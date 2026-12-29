@@ -25,6 +25,14 @@ class AccueilTest {
     ) = Accueil.Entree(etat, manquantes, "veridian-4", envois)
 
     @Test
+    fun relieSansEnvoiProposeDeCommencerLEnvoi() {
+        val e = EtatGlobalCalcul.calculer(Entrees(true, true, EtatDemon.NON_ACTIVE, true, false, true, dernierEnvoiMs = null, envoi = false))
+        val v = Accueil.decrire(accueil(etat = e))
+        assertEquals(Ton.A_REGLER, v.ton)
+        assertEquals(Action.ENVOI, v.action)
+    }
+
+    @Test
     fun toutFonctionneQuandEtatGlobalEstSansProbleme() {
         val v = Accueil.decrire(accueil())
         assertEquals(Ton.OK, v.ton)

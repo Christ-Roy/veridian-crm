@@ -38,6 +38,7 @@ enum class Reparation(val libelle: String) {
     BATTERIE("Ne pas endormir l'app"),
     WIFI("Ouvrir le Wi-Fi"),
     DEBOGAGE("Autoriser ce Wi-Fi"),
+    ENVOI("Commencer l'envoi"),
 }
 
 /** ATTEND_WIFI : arrêté et impossible à relancer avant le Wi-Fi (après un redémarrage, Android ne rouvre le
@@ -57,6 +58,7 @@ data class Entrees(
     val reconnexion: Boolean,
     val crmPret: Boolean,
     val dernierEnvoiMs: Long?,
+    val envoi: Boolean = true,
 )
 
 object EtatGlobalCalcul {
@@ -87,7 +89,9 @@ object EtatGlobalCalcul {
                 EtatCrm.CONNECTE -> Unit
             }
         }
-        return EtatGlobal(problemes, e.dernierEnvoiMs, e.demon, crm)
+        return EtatGlobal(problemes + listOfNotNull(
+            // Vu le 29/12/2026 sur un téléphone neuf : l'accueil disait « Tout fonctionne » alors que rien ne partait.
+            Probleme("Rien ne part au CRM : l'envoi n'est pas activé", Reparation.ENVOI).takeIf { e.crmConfigure && !e.envoi }), e.dernierEnvoiMs, e.demon, crm)
     }
 
     const val LIBELLE_ACTIF = "Actif ✓"
@@ -136,6 +140,7 @@ fun lireEtatGlobal(ctx: Context): EtatGlobal {
         reconnexion = reglages.reconnexion != null,
         crmPret = crmPret,
         dernierEnvoiMs = MoteurEtat.dernierEnvoi(ctx),
+        envoi = !reglages.miroir,
     ))
 }
 
