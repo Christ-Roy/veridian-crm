@@ -71,7 +71,7 @@ object Lancement {
         // (Adb.kt, le Pixel la garde) : le démon se lance par elle, sans nouvel appairage.
         val libadb = Appairage.estConnecte() || Appairage.connecter(ctx) is Resultat.Ok
         val messagerie = Synchro.de(ctx).adb
-        if (!libadb && !connexionMessagerie(messagerie)) {
+        if (!libadb && !(shellDejaAccorde(ctx) && connexionMessagerie(messagerie))) {
             Journal.log("démon : pas de connexion adb (association de l'app absente, messagerie muette)")
             return Resultat.NonAbouti("Pas de connexion adb : débogage sans fil, ou l'association de l'app à refaire.")
         }
@@ -88,7 +88,7 @@ object Lancement {
 
         val empreinte = empreinteJar(ctx)
         val repond = Decisions.reponseDemon(sonde())
-        if (!Decisions.doitDemarrer(repond, prefs(ctx).getString(CLE_EMPREINTE, null), empreinte)) {
+        if (!Decisions.doitDemarrer(repond && !DaemonClient.autreInstallation(ctx), prefs(ctx).getString(CLE_EMPREINTE, null), empreinte)) {
             return Resultat.Ok
         }
 
@@ -146,6 +146,11 @@ object Lancement {
     internal suspend fun pidsDemon(sh: suspend (String) -> String): Set<Int> =
         Regex("\\d+").findAll(sh("for p in \$(pidof app_process); do tr '\\000' ' ' < /proc/\$p/cmdline | grep -q '$CLASSE ${Identite.PORT_DEMON}' && echo \$p; done; echo fin"))
             .map { it.value.toInt() }.toSet()
+
+    /** Accordée par un premier passage au shell. Sans elle, la voie de la messagerie n'a jamais été acceptée : l'essayer
+     *  ferait surgir « Autoriser le débogage USB ? » en boucle chez un nouvel utilisateur dont le port 5555 est ouvert. */
+    private fun shellDejaAccorde(ctx: Context): Boolean =
+        ctx.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     /** La connexion adb de la messagerie répond-elle ? (rien n'est lancé sans une vraie réponse du shell) */
     private suspend fun connexionMessagerie(adb: Adb): Boolean = try {

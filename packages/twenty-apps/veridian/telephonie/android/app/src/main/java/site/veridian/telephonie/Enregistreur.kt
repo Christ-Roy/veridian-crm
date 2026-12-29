@@ -54,7 +54,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
      * refuse : rien n'est conclu, nouvel essai au prochain événement). Seul INACTIF alerte.
      */
     private fun verifierMaintenant(origine: String) {
-        val notreRepond = DaemonClient.ping() != null
+        val notreRepond = DaemonClient.ping() != null && !DaemonClient.autreInstallation(ctx)
         // Pas d'état « arrêté » posé avant la fin de la vérification : il faisait osciller l'alerte (14/12/2026).
         if (notreRepond) MoteurEtat.poserDemon(ctx, EtatDemon.VIVANT)
         verifierNotre(Choix(lancerNotre = true), notreRepond, origine)
@@ -65,6 +65,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
     private fun verifierNotre(choisi: Choix, repondAvant: Boolean, origine: String) {
         var repond = repondAvant
         var raison = ""
+        var refuse = false
         if (Decisions.doitRelancer(repondAvant) && !wifi()) {
             raison = "pas de Wi-Fi"
         } else if (Decisions.doitRelancer(repondAvant)) {
@@ -72,6 +73,8 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
             if (maintenant - derniereMiseEnRoute >= DELAI_MISE_EN_ROUTE_MS) {
                 derniereMiseEnRoute = maintenant
                 Journal.log("démon : lancement demandé ($origine)")
+                // Rallumé avant l'essai : après un redémarrage, le premier essai échouait et le suivant attendait 90 s.
+                refuse = !rallumerDebogageSansFil()
                 val r = runBlocking { Lancement.demarrer(ctx) }
                 Journal.log("démon : lancement ${r::class.simpleName}${if (r is Resultat.Ok) "" else " : " + (if (r is Resultat.Echec) r.raison else (r as Resultat.NonAbouti).raison)}")
                 repond = r is Resultat.Ok
@@ -83,7 +86,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
             } else {
                 raison = "mise en route tentée il y a moins de 5 min"
             }
-            if (!repond && wifi()) rallumerDebogageSansFil()
+            if (!repond && wifi()) refuse = !rallumerDebogageSansFil()
         } else if (repond) {
             // Notre démon a pu être mis en arrêt pendant un enregistrement par JemRec : il reprend.
             if (DaemonClient.mode(ctx, 1) !is Lecture.Ok) Journal.log("enregistrement : notre démon ne confirme pas son mode automatique")
@@ -91,25 +94,36 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         // L'écran lit cet état : relancé, il dit actif tout de suite ; sans Wi-Fi, il dit d'attendre le Wi-Fi, pas de
         // refaire la mise en route (elle échouerait de même).
         val sansWifi = !repond && !wifi()
-        MoteurEtat.poserDemon(ctx, when { repond -> EtatDemon.VIVANT; sansWifi -> EtatDemon.ATTEND_WIFI; else -> EtatDemon.MORT })
+        MoteurEtat.poserDemon(ctx, when { repond -> EtatDemon.VIVANT; sansWifi -> EtatDemon.ATTEND_WIFI
+            refuse -> EtatDemon.WIFI_A_AUTORISER; else -> EtatDemon.MORT })
         if (repond) {
             poser(true, "actif (notre démon, port ${Identite.PORT_DEMON})", origine)
         } else if (sansWifi) {
             poser(false, TEXTE_ATTEND_WIFI, origine)
+        } else if (refuse) {
+            poser(false, "ce Wi-Fi n'est pas marqué « Toujours autoriser » pour le débogage sans fil", origine)
         } else {
             poser(false, "notre démon ne répond pas${if (raison.isEmpty()) "" else " : $raison"}" +
                 " ; refaites la mise en route", origine)
         }
     }
 
-    /** Notre démon et JemRec redémarrent par le débogage sans fil ; Android le coupe à chaque perte du Wi-Fi. */
-    private fun rallumerDebogageSansFil() {
-        try {
-            if (Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) != 1) {
+    /** Notre démon et JemRec redémarrent par le débogage sans fil ; Android le coupe à chaque perte du Wi-Fi.
+     *  Faux si Android l'a refermé aussitôt : le réseau n'est pas marqué « Toujours autoriser sur ce réseau ». */
+    private fun rallumerDebogageSansFil(): Boolean {
+        fun allume() = Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) == 1
+        return try {
+            if (!allume()) {
                 Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
-                Journal.log("enregistrement : débogage sans fil rallumé")
+                Thread.sleep(ATTENTE_DEBOGAGE_MS)
+                Journal.log("enregistrement : débogage sans fil ${if (allume()) "rallumé" else "refermé par Android, ce Wi-Fi n'est pas autorisé"}")
             }
-        } catch (e: SecurityException) { Journal.erreur("enregistrement : WRITE_SECURE_SETTINGS manquant", e) }
+            allume()
+        } catch (e: SecurityException) {
+            // Pas encore le droit de l'allumer : la mise en route n'a jamais abouti, c'est elle qu'il faut faire.
+            Journal.log("enregistrement : débogage sans fil éteint, mise en route à faire")
+            true
+        }
     }
 
     private fun poser(vivant: Boolean?, texte: String, origine: String) {
@@ -227,6 +241,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         private const val PORT_JEMREC_DEFAUT = 28472
         /** Une tentative de mise en route automatique au plus toutes les cinq minutes (adb y consomme du temps). */
         private const val DELAI_MISE_EN_ROUTE_MS = 90_000L
+        private const val ATTENTE_DEBOGAGE_MS = 3_000L
         private val HEURE = DateTimeFormatter.ofPattern("HH:mm")
         private val DEPUIS = DateTimeFormatter.ofPattern("dd/MM HH:mm:ss")
         @Volatile var instance: Enregistreur? = null

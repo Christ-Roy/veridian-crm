@@ -116,6 +116,13 @@ object DaemonClient {
         null
     }
 
+    /**
+     * Le démon qui répond a été lancé par une installation précédente de l'app : il ignore notre jeton. PONG ne le dit pas,
+     * et l'app se croyait prête sans pouvoir lire un seul appel (réinstallation sur un S10e, 29/12/2026). Un délai ou une
+     * coupure ne conclut rien : seul un refus prouvé compte.
+     */
+    fun autreInstallation(ctx: Context): Boolean = liste(ctx) is Lecture.Echec
+
     /** LIST : les noms d'enregistrements, lus jusqu'à « end N ». Une liste sans sa fin n'est pas une réponse. */
     fun liste(ctx: Context, port: Int = Identite.PORT_DEMON): Lecture<List<String>> =
         avec(ctx, port, byteArrayOf('L'.code.toByte()), DELAI_LISTE_MS) { entree -> lireListe(entree) }

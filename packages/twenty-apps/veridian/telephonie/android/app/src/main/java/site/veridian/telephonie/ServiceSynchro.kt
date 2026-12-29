@@ -144,16 +144,17 @@ class ServiceSynchro : Service() {
         val deja = alertes.getStringSet("signales", emptySet())!!.toSet()
         val d = AlerteProblemes.decider(etat.problemes.map { it.titre }, deja)
         if (d.dejaSignales != deja) alertes.edit().putStringSet("signales", d.dejaSignales).apply()
+        fun alerter() = nm.notify(ALERTE_ID, Notification.Builder(this, CANAL_ALERTE).setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle(etat.titre()).setContentText(etat.problemes.first().titre)
+            .setStyle(Notification.BigTextStyle().bigText(etat.problemes.joinToString("\n") { it.titre }))
+            .setContentIntent(ouvrir).setAutoCancel(true).setOnlyAlertOnce(true).build())
         when (d.action) {
-            AlerteProblemes.Action.RIEN -> {}
-            AlerteProblemes.Action.EFFACER -> nm.cancel(ALERTE_ID)
-            AlerteProblemes.Action.SONNER -> {
-                val texte = etat.problemes.joinToString("\n") { it.titre }
-                nm.notify(ALERTE_ID, Notification.Builder(this, CANAL_ALERTE).setSmallIcon(android.R.drawable.stat_notify_error)
-                    .setContentTitle(etat.titre()).setContentText(etat.problemes.first().titre)
-                    .setStyle(Notification.BigTextStyle().bigText(texte))
-                    .setContentIntent(ouvrir).setAutoCancel(true).setOnlyAlertOnce(true).build())
+            // Encore affichée, elle suit ce qui reste à régler, sans sonner : « 4 choses à régler » survivait à trois réparations.
+            AlerteProblemes.Action.RIEN -> nm.activeNotifications.firstOrNull { it.id == ALERTE_ID }?.let {
+                if (it.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() != etat.titre()) alerter()
             }
+            AlerteProblemes.Action.EFFACER -> nm.cancel(ALERTE_ID)
+            AlerteProblemes.Action.SONNER -> alerter()
         }
     }
 

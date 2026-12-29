@@ -41,6 +41,15 @@ class EtatGlobalTest {
     }
 
     @Test
+    fun unWifiNonAutoriseDitLaCaseACocherEtPasDeRefaireLaMiseEnRoute() {
+        val e = EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.WIFI_A_AUTORISER))
+        assertFalse(e.toutFonctionne)
+        assertEquals(listOf(Reparation.DEBOGAGE), e.problemes.map { it.reparation })
+        assertTrue(e.problemes.single().titre.contains("Toujours autoriser sur ce réseau"))
+        assertEquals("Arrêté, Wi-Fi à autoriser", e.enregistrement)
+    }
+
+    @Test
     fun unDemonInconnuEstUnProblemeEtNEstPasDitActif() {
         val e = EtatGlobalCalcul.calculer(tout.copy(demon = EtatDemon.INCONNU))
         assertFalse(e.toutFonctionne)

@@ -75,7 +75,7 @@ class MiseEnRouteActivity : Activity() {
     private fun verifierDemon() {
         if (enCours || etape == Etape.ACCUEIL || etape == Etape.PRETE) return
         portee.launch {
-            val tourne = withContext(Dispatchers.IO) { Decisions.reponseDemon(Lancement.sonde()) }
+            val tourne = withContext(Dispatchers.IO) { Decisions.reponseDemon(Lancement.sonde()) && !DaemonClient.autreInstallation(this@MiseEnRouteActivity) }
             if (tourne && !enCours && etape != Etape.ACCUEIL) { recherche?.cancel(); changer(Etape.PRETE) }
         }
     }

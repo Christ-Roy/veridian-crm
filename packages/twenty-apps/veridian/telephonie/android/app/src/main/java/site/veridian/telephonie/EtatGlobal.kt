@@ -23,6 +23,7 @@ data class EtatGlobal(
         EtatDemon.MORT -> "Arrêté"
         EtatDemon.INCONNU -> EtatGlobalCalcul.LIBELLE_NON_VERIFIE
         EtatDemon.ATTEND_WIFI -> EtatGlobalCalcul.LIBELLE_ATTEND_WIFI
+        EtatDemon.WIFI_A_AUTORISER -> EtatGlobalCalcul.LIBELLE_WIFI_A_AUTORISER
     }
 
     val toutFonctionne: Boolean get() = problemes.isEmpty()
@@ -37,11 +38,14 @@ enum class Reparation(val libelle: String) {
     CRM("Se reconnecter à Twenty"),
     BATTERIE("Ne pas endormir l'app"),
     WIFI("Ouvrir le Wi-Fi"),
+    DEBOGAGE("Autoriser ce Wi-Fi"),
 }
 
 /** ATTEND_WIFI : arrêté et impossible à relancer avant le Wi-Fi (après un redémarrage, Android ne rouvre le
- *  débogage sans fil qu'en Wi-Fi) ; refaire la mise en route n'y change rien, le retour du Wi-Fi le relance seul. */
-enum class EtatDemon { VIVANT, MORT, INCONNU, ATTEND_WIFI }
+ *  débogage sans fil qu'en Wi-Fi) ; refaire la mise en route n'y change rien, le retour du Wi-Fi le relance seul.
+ *  WIFI_A_AUTORISER : en Wi-Fi, mais Android referme aussitôt le débogage sans fil sur un réseau jamais marqué « Toujours
+ *  autoriser sur ce réseau » (S10e, 29/12/2026). */
+enum class EtatDemon { VIVANT, MORT, INCONNU, ATTEND_WIFI, WIFI_A_AUTORISER }
 
 enum class EtatCrm { CONNECTE, NON_CONFIGURE, RECONNEXION, INJOIGNABLE }
 
@@ -71,6 +75,8 @@ object EtatGlobalCalcul {
                 EtatDemon.INCONNU -> add(Probleme("L'enregistrement des appels n'est pas encore confirmé", Reparation.DEMON))
                 EtatDemon.ATTEND_WIFI -> add(Probleme("L'enregistrement des appels s'est arrêté au redémarrage du téléphone. " +
                     "Il repart seul dès que le téléphone est en Wi-Fi, même sans Internet : un partage de connexion suffit", Reparation.WIFI))
+                EtatDemon.WIFI_A_AUTORISER -> add(Probleme("L'enregistrement des appels est arrêté : ce Wi-Fi n'est pas encore autorisé. " +
+                    "Activez « Débogage sans fil », cochez « Toujours autoriser sur ce réseau », puis « Autoriser ». Il repart seul ensuite", Reparation.DEBOGAGE))
                 EtatDemon.VIVANT -> Unit
             }
             when (crm) {
@@ -86,6 +92,7 @@ object EtatGlobalCalcul {
     const val LIBELLE_ACTIF = "Actif ✓"
     const val LIBELLE_NON_VERIFIE = "Pas encore vérifié"
     const val LIBELLE_ATTEND_WIFI = "Arrêté, repart en Wi-Fi"
+    const val LIBELLE_WIFI_A_AUTORISER = "Arrêté, Wi-Fi à autoriser"
 
     /** Autorisations qui font marcher l'envoi des appels et SMS (et l'enregistrement). */
     val PERMISSIONS = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,
