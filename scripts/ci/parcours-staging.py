@@ -321,6 +321,20 @@ with sync_playwright() as p:
     hote_final = urlparse(page.url).hostname or ""
     connecte = (hote_final == DOMAINE or hote_final.endswith("." + DOMAINE)) and "/welcome" not in page.url and "/verify" not in page.url and "Continue with" not in corps
     controle("le lien connecte l'utilisateur", connecte, f"{page.url[:70]} | {corps[:90]!r}")
+    if SESSION and connecte:
+        # Le Hub fait naître ses comptes en français (25/12/2026) ; la suite lit des textes anglais, choisis comme dans Profil.
+        langue = page.evaluate("""async () => {
+          const api = async (chemin, query, variables) => (await (await fetch(chemin, {method: 'POST', credentials: 'include',
+            headers: {'content-type': 'application/json', 'x-twenty-session-cookie': '1'}, body: JSON.stringify({query, variables})})).json());
+          const moi = await api('/metadata', '{ currentUser { workspaceMember { id } } }');
+          const r = await api('/metadata', 'mutation($i: UpdateWorkspaceMemberSettingsInput!){ updateWorkspaceMemberSettings(input: $i) }',
+            {i: {workspaceMemberId: moi.data.currentUser.workspaceMember.id, update: {locale: 'en'}}});
+          localStorage.setItem('locale', 'en');
+          return r;
+        }""")
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(12000)
+        controle("langue du parcours : anglais, choisie par le membre", "Settings" in page.inner_text("body"), json.dumps(langue)[:160])
 
     if not SESSION:  # lien à usage unique (rebond, emprunt) ; en session, le contrôle OIDC sans session le couvre
         autre = nav.new_context(viewport={"width": 1400, "height": 900})
