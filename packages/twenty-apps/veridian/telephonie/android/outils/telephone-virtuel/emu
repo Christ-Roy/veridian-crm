@@ -1,0 +1,3 @@
+#!/bin/bash
+# emu <commande console> : console de l'émulateur (gsm call, gsm accept, gsm cancel)
+export KUBECONFIG=~/.kube/veridian.yaml; ~/.local/opt/k8s/kubectl -n lots exec job/telephone-virtuel -c tel -- bash -c "HOME=/t /t/sdk/platform-tools/adb -s emulator-5554 emu $*"
