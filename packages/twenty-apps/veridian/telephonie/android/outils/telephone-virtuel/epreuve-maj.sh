@@ -5,7 +5,8 @@ cd "$(dirname "$0")"; E=${TEL_ETAT:-~/.local/share/veridian-telephonie}; export 
 t() { for i in 1 2 3 4 5 6; do python3 ui.py "$1" && return 0; ./s 'sleep 4'; done; echo "ETAPE MANQUANTE : $1"; ./cap m-echec; python3 ui.py | cut -c1-140; exit 1; }
 etat() { ./s "am broadcast -a $P.COMMANDE -n $P/.Commandes --es c etat >/dev/null; sleep 2; cat $F/etat.json"; }
 if [ -z "${SUITE:-}" ]; then
-./s 'pm uninstall site.veridian.telephonie.client; pm uninstall site.veridian.telephonie; am force-stop com.android.chrome; input keyevent 3' >/dev/null
+# l'enregistreur coupe le débogage quand son app part, donc la liaison avec le téléphone virtuel : on l'arrête d'abord
+./s 'pkill -9 -f "[s]hell.Main 28473"; sleep 2; pm uninstall site.veridian.telephonie.client; pm uninstall site.veridian.telephonie; am force-stop com.android.chrome; input keyevent 3' >/dev/null
 $K -n lots exec job/telephone-virtuel -c tel -- bash -c "curl -sL -o /t/depart.apk https://github.com/Christ-Roy/veridian-crm/releases/download/telephonie-android/telephonie-crm-$1.apk && /t/sdk/platform-tools/adb -s emulator-5554 install /t/depart.apk </dev/null" | tail -1
 ./s "for p in READ_CALL_LOG READ_CONTACTS READ_PHONE_STATE POST_NOTIFICATIONS READ_SMS RECEIVE_SMS RECEIVE_MMS RECEIVE_WAP_PUSH; do pm grant $P android.permission.\$p 2>/dev/null; done; dumpsys deviceidle whitelist +$P >/dev/null; am start -n $P/.ConnexionActivity >/dev/null 2>&1; sleep 4"
 [ -n "${DEJA_OUVERT:-}" ] || { ./s "am start -n $P/.AccueilActivity >/dev/null 2>&1; sleep 15"; t 'Réglages'; ./s 'sleep 2; for i in 1 2 3 4 5 6 7 8; do input swipe 540 2000 540 500 200; done; sleep 2'; t 'Changer de CRM'; ./s 'sleep 3'; }

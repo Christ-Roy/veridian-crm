@@ -18,5 +18,14 @@ Avant : un espace jetable (`twenty-admin --env prod jetable:creer`), son nom dan
 
 Après : `kubectl -n lots delete job telephone-virtuel`, puis `twenty-admin --env prod jetable:retirer <nom>`.
 
+| Enregistrement | |
+|---|---|
+| `enregistreur.sh <préfixe>` | app reliée : les quatre étapes de l'enregistreur, puis un appel (son au CRM) |
+| `transcrire.sh`, `modele.sh` | active la transcription, suit le téléchargement du modèle |
+| `relancer-voix.sh` | redémarre avec une voix dans le micro ; pendant un appel, l'émulateur fournit quand même un bip |
+
+Désinstaller l'app pendant que l'enregistreur tourne coupe le débogage : le téléphone virtuel reste « offline », il faut en recréer un.
+Avant : `pkill -9 -f "[s]hell.Main 28473"`.
+
 Jamais : désactiver Play Protect, ni installer l'édition client par `adb` pour conclure sur le parcours d'un client. L'édition de
 départ de `epreuve-maj.sh` est posée par `adb`, la mise à jour vient de l'app.
