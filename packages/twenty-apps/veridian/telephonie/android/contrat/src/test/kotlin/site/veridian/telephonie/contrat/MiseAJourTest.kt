@@ -250,4 +250,15 @@ class MiseAJourTest {
         // `de` reste tolérant : une valeur illisible dans les réglages suit le canal stable, jamais l'essai.
         assertEquals(Canal.STABLE, Canal.de("essais")); assertEquals(Canal.STABLE, Canal.de(null))
     }
+
+    /** Pixel, 29/12/2026 : fenêtre de Play Protect refermée par un appel entrant, notée à tort comme un refus. */
+    @Test
+    fun unBlocageDePlayProtectSeRetenteUneSeuleFois() {
+        val texte = "INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed for file:///data/app/vmdl1.tmp"
+        assertTrue(MiseAJour.retenteApresPlayProtect(texte, "abc", null))
+        assertTrue(MiseAJour.retenteApresPlayProtect(texte, "abc", "version d'avant"))
+        assertFalse(MiseAJour.retenteApresPlayProtect(texte, "abc", "abc"))
+        assertFalse(MiseAJour.retenteApresPlayProtect("INSTALL_FAILED_ABORTED: User rejected permissions", "abc", null))
+        assertFalse(MiseAJour.retenteApresPlayProtect(null, "abc", null))
+    }
 }

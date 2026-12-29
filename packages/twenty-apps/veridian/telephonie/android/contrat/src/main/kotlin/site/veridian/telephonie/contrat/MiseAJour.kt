@@ -74,6 +74,14 @@ object MiseAJour {
 
     fun remiseEnCours(remiseMs: Long, maintenantMs: Long) = !ecoule(remiseMs, maintenantMs, REMISE_MS)
 
+    /**
+     * Google Play Protect ouvre sa fenêtre à chaque nouvelle version ; téléphone verrouillé, personne ne la voit, et un appel
+     * entrant la referme : Android répond « Install not allowed » (Pixel, 29/12/2026). Ce n'est pas un refus de l'utilisateur :
+     * un seul nouvel essai par version, puis on attend le lendemain comme pour un refus.
+     */
+    fun retenteApresPlayProtect(texte: String?, sha256: String, dejaTente: String?): Boolean =
+        texte?.contains("INSTALL_FAILED_VERIFICATION_FAILURE") == true && dejaTente != sha256
+
     /** L'accord demandé ne se redemande qu'un jour après, sauf si l'utilisateur vient d'autoriser (ou de retirer) l'installation. */
     fun gesteAttendu(demandeMs: Long, autoriseAlors: Boolean, autoriseMaintenant: Boolean, maintenantMs: Long) =
         autoriseAlors == autoriseMaintenant && !ecoule(demandeMs, maintenantMs, JOUR_MS)

@@ -276,7 +276,10 @@ class MiseAJourApp(private val synchro: Synchro) {
                 if (confirmer != null) notifier(version, confirmer)
             }
             PackageInstaller.STATUS_SUCCESS -> poser("version $version installée")
-            PackageInstaller.STATUS_FAILURE_ABORTED -> {
+            PackageInstaller.STATUS_FAILURE_ABORTED -> if (MiseAJour.retenteApresPlayProtect(texte, sha, base.lire("maj.protect"))) {
+                base.ecrire("maj.protect", sha)
+                poser("version $version : retenue par Google Play Protect, un nouvel essai suit")
+            } else {
                 // Refus de l'utilisateur : pas un échec, on redemandera demain.
                 noterGeste(attente = false)
                 poser("version $version : installation refusée sur le téléphone, proposée de nouveau demain")
