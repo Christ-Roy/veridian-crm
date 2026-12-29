@@ -131,4 +131,16 @@ class HistoriqueTest {
         assertEquals("les repères de temps ne se cherchent pas", 0, Historique.filtrer(avec, "68.2", Filtre.TOUS).size)
         assertEquals(0, Historique.filtrer(avec, "facture", Filtre.TOUS).size)
     }
+
+    /** Effacé à la demande : ni compté comme perdu, ni listé « non enregistré » ; un autre appel sans fichier l'est toujours. */
+    @Test
+    fun unEnregistrementEffaceNEstPasUnAppelPerdu() {
+        val appels = listOf(Historique.Appel(1_000_000, "0612345678", "A", 60, Historique.Sens.ENTRANT),
+            Historique.Appel(9_000_000, "0612345678", "B", 60, Historique.Sens.ENTRANT))
+        val ancien = Historique.Fichier(500_000, Historique.Sens.ENTRANT, "x.ogg", 10)
+        val l = Historique.marquerEffaces(Historique.lignes(appels, listOf(ancien)), listOf(1_002_000L))
+        assertEquals(Historique.Statut.EFFACE, l.first { it.titre == "A" }.statut)
+        assertEquals(listOf("B"), Historique.filtrer(l, "", Historique.Filtre.NON_ENREGISTRES).map { it.titre })
+        assertEquals(true, Historique.filtrer(l, "", Historique.Filtre.TOUS).any { it.titre == "A" })
+    }
 }

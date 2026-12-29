@@ -124,6 +124,7 @@ class MiseEnRouteActivity : Activity() {
             Etape.ACCUEIL -> {
                 titre(getString(R.string.mise_accueil_titre))
                 texte(getString(R.string.mise_accueil_corps))
+                texte(getString(R.string.loi_informer), petit = true)
                 bouton(getString(R.string.mise_commencer)) { changer(Etape.OPTIONS) }
             }
 

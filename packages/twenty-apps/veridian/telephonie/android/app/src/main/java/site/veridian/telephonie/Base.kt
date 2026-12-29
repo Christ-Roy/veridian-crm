@@ -187,6 +187,13 @@ class Base(ctx: Context) : SQLiteOpenHelper(ctx, "telephonie.db", null, 1) {
         writableDatabase.execSQL("UPDATE file SET prochain=0 WHERE pluriel=? AND idSource=?", arrayOf(pluriel, idSource))
     }
 
+    /** Un enregistrement effacé : ni son fichier ni son texte ne partent plus. L'appel est relu ensuite, sans eux. */
+    @Synchronized
+    fun oublierFichier(stem: String) {
+        writableDatabase.delete("televersements", "chemins LIKE ?", arrayOf("%$stem%"))
+        writableDatabase.delete("file", "pluriel='appels' AND voulu LIKE ?", arrayOf("%$stem%"))
+    }
+
     // ------------------------------------------------------------ clés et valeurs
 
     @Synchronized

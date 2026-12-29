@@ -79,6 +79,15 @@ class ReglagesActivity : Activity() {
 
         etat()
 
+        // Ce que la loi demande à qui enregistre, là où l'enregistrement se règle.
+        racine.addView(v.section("ENREGISTRER UN APPEL"))
+        val loi = v.carte(racine)
+        loi.addView(v.texte(getString(R.string.loi_informer_titre), gras = true))
+        loi.addView(v.texte(getString(R.string.loi_informer), petit = true, gris = true))
+        loi.addView(v.espace(10))
+        loi.addView(v.texte(getString(R.string.loi_effacer_titre), gras = true))
+        loi.addView(v.texte(getString(R.string.loi_effacer), petit = true, gris = true))
+
         // Options.
         racine.addView(v.section("OPTIONS"))
         val options = v.carte(racine)

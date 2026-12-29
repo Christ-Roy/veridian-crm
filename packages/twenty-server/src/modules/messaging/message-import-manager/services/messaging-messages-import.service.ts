@@ -8,6 +8,7 @@ import { InjectCacheStorage } from 'src/engine/core-modules/cache-storage/decora
 import { CacheStorageService } from 'src/engine/core-modules/cache-storage/services/cache-storage.service';
 import { CacheStorageNamespace } from 'src/engine/core-modules/cache-storage/types/cache-storage-namespace.enum';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { tailleDuLot } from 'src/engine/core-modules/veridian-gmail-envoi/utils/lot-gmail.util';
 import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
@@ -66,7 +67,10 @@ export class MessagingMessagesImportService {
 
     const messagesGetBatchSize =
       batchSize ??
-      this.twentyConfigService.get('MESSAGING_MESSAGES_GET_BATCH_SIZE');
+      tailleDuLot(
+        connectedAccount.provider,
+        this.twentyConfigService.get('MESSAGING_MESSAGES_GET_BATCH_SIZE'),
+      );
 
     const authContext = buildSystemAuthContext(workspaceId);
 

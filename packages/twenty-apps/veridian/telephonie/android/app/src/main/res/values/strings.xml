@@ -2,6 +2,12 @@
 <resources>
     <string name="app_name">Téléphonie CRM</string>
 
+    <!-- RGPD (28/12/2026) : le même texte dans les réglages et avant la mise en route de l'enregistrement. -->
+    <string name="loi_informer_titre">Prévenez vos interlocuteurs</string>
+    <string name="loi_informer">La loi (RGPD) vous demande d\'informer chaque personne, dès le début de l\'appel, qu\'il est enregistré, dans quel but, et qu\'elle peut s\'y opposer. L\'application ne le fait pas à votre place. Si la personne refuse, ajoutez-la à « Ne pas suivre » et effacez l\'enregistrement.</string>
+    <string name="loi_effacer_titre">Effacer un enregistrement</string>
+    <string name="loi_effacer">Sur l\'accueil, touchez l\'appel, puis « Effacer » : le son et le texte quittent ce téléphone et la fiche du CRM. Les copies gardées dans l\'historique du CRM partent aussi. Rien ne s\'efface tout seul : la CNIL fixe six mois au plus, sauf cas particulier.</string>
+
     <!-- Mise en route de l'enregistrement des appels, sans JemRec (capture/MiseEnRouteActivity). -->
     <string name="mise_titre">Mise en route</string>
     <string name="mise_etape">Étape %1$d sur 4</string>

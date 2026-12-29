@@ -27,6 +27,10 @@ nonabouti() { echo "NON ABOUTI : $*" >&2; exit 2; }
 json() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
 
 [ "$(ADB get-state 2>/dev/null | tr -d '\r')" = device ] || nonabouti "téléphone $SERIE injoignable par adb"
+# Une ligne par SIM : la première seule disait « 0 » pendant un appel sur l'autre (28/12/2026).
+APPELS=$(sh_ dumpsys telephony.registry 2>/dev/null | sed -n 's/^ *mCallState=\([0-9]\).*/\1/p')
+[ -n "$APPELS" ] || nonabouti "état des appels illisible"
+grep -q '[12]' <<<"$APPELS" && nonabouti "appel en cours sur ce téléphone : réessayer après le raccroché"
 APKBIN=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
 [ -x "${APKBIN}apksigner" ] && [ -x "${APKBIN}aapt2" ] || nonabouti "build-tools Android absents de $SDK"
 SAUVE="${SAUVE:-$(mktemp -d)}"; mkdir -p "$SAUVE"

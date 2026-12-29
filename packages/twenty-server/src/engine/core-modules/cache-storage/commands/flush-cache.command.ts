@@ -13,6 +13,13 @@ const NAMESPACE_VALUES = Object.values(
   CacheStorageNamespace,
 ) as CacheStorageNamespace[];
 
+// Veridian (28/12/2026) : ces deux espaces portent des files de travail (mails et rendez-vous restant à lire), pas du cache. Vidés
+// à chaque déploiement, une première lecture en cours se disait finie sans rien avoir lu. Ils se vident encore en les nommant.
+export const FILES_DE_TRAVAIL: readonly CacheStorageNamespace[] = [
+  CacheStorageNamespace.ModuleMessaging,
+  CacheStorageNamespace.ModuleCalendar,
+];
+
 @Command({
   name: 'cache:flush',
   description:
@@ -64,7 +71,9 @@ export class FlushCacheCommand extends CommandRunner {
     value: unknown,
   ): CacheStorageNamespace[] {
     if (!isDefined(value)) {
-      return NAMESPACE_VALUES;
+      return NAMESPACE_VALUES.filter(
+        (namespace) => !FILES_DE_TRAVAIL.includes(namespace),
+      );
     }
 
     if (!isNonEmptyString(value)) {

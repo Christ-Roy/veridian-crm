@@ -3,9 +3,15 @@
 const UPSTREAM_BRAND = /\bTwenty\b/g;
 const VERIDIAN_BRAND = 'Veridian CRM';
 
+// team@ and support@ senders are imported here (server: veridian-mail-tri), so the setting must not claim otherwise.
+const UPSTREAM_EXCLUDED_SENDERS = /team@ support@ noreply@/g;
+const VERIDIAN_EXCLUDED_SENDERS = 'noreply@ notifications@ news@';
+
 const replaceBrand = (message: unknown): unknown => {
   if (typeof message === 'string') {
-    return message.replace(UPSTREAM_BRAND, VERIDIAN_BRAND);
+    return message
+      .replace(UPSTREAM_BRAND, VERIDIAN_BRAND)
+      .replace(UPSTREAM_EXCLUDED_SENDERS, VERIDIAN_EXCLUDED_SENDERS);
   }
 
   if (Array.isArray(message)) {
