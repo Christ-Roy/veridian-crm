@@ -133,7 +133,7 @@ class ServiceTranscription : Service() {
                 Journal.log("transcription de ${cible.audio.name} en pause (batterie, ou un appel neuf passe d'abord)"); return false }
             val id = Decoupe.idModele("parakeet", reglages.modele.name)
             val recette = Decoupe.recette(id, Transcriptions.OUTIL, reglages.tronconS, reglages.chevauchementS) +
-                " · passages douteux refaits en ${Decoupe.g(Decoupe.REPRISE_S)} s · ${java.time.LocalDate.now()}"
+                " · passages douteux refaits · ${java.time.LocalDate.now()}"
             transcriptions.ecrire(cible.audio, lignes.ifEmpty { listOf(Decoupe.AUCUNE_PAROLE) }, id, recette)
             transcriptions.retirer(cible.stem)
             val secondes = (System.currentTimeMillis() - debut) / 1000
@@ -183,6 +183,7 @@ class ServiceTranscription : Service() {
         val debut = System.currentTimeMillis()
         var refaits = 0
         var ameliores = 0
+        var encoreAnglais = 0
         fun jetons(son: ShortArray, i: Int): List<Decoupe.Jeton> {
             val sortie = Parakeet.transcrire(contexte, FloatArray(son.size) { son[it] / 32768f }, reglages.fils)
                 ?: throw EchecMoteur("parakeet a échoué sur le tronçon $i")
@@ -201,20 +202,26 @@ class ServiceTranscription : Service() {
             var lignes = Decoupe.lignesDepuisJetons(jetons(morceau, i), depart, aPartirDe = if (i > 0 && chevauchement != 0.0) a else null)
             val silences = Decoupe.silences(morceau)
             val dureeMorceau = morceau.size / 16_000.0
-            if (Decoupe.douteux(lignes.joinToString(" "), Decoupe.parlees(dureeMorceau, silences))) {
-                val reprise = Decoupe.troncons(dureeMorceau, silences, Decoupe.REPRISE_S, Decoupe.REPRISE_MARGE_S).flatMap { (x, y) ->
-                    val bout = morceau.copyOfRange((x * 16_000).toInt().coerceIn(0, morceau.size), (y * 16_000).toInt().coerceIn(0, morceau.size))
-                    Decoupe.lignesDepuisJetons(jetons(bout, i), depart + x, aPartirDe = if (i > 0 && chevauchement != 0.0) a else null)
-                }
+            if (Decoupe.douteux(lignes, Decoupe.parlees(dureeMorceau, silences))) {
                 refaits++
-                if (Decoupe.meilleure(lignes.joinToString(" "), reprise.joinToString(" "))) { lignes = reprise; ameliores++ }
+                var ameliore = false
+                for ((cibleS, margeS) in Decoupe.REPRISES) {
+                    val reprise = Decoupe.troncons(dureeMorceau, silences, cibleS, margeS).flatMap { (x, y) ->
+                        val bout = morceau.copyOfRange((x * 16_000).toInt().coerceIn(0, morceau.size), (y * 16_000).toInt().coerceIn(0, morceau.size))
+                        Decoupe.lignesDepuisJetons(jetons(bout, i), depart + x, aPartirDe = if (i > 0 && chevauchement != 0.0) a else null)
+                    }
+                    if (Decoupe.meilleure(lignes, reprise)) { lignes = reprise; ameliore = true }
+                    if (Decoupe.motsAnglais(lignes) == 0) break
+                }
+                if (ameliore) ameliores++
+                if (Decoupe.motsAnglais(lignes) > 0) encoreAnglais++
             }
             File(travail, "%04d.json".format(i)).writeText(JSONArray(lignes).toString())
         }
         if (restants.isNotEmpty()) {
             val audioS = restants.sumOf { morceaux[it].second - morceaux[it].first }
             val s = (System.currentTimeMillis() - debut) / 1000.0
-            Journal.log("parakeet : ${restants.size} tronçons, $refaits douteux refaits dont $ameliores améliorés, ${"%.1f".format(java.util.Locale.ROOT, audioS / 60)} min d'audio en " +
+            Journal.log("parakeet : ${restants.size} tronçons, $refaits douteux refaits dont $ameliores améliorés et $encoreAnglais encore en anglais, ${"%.1f".format(java.util.Locale.ROOT, audioS / 60)} min d'audio en " +
                 "${"%.0f".format(java.util.Locale.ROOT, s)} s (${"%.0f".format(java.util.Locale.ROOT, s / maxOf(audioS, 1.0) * 60)} s par minute)")
         }
         val lignes = morceaux.indices.flatMap { i -> JSONArray(File(travail, "%04d.json".format(i)).readText()).let { a -> (0 until a.length()).map { a.getString(it) } } }

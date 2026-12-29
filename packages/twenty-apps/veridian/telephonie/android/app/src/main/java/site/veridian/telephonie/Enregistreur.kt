@@ -86,7 +86,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
             } else {
                 raison = "mise en route tentée il y a moins de 5 min"
             }
-            if (!repond && wifi()) refuse = !rallumerDebogageSansFil()
+            if (!repond && wifi()) refuse = !rallumerDebogageSansFil(relancer = raison.isNotEmpty() && !raison.startsWith("mise en route"))
         } else if (repond) {
             // Notre démon a pu être mis en arrêt pendant un enregistrement par JemRec : il reprend.
             if (DaemonClient.mode(ctx, 1) !is Lecture.Ok) Journal.log("enregistrement : notre démon ne confirme pas son mode automatique")
@@ -110,9 +110,15 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
 
     /** Notre démon et JemRec redémarrent par le débogage sans fil ; Android le coupe à chaque perte du Wi-Fi.
      *  Faux si Android l'a refermé aussitôt : le réseau n'est pas marqué « Toujours autoriser sur ce réseau ». */
-    private fun rallumerDebogageSansFil(): Boolean {
+    private fun rallumerDebogageSansFil(relancer: Boolean = false): Boolean {
         fun allume() = Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) == 1
         return try {
+            // Activé dans les réglages mais plus annoncé par Android : seul un arrêt puis une remise en marche le ramène
+            // (S10e, 29/12/2026). Seulement après un lancement raté : aucun enregistreur à nous ne tourne alors.
+            if (relancer && allume()) {
+                Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 0)
+                Thread.sleep(1_000)
+            }
             if (!allume()) {
                 Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
                 Thread.sleep(ATTENTE_DEBOGAGE_MS)

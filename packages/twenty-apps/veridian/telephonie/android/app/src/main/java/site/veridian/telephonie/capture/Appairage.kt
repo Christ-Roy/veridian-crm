@@ -90,7 +90,7 @@ object Appairage {
     /** Connexion adb à ce téléphone, par le port TLS du débogage sans fil. */
     suspend fun connecter(ctx: Context): Resultat = withContext(Dispatchers.IO) {
         val port = chercher(ctx, TYPE_CONNEXION, 8_000)
-            ?: return@withContext Resultat.NonAbouti("Débogage sans fil introuvable : il doit être activé et le Wi-Fi allumé.")
+            ?: return@withContext Resultat.NonAbouti("Débogage sans fil introuvable. En Wi-Fi, désactivez « Débogage sans fil », réactivez-le, puis réessayez.")
         val g = gestion(ctx)
         try {
             g.connect(HOTE, port)

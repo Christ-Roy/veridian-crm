@@ -119,25 +119,33 @@ object Decoupe {
         return m.size >= 3 && anglais >= 2 && anglais > m.count { it in MOTS_FRANCAIS }
     }
 
+    /** Mots des lignes en anglais. Jugé ligne par ligne : une phrase isolée dans un tronçon français passait (29/12/2026, 29 lignes
+     *  sur 438 d'un appel ; le même contrôle n'en voit aucune sur 1 662 lignes de Whisper). */
+    fun motsAnglais(lignes: List<String>): Int = lignes.filter { estAnglais(it) }.sumOf { mots(it).size }
+
     /**
-     * Le modèle a décroché sur ce tronçon : il a répondu en anglais, ou écrit moins d'un mot par seconde parlée.
+     * Le modèle a décroché sur ce tronçon : une phrase en anglais, ou moins d'un mot par seconde parlée.
      * Mesuré le 29/12/2026 sur six appels réels, contre Whisper : 32 tronçons sur 162 en anglais et 49 % d'écart ; refaits en
      * morceaux de 10 s, 0 en anglais et 33 %. Tout découper en 10 s fait moins bien (43 %) : seuls les douteux sont refaits.
      */
-    fun douteux(texte: String, dureeParleeS: Double): Boolean =
-        estAnglais(texte) || (dureeParleeS > 5 && mots(texte).size < dureeParleeS)
+    fun douteux(lignes: List<String>, dureeParleeS: Double): Boolean =
+        motsAnglais(lignes) > 0 || (dureeParleeS > 5 && lignes.sumOf { mots(it).size } < dureeParleeS)
 
-    /** La reprise remplace le premier texte si elle est revenue au français, ou si elle a entendu plus de mots. Un appel tenu en
-     *  anglais garde donc son texte d'origine, mieux découpé. */
-    fun meilleure(avant: String, reprise: String): Boolean =
-        if (estAnglais(avant)) !estAnglais(reprise) && mots(reprise).isNotEmpty() else mots(reprise).size > mots(avant).size
+    /** La reprise remplace le premier texte si elle retire l'essentiel de l'anglais sans perdre la moitié des mots ou, sans anglais
+     *  au départ, si elle entend plus de mots. Un appel tenu en anglais garde donc son texte d'origine, mieux découpé. */
+    fun meilleure(avant: List<String>, reprise: List<String>): Boolean {
+        val total = { l: List<String> -> l.sumOf { mots(it).size } }
+        val anglais = motsAnglais(avant)
+        return if (anglais > 0) motsAnglais(reprise) * 2 < anglais && total(reprise) * 2 >= total(avant)
+        else motsAnglais(reprise) == 0 && total(reprise) > total(avant)
+    }
+
+    /** Tailles de reprise, essayées dans l'ordre tant qu'il reste de l'anglais : (durée visée, marge), en secondes. */
+    val REPRISES = listOf(10.0 to 3.0, 15.0 to 4.0, 7.0 to 2.0)
 
     /** Secondes parlées d'un tronçon de [duree] s, silences retirés. */
     fun parlees(duree: Double, silences: List<Pair<Double, Double>>): Double =
         duree - silences.sumOf { (a, b) -> maxOf(0.0, minOf(b, duree) - maxOf(a, 0.0)) }
-
-    const val REPRISE_S = 10.0
-    const val REPRISE_MARGE_S = 3.0
 
     /** `{x:g}` de Python pour une durée de réglage (30 → « 30 », 7.5 → « 7.5 »). */
     fun g(x: Double): String = if (x == Math.floor(x)) x.toLong().toString() else BigDecimal(x).round(MathContext(6)).stripTrailingZeros().toPlainString()
