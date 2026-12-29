@@ -1,11 +1,11 @@
 package site.veridian.telephonie
 
 import android.content.Context
+import site.veridian.telephonie.capture.DebogageSansFil
 import site.veridian.telephonie.capture.SyncFichier
 import site.veridian.telephonie.contrat.Politique
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import android.provider.Settings
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.File
@@ -187,15 +187,7 @@ class Adb(private val ctx: Context) {
 
     /** Port TLS du débogage sans fil, rallumé au besoin (il faut le Wi-Fi). */
     private fun portSansFil(): Int? {
-        try {
-            if (Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) != 1) {
-                Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
-                Journal.log("adb : débogage sans fil rallumé")
-                Thread.sleep(3000)
-            }
-        } catch (e: SecurityException) {
-            Journal.erreur("adb : WRITE_SECURE_SETTINGS manquant", e)
-        }
+        if (DebogageSansFil.rallumer(ctx) == DebogageSansFil.Etat.REFUSE) return null
         return portMdns() ?: balayer()
     }
 

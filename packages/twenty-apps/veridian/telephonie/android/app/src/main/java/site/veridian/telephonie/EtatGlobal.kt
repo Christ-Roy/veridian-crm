@@ -75,8 +75,9 @@ object EtatGlobalCalcul {
                 EtatDemon.INCONNU -> add(Probleme("L'enregistrement des appels n'est pas encore confirmé", Reparation.DEMON))
                 EtatDemon.ATTEND_WIFI -> add(Probleme("L'enregistrement des appels s'est arrêté au redémarrage du téléphone. " +
                     "Il repart seul dès que le téléphone est en Wi-Fi, même sans Internet : un partage de connexion suffit", Reparation.WIFI))
-                EtatDemon.WIFI_A_AUTORISER -> add(Probleme("L'enregistrement des appels est arrêté : ce Wi-Fi n'est pas encore autorisé. " +
-                    "Activez « Débogage sans fil », cochez « Toujours autoriser sur ce réseau », puis « Autoriser ». Il repart seul ensuite", Reparation.DEBOGAGE))
+                EtatDemon.WIFI_A_AUTORISER -> add(Probleme("L'enregistrement des appels est arrêté : Android attend votre accord pour ce Wi-Fi. " +
+                    "Activez « Débogage sans fil », cochez « Toujours autoriser sur ce réseau », puis touchez « Autoriser ». Il repart seul ensuite. " +
+                    "Sous Android 12, la question revient après chaque redémarrage du téléphone", Reparation.DEBOGAGE))
                 EtatDemon.VIVANT -> Unit
             }
             when (crm) {

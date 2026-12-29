@@ -25,7 +25,7 @@
     <string name="mise_suivant">Continuer</string>
 
     <string name="mise_debogage_titre">Débogage sans fil</string>
-    <string name="mise_debogage_corps">Dans Options pour les développeurs, activez « Débogage sans fil ». Android demande alors l\'accord pour ce réseau : cochez « Toujours autoriser sur ce réseau », puis « Autoriser ». Sans cette case, l\'enregistrement ne repart pas après un redémarrage du téléphone. Le téléphone doit être connecté au Wi-Fi : sans Wi-Fi, ce débogage ne fonctionne pas.</string>
+    <string name="mise_debogage_corps">Dans Options pour les développeurs, activez « Débogage sans fil ». Android demande alors l\'accord pour ce réseau : cochez « Toujours autoriser sur ce réseau », puis « Autoriser ». Sans cette case, l\'enregistrement ne repart pas après un redémarrage du téléphone. Sous Android 12, Android repose la question à chaque redémarrage : touchez « Autoriser ». Le téléphone doit être connecté au Wi-Fi : sans Wi-Fi, ce débogage ne fonctionne pas.</string>
     <string name="mise_debogage_wifi">Le Wi-Fi n\'est pas allumé. Allumez-le, puis continuez.</string>
     <string name="mise_debogage_pas_encore">Le débogage sans fil n\'est pas encore activé.</string>
 

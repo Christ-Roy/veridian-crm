@@ -9,8 +9,8 @@ import android.content.Intent
 import android.os.Handler
 import android.os.SystemClock
 import android.provider.CallLog
-import android.provider.Settings
 import site.veridian.telephonie.capture.DaemonClient
+import site.veridian.telephonie.capture.DebogageSansFil
 import site.veridian.telephonie.capture.Decisions
 import site.veridian.telephonie.capture.Identite
 import site.veridian.telephonie.capture.Lancement
@@ -66,15 +66,17 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         var repond = repondAvant
         var raison = ""
         var refuse = false
+        var essaye = false
         if (Decisions.doitRelancer(repondAvant) && !wifi()) {
             raison = "pas de Wi-Fi"
         } else if (Decisions.doitRelancer(repondAvant)) {
             val maintenant = System.currentTimeMillis()
             if (maintenant - derniereMiseEnRoute >= DELAI_MISE_EN_ROUTE_MS) {
                 derniereMiseEnRoute = maintenant
+                essaye = true
                 Journal.log("démon : lancement demandé ($origine)")
                 // Rallumé avant l'essai : après un redémarrage, le premier essai échouait et le suivant attendait 90 s.
-                refuse = !rallumerDebogageSansFil()
+                refuse = DebogageSansFil.rallumer(ctx) == DebogageSansFil.Etat.REFUSE
                 val r = runBlocking { Lancement.demarrer(ctx) }
                 Journal.log("démon : lancement ${r::class.simpleName}${if (r is Resultat.Ok) "" else " : " + (if (r is Resultat.Echec) r.raison else (r as Resultat.NonAbouti).raison)}")
                 repond = r is Resultat.Ok
@@ -86,7 +88,7 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
             } else {
                 raison = "mise en route tentée il y a moins de 5 min"
             }
-            if (!repond && wifi()) refuse = !rallumerDebogageSansFil(relancer = raison.isNotEmpty() && !raison.startsWith("mise en route"))
+            if (!repond && wifi()) refuse = DebogageSansFil.rallumer(ctx, relancer = essaye) == DebogageSansFil.Etat.REFUSE
         } else if (repond) {
             // Notre démon a pu être mis en arrêt pendant un enregistrement par JemRec : il reprend.
             if (DaemonClient.mode(ctx, 1) !is Lecture.Ok) Journal.log("enregistrement : notre démon ne confirme pas son mode automatique")
@@ -105,30 +107,6 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         } else {
             poser(false, "notre démon ne répond pas${if (raison.isEmpty()) "" else " : $raison"}" +
                 " ; refaites la mise en route", origine)
-        }
-    }
-
-    /** Notre démon et JemRec redémarrent par le débogage sans fil ; Android le coupe à chaque perte du Wi-Fi.
-     *  Faux si Android l'a refermé aussitôt : le réseau n'est pas marqué « Toujours autoriser sur ce réseau ». */
-    private fun rallumerDebogageSansFil(relancer: Boolean = false): Boolean {
-        fun allume() = Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) == 1
-        return try {
-            // Activé dans les réglages mais plus annoncé par Android : seul un arrêt puis une remise en marche le ramène
-            // (S10e, 29/12/2026). Seulement après un lancement raté : aucun enregistreur à nous ne tourne alors.
-            if (relancer && allume()) {
-                Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 0)
-                Thread.sleep(1_000)
-            }
-            if (!allume()) {
-                Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
-                Thread.sleep(ATTENTE_DEBOGAGE_MS)
-                Journal.log("enregistrement : débogage sans fil ${if (allume()) "rallumé" else "refermé par Android, ce Wi-Fi n'est pas autorisé"}")
-            }
-            allume()
-        } catch (e: SecurityException) {
-            // Pas encore le droit de l'allumer : la mise en route n'a jamais abouti, c'est elle qu'il faut faire.
-            Journal.log("enregistrement : débogage sans fil éteint, mise en route à faire")
-            true
         }
     }
 
@@ -247,7 +225,6 @@ class Enregistreur(private val ctx: Context, private val synchro: Synchro, priva
         private const val PORT_JEMREC_DEFAUT = 28472
         /** Une tentative de mise en route automatique au plus toutes les cinq minutes (adb y consomme du temps). */
         private const val DELAI_MISE_EN_ROUTE_MS = 90_000L
-        private const val ATTENTE_DEBOGAGE_MS = 3_000L
         private val HEURE = DateTimeFormatter.ofPattern("HH:mm")
         private val DEPUIS = DateTimeFormatter.ofPattern("dd/MM HH:mm:ss")
         @Volatile var instance: Enregistreur? = null

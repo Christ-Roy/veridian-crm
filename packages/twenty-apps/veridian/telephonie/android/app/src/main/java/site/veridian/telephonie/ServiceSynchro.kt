@@ -216,6 +216,7 @@ class ServiceSynchro : Service() {
         wifi = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 Journal.log("réseau : Wi-Fi disponible")
+                site.veridian.telephonie.capture.DebogageSansFil.oublierRefus()
                 enregistreur.verifier("Wi-Fi revenu", 20_000, 60_000, 180_000)
                 Recuperation.lancer(this@ServiceSynchro, synchro.reglages.dossierEnregistrements, "Wi-Fi revenu")
                 synchro.sources.reessayerAdb(); synchro.reveillerFichiers()
