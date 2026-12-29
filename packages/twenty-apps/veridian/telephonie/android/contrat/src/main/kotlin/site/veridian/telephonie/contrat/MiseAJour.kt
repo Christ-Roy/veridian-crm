@@ -77,14 +77,19 @@ object MiseAJour {
     /**
      * Google Play Protect ouvre sa fenêtre à chaque nouvelle version ; téléphone verrouillé, personne ne la voit, et un appel
      * entrant la referme : Android répond « Install not allowed » (Pixel, 29/12/2026). Ce n'est pas un refus de l'utilisateur :
-     * un seul nouvel essai par version, puis on attend le lendemain comme pour un refus.
+     * un seul nouvel essai par version, puis une notification ouvre l'app et relance, téléphone en main.
      */
     fun retenteApresPlayProtect(texte: String?, sha256: String, dejaTente: String?): Boolean =
-        texte?.contains("INSTALL_FAILED_VERIFICATION_FAILURE") == true && dejaTente != sha256
+        parPlayProtect(texte) && dejaTente != sha256
 
-    /** L'accord demandé ne se redemande qu'un jour après, sauf si l'utilisateur vient d'autoriser (ou de retirer) l'installation. */
-    fun gesteAttendu(demandeMs: Long, autoriseAlors: Boolean, autoriseMaintenant: Boolean, maintenantMs: Long) =
-        autoriseAlors == autoriseMaintenant && !ecoule(demandeMs, maintenantMs, JOUR_MS)
+    fun parPlayProtect(texte: String?): Boolean = texte?.contains("INSTALL_FAILED_VERIFICATION_FAILURE") == true
+
+    /**
+     * L'accord demandé ne se redemande qu'un jour après, sauf si l'utilisateur vient d'autoriser (ou de retirer) l'installation.
+     * Il ne vaut que pour la version proposée alors : une version suivante n'attend pas le lendemain de la précédente.
+     */
+    fun gesteAttendu(demandeMs: Long, autoriseAlors: Boolean, autoriseMaintenant: Boolean, maintenantMs: Long, shaAlors: String?, shaMaintenant: String?) =
+        shaAlors == shaMaintenant && autoriseAlors == autoriseMaintenant && !ecoule(demandeMs, maintenantMs, JOUR_MS)
 
     /** Avant d'installer, le manifeste doit avoir été relu depuis moins de 10 min : le coupe-circuit vaut jusqu'au bout. */
     const val FRAIS_MS = 600_000L
@@ -106,11 +111,12 @@ object MiseAJour {
     /**
      * `tranche` : 0 à 99, propre à l'appareil et stable (déploiement progressif). `occupe` : ce qui interdit d'interrompre
      * l'app. `fichierSha256` : empreinte du fichier déjà téléchargé ET vérifié. `echecs` : installations ratées de cette
-     * empreinte. `gesteAttendu` : Android a demandé un accord il y a moins d'un jour. `remise` : une session vient d'être
+     * empreinte. `gesteAttendu` : Android a demandé un accord il y a moins d'un jour, ou a refusé ; `accordNotifie` : c'est une
+     * demande, avec sa notification. `remise` : une session vient d'être
      * confiée à Android, sa réponse n'est pas arrivée. `manuel` : bouton de l'écran.
      */
     data class Telephone(val versionCode: Long, val sdk: Int, val tranche: Int, val auto: Boolean, val nonLimite: Boolean,
-                         val occupe: String?, val fichierSha256: String?, val echecs: Int = 0, val gesteAttendu: Boolean = false,
+                         val occupe: String?, val fichierSha256: String?, val echecs: Int = 0, val gesteAttendu: Boolean = false, val accordNotifie: Boolean = false,
                          val remise: Boolean = false, val manuel: Boolean = false)
 
     const val ECHECS_MAX = 3
@@ -138,7 +144,8 @@ object MiseAJour {
         if (t.occupe != null) return Decision(Action.ATTENDRE, "version ${m.versionName} prête : ${t.occupe}")
         // Vu sur émulateur le 24/11 : deux événements à la même seconde remettaient deux sessions, la seconde annulait la première.
         if (t.remise) return Decision(Action.ATTENDRE, "version ${m.versionName} : installation en cours")
-        if (t.gesteAttendu && !t.manuel) return Decision(Action.ATTENDRE, "version ${m.versionName} prête : Android attend votre accord (notification)")
+        if (t.gesteAttendu && !t.manuel) return Decision(Action.ATTENDRE, "version ${m.versionName} prête : " +
+            if (t.accordNotifie) "Android attend votre accord (notification)" else "non installée, touchez « Vérifier » ou attendez demain")
         return Decision(Action.INSTALLER, "installation de la version ${m.versionName}")
     }
 

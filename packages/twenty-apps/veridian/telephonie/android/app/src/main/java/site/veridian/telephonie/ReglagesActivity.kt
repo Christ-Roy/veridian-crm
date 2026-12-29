@@ -36,6 +36,16 @@ class ReglagesActivity : Activity() {
         val (defilement, colonne) = v.page()
         racine = colonne
         setContentView(defilement)
+        if (savedInstanceState == null) installerSiDemande(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); installerSiDemande(intent) }
+
+    private fun installerSiDemande(demande: Intent?) {
+        if (demande?.getBooleanExtra(INSTALLER, false) != true) return
+        demande.removeExtra(INSTALLER)
+        Synchro.de(this).misesAJour.verifierMaintenant()
+        toast("Installation lancée. Si Google Play Protect s'affiche, touchez « Analyser l'appli ».")
     }
 
     override fun onResume() { super.onResume(); afficher(); ui.postDelayed(rafraichirDetails, 3000) }
@@ -314,5 +324,10 @@ class ReglagesActivity : Activity() {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("commandes", commandes))
                 toast("Commandes copiées")
             }.setNegativeButton("Fermer", null).show()
+    }
+
+    companion object {
+        /** Posé par la notification de mise à jour : l'installation repart, téléphone en main. */
+        const val INSTALLER = "installer"
     }
 }

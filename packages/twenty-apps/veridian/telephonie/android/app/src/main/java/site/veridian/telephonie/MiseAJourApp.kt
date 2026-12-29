@@ -152,7 +152,8 @@ class MiseAJourApp(private val synchro: Synchro) {
             versionCode = installe().versionCode, sdk = Build.VERSION.SDK_INT, tranche = MiseAJour.tranche(graine()), auto = reglages.majAuto,
             nonLimite = nonLimite(), occupe = occupation(), fichierSha256 = base.lire("maj.pret")?.takeIf { it.isNotEmpty() && apk(it).exists() },
             echecs = base.lire("maj.echecs")?.takeIf { sha != null && it.startsWith("$sha:") }?.substringAfter(':')?.toIntOrNull() ?: 0,
-            gesteAttendu = MiseAJour.gesteAttendu(nombre("maj.geste"), base.lire("maj.geste_autorise") == "1", silencieuse(ctx), System.currentTimeMillis()),
+            gesteAttendu = MiseAJour.gesteAttendu(nombre("maj.geste"), base.lire("maj.geste_autorise") == "1", silencieuse(ctx), System.currentTimeMillis(), base.lire("maj.geste_sha"), sha),
+            accordNotifie = base.lire("maj.geste_attente") == "1",
             remise = MiseAJour.remiseEnCours(nombre("maj.remise"), System.currentTimeMillis()), manuel = manuel))
     }
 
@@ -271,7 +272,7 @@ class MiseAJourApp(private val synchro: Synchro) {
         base.ecrire("maj.remise", "0")
         when (statut) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                noterGeste(attente = true)
+                noterGeste(attente = true, sha)
                 poser("version $version prête : Android attend votre accord (notification)")
                 if (confirmer != null) notifier(version, confirmer)
             }
@@ -279,9 +280,13 @@ class MiseAJourApp(private val synchro: Synchro) {
             PackageInstaller.STATUS_FAILURE_ABORTED -> if (MiseAJour.retenteApresPlayProtect(texte, sha, base.lire("maj.protect"))) {
                 base.ecrire("maj.protect", sha)
                 poser("version $version : retenue par Google Play Protect, un nouvel essai suit")
+            } else if (MiseAJour.parPlayProtect(texte)) {
+                noterGeste(attente = true, sha)
+                poser("version $version prête : Google Play Protect attend votre accord (notification)")
+                notifier(version, Intent(ctx, ReglagesActivity::class.java).putExtra(ReglagesActivity.INSTALLER, true))
             } else {
                 // Refus de l'utilisateur : pas un échec, on redemandera demain.
-                noterGeste(attente = false)
+                noterGeste(attente = false, sha)
                 poser("version $version : installation refusée sur le téléphone, proposée de nouveau demain")
             }
             else -> {
@@ -292,7 +297,8 @@ class MiseAJourApp(private val synchro: Synchro) {
         }
     }
 
-    private fun noterGeste(attente: Boolean) {
+    private fun noterGeste(attente: Boolean, sha: String) {
+        base.ecrire("maj.geste_sha", sha)
         base.ecrire("maj.geste_attente", if (attente) "1" else "0")
         base.ecrire("maj.geste", System.currentTimeMillis().toString())
         base.ecrire("maj.geste_autorise", if (silencieuse(ctx)) "1" else "0")

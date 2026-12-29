@@ -131,6 +131,18 @@ class MiseAJourTest {
         assertEquals(Action.INSTALLER, action(tel.copy(fichierSha256 = sha, gesteAttendu = true, manuel = true)))
     }
 
+    @Test fun `la notification n'est annoncée que si elle existe`() {
+        fun raison(notifie: Boolean) = MiseAJour.decider(lire(), tel.copy(fichierSha256 = sha, gesteAttendu = true, accordNotifie = notifie)).raison
+        assertTrue(raison(true), "notification" in raison(true))
+        assertFalse(raison(false), "notification" in raison(false)); assertTrue(raison(false), "Vérifier" in raison(false))
+    }
+
+    @Test fun `une version suivante n'attend pas le lendemain de la précédente`() {
+        assertTrue(MiseAJour.gesteAttendu(NOW - 1, true, true, NOW, "a", "a"))
+        assertFalse(MiseAJour.gesteAttendu(NOW - 1, true, true, NOW, "a", "b"))
+        assertFalse("demande d'une app d'avant, sans empreinte", MiseAJour.gesteAttendu(NOW - 1, true, true, NOW, null, "b"))
+    }
+
     @Test fun `une seule session à la fois, même à la main`() {
         for (manuel in listOf(false, true)) assertEquals(Action.ATTENDRE, action(tel.copy(fichierSha256 = sha, remise = true, manuel = manuel)))
         assertTrue(MiseAJour.remiseEnCours(1_000_000, 1_000_000)); assertTrue(MiseAJour.remiseEnCours(1_000_000, 1_059_999))
@@ -138,9 +150,9 @@ class MiseAJourTest {
     }
 
     @Test fun `autoriser l'installation n'attend pas le lendemain`() {
-        assertTrue(MiseAJour.gesteAttendu(NOW - 1, false, false, NOW)); assertTrue(MiseAJour.gesteAttendu(NOW - 1, true, true, NOW))
-        assertFalse(MiseAJour.gesteAttendu(NOW - 1, false, true, NOW)); assertFalse(MiseAJour.gesteAttendu(NOW - MiseAJour.JOUR_MS, false, false, NOW))
-        assertFalse(MiseAJour.gesteAttendu(0, false, false, NOW))
+        assertTrue(MiseAJour.gesteAttendu(NOW - 1, false, false, NOW, sha, sha)); assertTrue(MiseAJour.gesteAttendu(NOW - 1, true, true, NOW, sha, sha))
+        assertFalse(MiseAJour.gesteAttendu(NOW - 1, false, true, NOW, sha, sha)); assertFalse(MiseAJour.gesteAttendu(NOW - MiseAJour.JOUR_MS, false, false, NOW, sha, sha))
+        assertFalse(MiseAJour.gesteAttendu(0, false, false, NOW, sha, sha))
     }
 
     // ------------------------------------------------------------ fréquence
@@ -260,5 +272,7 @@ class MiseAJourTest {
         assertFalse(MiseAJour.retenteApresPlayProtect(texte, "abc", "abc"))
         assertFalse(MiseAJour.retenteApresPlayProtect("INSTALL_FAILED_ABORTED: User rejected permissions", "abc", null))
         assertFalse(MiseAJour.retenteApresPlayProtect(null, "abc", null))
+        assertTrue("retenu deux fois : on le dit, ce n'est toujours pas un refus", MiseAJour.parPlayProtect(texte))
+        assertFalse(MiseAJour.parPlayProtect("INSTALL_FAILED_ABORTED: User rejected permissions"))
     }
 }
