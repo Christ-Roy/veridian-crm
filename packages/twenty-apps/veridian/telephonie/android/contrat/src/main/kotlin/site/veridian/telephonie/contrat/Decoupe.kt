@@ -3,6 +3,7 @@ package site.veridian.telephonie.contrat
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
+import java.text.Normalizer
 
 /**
  * Découpe et mise en forme de la transcription, portées de `telephone.py` : tronçons coupés au milieu d'un
@@ -101,6 +102,42 @@ object Decoupe {
             return bornes
         }
     }
+
+    private val MOTS_ANGLAIS = ("the and you that is it to of what this have are we do not but so my for with they yeah okay was be at just know " +
+        "like can your if there about think right well go in").split(' ').toSet()
+    private val MOTS_FRANCAIS = ("je tu il elle on est pas que les des une un la le et ca vous nous qui oui mais alors donc c ce de du au ouais " +
+        "pour dans avec bah y a ai as j d l qu").split(' ').toSet()
+
+    /** Mots sans accents ni ponctuation, bornes de temps « [0.0-1.2] » retirées. */
+    fun mots(texte: String): List<String> =
+        Regex("[a-z0-9]+").findAll(Normalizer.normalize(texte.replace(Regex("\\[[^\\]]*\\]"), " ").lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")).map { it.value }.toList()
+
+    fun estAnglais(texte: String): Boolean {
+        val m = mots(texte)
+        val anglais = m.count { it in MOTS_ANGLAIS }
+        return m.size >= 3 && anglais >= 2 && anglais > m.count { it in MOTS_FRANCAIS }
+    }
+
+    /**
+     * Le modèle a décroché sur ce tronçon : il a répondu en anglais, ou écrit moins d'un mot par seconde parlée.
+     * Mesuré le 29/12/2026 sur six appels réels, contre Whisper : 32 tronçons sur 162 en anglais et 49 % d'écart ; refaits en
+     * morceaux de 10 s, 0 en anglais et 33 %. Tout découper en 10 s fait moins bien (43 %) : seuls les douteux sont refaits.
+     */
+    fun douteux(texte: String, dureeParleeS: Double): Boolean =
+        estAnglais(texte) || (dureeParleeS > 5 && mots(texte).size < dureeParleeS)
+
+    /** La reprise remplace le premier texte si elle est revenue au français, ou si elle a entendu plus de mots. Un appel tenu en
+     *  anglais garde donc son texte d'origine, mieux découpé. */
+    fun meilleure(avant: String, reprise: String): Boolean =
+        if (estAnglais(avant)) !estAnglais(reprise) && mots(reprise).isNotEmpty() else mots(reprise).size > mots(avant).size
+
+    /** Secondes parlées d'un tronçon de [duree] s, silences retirés. */
+    fun parlees(duree: Double, silences: List<Pair<Double, Double>>): Double =
+        duree - silences.sumOf { (a, b) -> maxOf(0.0, minOf(b, duree) - maxOf(a, 0.0)) }
+
+    const val REPRISE_S = 10.0
+    const val REPRISE_MARGE_S = 3.0
 
     /** `{x:g}` de Python pour une durée de réglage (30 → « 30 », 7.5 → « 7.5 »). */
     fun g(x: Double): String = if (x == Math.floor(x)) x.toLong().toString() else BigDecimal(x).round(MathContext(6)).stripTrailingZeros().toPlainString()
