@@ -40,6 +40,8 @@ object SaisieCodeNotification {
             .setSmallIcon(android.R.drawable.ic_menu_send)
             .setOnlyAlertOnce(true)
             .setOngoing(saisie)
+            // Sans groupe à elle, Android la range avec celle du service et cache « Taper le code » (29/12/2026).
+            .setGroup(CANAL)
         if (saisie) {
             val entree = RemoteInput.Builder(CLE).setLabel("Code à 6 chiffres").build()
             // MUTABLE : le système écrit la saisie dans l'intention avant de la livrer.

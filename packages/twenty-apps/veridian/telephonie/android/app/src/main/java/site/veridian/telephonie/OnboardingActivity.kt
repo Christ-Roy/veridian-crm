@@ -68,7 +68,7 @@ class OnboardingActivity : Activity() {
             Etape.FICHIERS -> "Fichiers des enregistrements" to "Pour lire les enregistrements de notre enregistreur."
             Etape.BATTERIE -> "Ne pas arrêter l'app" to "Sans cela, Android peut couper l'envoi en arrière-plan."
             Etape.MISES_A_JOUR -> "Mises à jour automatiques" to "Autorise l'app à se mettre à jour elle-même, une seule fois."
-            Etape.ENREGISTREUR -> "Enregistreur des appels" to "Notre enregistreur, après une association (voir la notice)."
+            Etape.ENREGISTREUR -> "Enregistreur des appels" to "Facultatif : quatre étapes, en Wi-Fi, sans ordinateur."
             Etape.CRM -> "Connexion à votre Twenty" to "Se connecter avec Twenty, dans le navigateur."
         }
         val conteneur = v.carte(racine, fond = if (ok) Vues.VERT_FOND else Vues.BLANC)

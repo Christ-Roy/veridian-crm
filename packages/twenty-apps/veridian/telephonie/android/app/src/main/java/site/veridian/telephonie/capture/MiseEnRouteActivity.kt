@@ -59,7 +59,7 @@ class MiseEnRouteActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(24), dp(18), dp(32))
         }
-        setContentView(ScrollView(this).apply { addView(racine) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(racine) })
         afficher()
     }
 

@@ -78,7 +78,7 @@ object Appairage {
             if (gestion(ctx).pair(hote, port, code)) {
                 Resultat.Ok
             } else {
-                Resultat.Echec("Code refusé. Rouvrez « Associer l'appareil avec un code » pour un code neuf, puis réessayez.")
+                Resultat.Echec("Code refusé. Rouvrez « Associer l'appareil avec un code d'association » pour un code neuf, puis réessayez.")
             }
         } catch (e: IOException) {
             Resultat.NonAbouti("Association impossible, adb ne répond pas : ${e.message ?: e.javaClass.simpleName}")

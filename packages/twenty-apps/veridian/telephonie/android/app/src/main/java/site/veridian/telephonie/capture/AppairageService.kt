@@ -28,7 +28,7 @@ class AppairageService : Service() {
         val code = intent?.let { RemoteInput.getResultsFromIntent(it) }
             ?.getCharSequence(SaisieCodeNotification.CLE)?.toString()?.trim().orEmpty()
         if (code.isEmpty()) {
-            finir("Ouvrez « Associer l'appareil avec un code », puis tapez le code ici.", saisie = true, startId)
+            finir("Ouvrez « Associer l'appareil avec un code d'association », puis tapez le code ici.", saisie = true, startId)
             return START_NOT_STICKY
         }
         if (!Decisions.codeValide(code)) {
