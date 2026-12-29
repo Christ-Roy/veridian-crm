@@ -28,6 +28,7 @@ class ReglagesActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var detailsOuverts = false
     private var texteDetails: TextView? = null
+    private var texteMaj: TextView? = null
     private var toucheSecrete = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,10 +52,11 @@ class ReglagesActivity : Activity() {
     override fun onResume() { super.onResume(); afficher(); ui.postDelayed(rafraichirDetails, 3000) }
     override fun onPause() { super.onPause(); ui.removeCallbacks(rafraichirDetails) }
 
-    /** Le bloc technique se relit toutes les 3 s, s'il est ouvert ; le reste de l'écran ne bouge pas. */
+    /** L'état de la mise à jour et le bloc technique (s'il est ouvert) se relisent toutes les 3 s ; le reste ne bouge pas. */
     private val rafraichirDetails = object : Runnable {
         override fun run() {
             texteDetails?.text = texteDetails()
+            texteMaj?.text = etatMaj()
             ui.postDelayed(this, 3000)
         }
     }
@@ -119,7 +121,8 @@ class ReglagesActivity : Activity() {
         val maj = v.carte(racine)
         maj.addView(v.ligne(
             v.texte("Version ${versionCourte()}", gras = true),
-            v.petitBouton("Vérifier") { Synchro.de(this).misesAJour.verifierMaintenant(); toast("Vérification lancée") }))
+            v.petitBouton("Vérifier") { Synchro.de(this).misesAJour.verifierMaintenant(); texteMaj?.text = etatMaj() }))
+        texteMaj = v.texte(etatMaj(), petit = true, gris = true).also { maj.addView(it) }
         val silencieuse = MiseAJourApp.silencieuse(this)
         maj.addView(v.interrupteur("Mises à jour automatiques", reglages.majAuto) { activerMaj(it) })
         maj.addView(v.texte(
@@ -195,6 +198,8 @@ class ReglagesActivity : Activity() {
 
 
     private fun versionCourte() = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+
+    private fun etatMaj() = Synchro.de(this).misesAJour.etat.replaceFirstChar { it.uppercase() }
 
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
