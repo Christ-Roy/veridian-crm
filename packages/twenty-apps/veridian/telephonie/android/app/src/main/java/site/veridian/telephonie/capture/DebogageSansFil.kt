@@ -1,6 +1,8 @@
 package site.veridian.telephonie.capture
 
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 import android.provider.Settings
 import site.veridian.telephonie.Journal
 
@@ -16,8 +18,15 @@ object DebogageSansFil {
     enum class Etat { ALLUME, REFUSE, SANS_DROIT }
 
     private const val REGLAGE = "adb_wifi_enabled"
+    private const val LIGNE = ":settings:fragment_args_key"
     private const val ATTENTE_MS = 3_000L
     private var refuseLe = 0L
+
+    /** Les options de développement, ouvertes sur la ligne « Débogage sans fil » quand le téléphone sait le faire. */
+    fun ecran(): Intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        .putExtra(LIGNE, "toggle_adb_wireless")
+        .putExtra(":settings:show_fragment_args", Bundle().apply { putString(LIGNE, "toggle_adb_wireless") })
 
     fun allume(ctx: Context): Boolean = Settings.Global.getInt(ctx.contentResolver, REGLAGE, 0) == 1
 

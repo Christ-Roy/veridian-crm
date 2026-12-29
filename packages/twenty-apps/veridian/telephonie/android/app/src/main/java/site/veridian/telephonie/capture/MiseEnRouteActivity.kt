@@ -292,7 +292,7 @@ class MiseEnRouteActivity : Activity() {
 
     private fun ouvrirOptions() {
         try {
-            startActivity(horsDeLApp(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            startActivity(DebogageSansFil.ecran())
         } catch (e: ActivityNotFoundException) {
             ouvrir(Settings.ACTION_SETTINGS)
         }
