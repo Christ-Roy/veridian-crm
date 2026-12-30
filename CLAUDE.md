@@ -62,7 +62,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 - Trunk sur `staging`, pas de PR.
 - `docs/spec/` : base légale `AUDIT-LIMITE-EE-TWENTY.md`.
 - Base : pas de table Veridian, liens Hub dans `core.keyValuePair`.
-- **Naissance d'un espace (Robert, 27/11) :** drapeaux natifs et apps de base posés à la création (`constants/veridian-native-feature-flags.constant.ts`, `VERIDIAN_BASE_APPS`) ; espaces existants jamais touchés. Exception 23/12 : « Create company when adding a new person » désactivé à la naissance et partout (`desactiver-workflow-creer-societe.sh`) : son code, refusé (ROB-235), échouait à chaque personne.
+- **Naissance d'un espace (Robert, 27/11) :** drapeaux natifs et apps de base posés à la création (`constants/veridian-native-feature-flags.constant.ts`, `VERIDIAN_BASE_APPS`) ; espaces existants jamais touchés. Exception 23/12 : « Create company when adding a new person » désactivé à la naissance et partout (`desactiver-workflow-creer-societe.sh`) (code refusé, ROB-235).
 
 ## 4. Tests : ce qui prouve
 
@@ -98,11 +98,12 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
 | `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
 | `hub-rest-auth.veridian.spec.ts`, `mutations-jeton-app.sh`, `preuve-jeton-app.sh <hôte>` | jeton d'app du Hub (aud `crm`) : REST, GraphQL, MCP | 10 sabotages, prod (13/12) |
-| `mutations-gmail-hub.sh`, `preuve-tri-mails.sh <jetable>` | Gmail par le Hub ou natif, tri, ajout sans retrait | 50 sabotages, fbef89d |
+| `mutations-gmail-hub.sh`, `preuve-tri-mails.sh <jetable>` | Gmail par le Hub ou natif, tri, ajout sans retrait | 50 sabotages |
+| `preuve-ecran-google.sh <dossier> [fr\|en]` | clic « Relier Gmail » → écran Google, langue | prod (30/12) |
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
 | `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12) |
 
-Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `parcours-node02.sh <dossier>` (compte e2e marqué, session d'épreuve du Hub, OIDC, naissance, 0 sonnerie).
+Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `parcours-node02.sh <dossier>`.
 
 Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` avant les specs serveur. Session : `POST /metadata`, `credentials: 'include'`,
 `x-twenty-session-cookie: 1`.
@@ -125,4 +126,4 @@ Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` 
 
 ## 6. Sync amont
 
-Procédure dans `VERIDIAN-PATCHES.md`. Après un sync, supprimer les workflows amont réapparus (aucun runner GitHub hébergé).
+Procédure dans `VERIDIAN-PATCHES.md`. Après un sync, supprimer les workflows amont réapparus.
