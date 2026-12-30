@@ -101,6 +101,7 @@ class Synchro private constructor(val ctx: Context) {
 
     /** Réveille la lecture d'un type. `fenetre` (ms) : relire aussi ces appels-là (enregistrement fini, transcription prête). */
     fun signaler(flux: Flux, complet: Boolean = false, fenetre: LongRange? = null) {
+        if (!Edition.lit(flux)) return
         val maintenant = System.currentTimeMillis()
         synchronized(demandes) {
             val d = demandes[flux]
@@ -124,6 +125,7 @@ class Synchro private constructor(val ctx: Context) {
     private fun curseur(flux: Flux) = base.lire("curseur.${flux.nom}")?.toLongOrNull() ?: 0L
 
     private fun lire(flux: Flux, d: Demande) {
+        check(Edition.lit(flux)) { "${flux.nom} : hors de cette édition" }
         val debut = System.currentTimeMillis()
         val curseur = curseur(flux)
         // 15 min de recouvrement : un SMS qui passe de la boîte d'envoi à « envoyé » ou « échec » est relu.
@@ -336,12 +338,15 @@ class Synchro private constructor(val ctx: Context) {
     }
 
     /** Un appel attend l'enregistrement de notre démon : il reste dans la file, sans être envoyé ni terminé. */
-    private fun enAttenteDuFichier(e: Base.Element, fichiers: List<site.veridian.telephonie.capture.Retenue.Fichier>, maintenant: Long): Boolean {
+    private fun enAttenteDuFichier(e: Base.Element, fichiers: List<site.veridian.telephonie.capture.Retenue.Fichier>, maintenant: Long, active: Boolean): Boolean {
         val v = Json.objet(e.voulu)
         val debut = (v["debutLe"] as? String)?.let { Instant.parse(it).toEpochMilli() } ?: return false
         val duree = ((v["dureeSecondes"] as? Number)?.toLong() ?: 0L) * 1000
-        return site.veridian.telephonie.capture.Retenue.attendre(debut, duree, fichiers, maintenant) ==
-            site.veridian.telephonie.capture.Retenue.Attente.ATTEND
+        if (site.veridian.telephonie.capture.Retenue.attendre(debut, duree, fichiers, maintenant, active) !=
+            site.veridian.telephonie.capture.Retenue.Attente.ATTEND) return false
+        // Le fichier arrivé avant remet l'appel en tête de file (Base.enfiler).
+        base.reporter(e, site.veridian.telephonie.capture.Retenue.resteMs(debut, duree, maintenant), false)
+        return true
     }
 
     private fun fichiersNotres(): List<site.veridian.telephonie.capture.Retenue.Fichier> =
@@ -354,7 +359,8 @@ class Synchro private constructor(val ctx: Context) {
         val debut = System.currentTimeMillis()
         val index = personnes(tw)
         val fichiers = if (pluriel == "appels") fichiersNotres() else emptyList()
-        val tous = if (pluriel == "appels") tousSansAttente.filterNot { enAttenteDuFichier(it, fichiers, debut) } else tousSansAttente
+        val active = pluriel == "appels" && site.veridian.telephonie.capture.Lancement.dejaActive(ctx)
+        val tous = if (pluriel == "appels") tousSansAttente.filterNot { enAttenteDuFichier(it, fichiers, debut, active) } else tousSansAttente
         // Un retenu garde son numéro : dès qu'il apparaît au CRM, oublierNumeros le remet en jeu et le téléphone est relu.
         val tri = Retenue.trier(pluriel, tous.map { Json.objet(it.voulu) }, index, reglages.inconnus, reglages.appels)
         val voulus = tri.envoyes

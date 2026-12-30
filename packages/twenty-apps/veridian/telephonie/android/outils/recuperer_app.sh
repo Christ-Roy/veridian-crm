@@ -11,4 +11,4 @@ umask 077; printf "%s\n" "$VERIDIAN_CRM_APPS_DEPLOY_KEY" > "$T/cle"
 GIT_SSH_COMMAND="ssh -i $T/cle -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$T/hotes" \
   git clone -q --depth 1 git@github.com:Veridian-site/veridian-crm-apps.git "$T/apps"
 echo "app Twenty telephonie : veridian-crm-apps $(git -C "$T/apps" rev-parse --short HEAD)"
-for f in ingestion src package.json yarn.lock tsconfig.json .yarnrc.yml .nvmrc LISEZMOI.md; do cp -r "$T/apps/telephonie/$f" "$CIBLE/$f"; done
+for f in ingestion src package.json yarn.lock tsconfig.json .yarnrc.yml .nvmrc LISEZMOI.md LISEZMOI-CLIENT.md; do cp -r "$T/apps/telephonie/$f" "$CIBLE/$f"; done

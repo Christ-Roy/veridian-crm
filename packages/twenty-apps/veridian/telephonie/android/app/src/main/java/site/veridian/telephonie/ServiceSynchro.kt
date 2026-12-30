@@ -64,14 +64,8 @@ class ServiceSynchro : Service() {
         handler = Handler(fil.looper)
         enregistreur = Enregistreur(this, synchro, handler).also { Enregistreur.instance = it }
         observer(CallLog.Calls.CONTENT_URI) { synchro.signaler(Synchro.Flux.APPELS) }
-        observer(Uri.parse("content://sms")) { synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.PROTEGES) }
-        observer(Uri.parse("content://mms")) { synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES) }
-        // Un MMS envoyé par Google Messages ne notifie que content://mms-sms (mesuré le 12/11 : _id 31 à 17h03:20,
-        // aucun réveil sur content://mms) : ce point de convergence relit SMS et MMS.
-        observer(Uri.parse("content://mms-sms/")) {
-            synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES)
-        }
-        observer(Uri.parse(Sources.MESSAGERIE)) { rafale() }
+        if (Edition.sms) observerMessages()
+        if (Edition.sms) observer(Uri.parse(Sources.MESSAGERIE)) { rafale() }
         surveillerEnregistrements()
         surveillerReseau()
         surveillerAppels()
@@ -98,7 +92,7 @@ class ServiceSynchro : Service() {
         handler.post(boucleSonde)
         handler.postDelayed(filet, FILET_MS)
         handler.postDelayed(etatNotification, 5_000)
-        handler.post(sondeLocale)
+        if (Edition.sms) handler.post(sondeLocale)
         handler.postDelayed(suiviCrm, 10_000)
     }
 
@@ -144,16 +138,17 @@ class ServiceSynchro : Service() {
         val deja = alertes.getStringSet("signales", emptySet())!!.toSet()
         val d = AlerteProblemes.decider(etat.problemes.map { it.titre }, deja)
         if (d.dejaSignales != deja) alertes.edit().putStringSet("signales", d.dejaSignales).apply()
+        fun alerter() = nm.notify(ALERTE_ID, Notification.Builder(this, CANAL_ALERTE).setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle(etat.titre()).setContentText(etat.problemes.first().titre)
+            .setStyle(Notification.BigTextStyle().bigText(etat.problemes.joinToString("\n") { it.titre }))
+            .setContentIntent(ouvrir).setAutoCancel(true).setOnlyAlertOnce(true).build())
         when (d.action) {
-            AlerteProblemes.Action.RIEN -> {}
-            AlerteProblemes.Action.EFFACER -> nm.cancel(ALERTE_ID)
-            AlerteProblemes.Action.SONNER -> {
-                val texte = etat.problemes.joinToString("\n") { it.titre }
-                nm.notify(ALERTE_ID, Notification.Builder(this, CANAL_ALERTE).setSmallIcon(android.R.drawable.stat_notify_error)
-                    .setContentTitle(etat.titre()).setContentText(etat.problemes.first().titre)
-                    .setStyle(Notification.BigTextStyle().bigText(texte))
-                    .setContentIntent(ouvrir).setAutoCancel(true).setOnlyAlertOnce(true).build())
+            // Encore affichée, elle suit ce qui reste à régler, sans sonner : « 4 choses à régler » survivait à trois réparations.
+            AlerteProblemes.Action.RIEN -> nm.activeNotifications.firstOrNull { it.id == ALERTE_ID }?.let {
+                if (it.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() != etat.titre()) alerter()
             }
+            AlerteProblemes.Action.EFFACER -> nm.cancel(ALERTE_ID)
+            AlerteProblemes.Action.SONNER -> alerter()
         }
     }
 
@@ -161,6 +156,16 @@ class ServiceSynchro : Service() {
         override fun run() {
             try { publierEtat() } catch (e: Exception) { Journal.erreur("notification", e) }
             handler.postDelayed(this, 15_000)
+        }
+    }
+
+    private fun observerMessages() {
+        observer(Uri.parse("content://sms")) { synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.PROTEGES) }
+        observer(Uri.parse("content://mms")) { synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES) }
+        // Un MMS envoyé par Google Messages ne notifie que content://mms-sms (mesuré le 12/11 : _id 31 à 17h03:20,
+        // aucun réveil sur content://mms) : ce point de convergence relit SMS et MMS.
+        observer(Uri.parse("content://mms-sms/")) {
+            synchro.signaler(Synchro.Flux.SMS); synchro.signaler(Synchro.Flux.MMS); synchro.signaler(Synchro.Flux.PROTEGES)
         }
     }
 
@@ -215,6 +220,7 @@ class ServiceSynchro : Service() {
         wifi = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 Journal.log("réseau : Wi-Fi disponible")
+                site.veridian.telephonie.capture.DebogageSansFil.oublierRefus()
                 enregistreur.verifier("Wi-Fi revenu", 20_000, 60_000, 180_000)
                 Recuperation.lancer(this@ServiceSynchro, synchro.reglages.dossierEnregistrements, "Wi-Fi revenu")
                 synchro.sources.reessayerAdb(); synchro.reveillerFichiers()

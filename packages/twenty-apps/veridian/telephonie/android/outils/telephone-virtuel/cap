@@ -1,0 +1,4 @@
+#!/bin/bash
+# cap <nom> : capture du téléphone virtuel, relue en taille
+export KUBECONFIG=~/.kube/veridian.yaml; D=${TEL_ETAT:-~/.local/share/veridian-telephonie}/captures; mkdir -p $D
+timeout 60 ~/.local/opt/k8s/kubectl -n lots exec job/telephone-virtuel -c tel -- /t/sdk/platform-tools/adb -s emulator-5554 exec-out screencap -p > $D/$1.png; stat -c '%n %s' $D/$1.png

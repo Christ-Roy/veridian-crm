@@ -1,0 +1,4 @@
+#!/bin/bash
+# s '<commande>' : shell du téléphone virtuel
+export KUBECONFIG=~/.kube/veridian.yaml; K=~/.local/opt/k8s/kubectl
+printf '%s\n' "$*" | timeout ${PXT:-90} $K -n lots exec -i job/telephone-virtuel -c tel -- /t/sdk/platform-tools/adb -s emulator-5554 shell -T sh 2>/dev/null | tr -d '\r'

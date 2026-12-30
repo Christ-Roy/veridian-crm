@@ -133,7 +133,7 @@ class ServiceTranscription : Service() {
                 Journal.log("transcription de ${cible.audio.name} en pause (batterie, ou un appel neuf passe d'abord)"); return false }
             val id = Decoupe.idModele("parakeet", reglages.modele.name)
             val recette = Decoupe.recette(id, Transcriptions.OUTIL, reglages.tronconS, reglages.chevauchementS) +
-                " · ${java.time.LocalDate.now()}"
+                " · passages douteux refaits · ${java.time.LocalDate.now()}"
             transcriptions.ecrire(cible.audio, lignes.ifEmpty { listOf(Decoupe.AUCUNE_PAROLE) }, id, recette)
             transcriptions.retirer(cible.stem)
             val secondes = (System.currentTimeMillis() - debut) / 1000
@@ -181,6 +181,17 @@ class ServiceTranscription : Service() {
         val restants = morceaux.indices.filter { !File(travail, "%04d.json".format(it)).exists() }
         if (restants.isNotEmpty()) { if (cede()) return null; charger() }
         val debut = System.currentTimeMillis()
+        var refaits = 0
+        var ameliores = 0
+        var encoreAnglais = 0
+        fun jetons(son: ShortArray, i: Int): List<Decoupe.Jeton> {
+            val sortie = Parakeet.transcrire(contexte, FloatArray(son.size) { son[it] / 32768f }, reglages.fils)
+                ?: throw EchecMoteur("parakeet a échoué sur le tronçon $i")
+            return sortie.lineSequence().filter { it.isNotEmpty() }.map { l ->
+                val (t0, t1, mot, texte) = l.split("\t", limit = 4)
+                Decoupe.Jeton(t0.toLong() / 100.0, t1.toLong() / 100.0, texte, mot == "1")
+            }.toList()
+        }
         for (i in restants) {
             if (cede()) return null
             val (a, b) = morceaux[i]
@@ -188,22 +199,33 @@ class ServiceTranscription : Service() {
             val de = (depart * 16_000).toLong().coerceIn(0, total)
             val jusqua = (b * 16_000).toLong().coerceIn(de, total)
             val morceau = Audio.lirePcm(pcm, de, (jusqua - de).toInt())
-            val flottants = FloatArray(morceau.size) { morceau[it] / 32768f }
-            val sortie = Parakeet.transcrire(contexte, flottants, reglages.fils) ?: throw EchecMoteur("parakeet a échoué sur le tronçon $i")
-            val jetons = sortie.lineSequence().filter { it.isNotEmpty() }.map { l ->
-                val (t0, t1, mot, texte) = l.split("\t", limit = 4)
-                Decoupe.Jeton(t0.toLong() / 100.0, t1.toLong() / 100.0, texte, mot == "1")
-            }.toList()
-            val lignes = Decoupe.lignesDepuisJetons(jetons, depart, aPartirDe = if (i > 0 && chevauchement != 0.0) a else null)
+            var lignes = Decoupe.lignesDepuisJetons(jetons(morceau, i), depart, aPartirDe = if (i > 0 && chevauchement != 0.0) a else null)
+            val silences = Decoupe.silences(morceau)
+            val dureeMorceau = morceau.size / 16_000.0
+            if (Decoupe.douteux(lignes, Decoupe.parlees(dureeMorceau, silences))) {
+                refaits++
+                var ameliore = false
+                for ((cibleS, margeS) in Decoupe.REPRISES) {
+                    val reprise = Decoupe.troncons(dureeMorceau, silences, cibleS, margeS).flatMap { (x, y) ->
+                        val bout = morceau.copyOfRange((x * 16_000).toInt().coerceIn(0, morceau.size), (y * 16_000).toInt().coerceIn(0, morceau.size))
+                        Decoupe.lignesDepuisJetons(jetons(bout, i), depart + x, aPartirDe = if (i > 0 && chevauchement != 0.0) a else null)
+                    }
+                    if (Decoupe.meilleure(lignes, reprise)) { lignes = reprise; ameliore = true }
+                    if (Decoupe.motsAnglais(lignes) == 0) break
+                }
+                if (ameliore) ameliores++
+                if (Decoupe.motsAnglais(lignes) > 0) encoreAnglais++
+            }
             File(travail, "%04d.json".format(i)).writeText(JSONArray(lignes).toString())
         }
         if (restants.isNotEmpty()) {
             val audioS = restants.sumOf { morceaux[it].second - morceaux[it].first }
             val s = (System.currentTimeMillis() - debut) / 1000.0
-            Journal.log("parakeet : ${restants.size} tronçons, ${"%.1f".format(java.util.Locale.ROOT, audioS / 60)} min d'audio en " +
+            Journal.log("parakeet : ${restants.size} tronçons, $refaits douteux refaits dont $ameliores améliorés et $encoreAnglais encore en anglais, ${"%.1f".format(java.util.Locale.ROOT, audioS / 60)} min d'audio en " +
                 "${"%.0f".format(java.util.Locale.ROOT, s)} s (${"%.0f".format(java.util.Locale.ROOT, s / maxOf(audioS, 1.0) * 60)} s par minute)")
         }
-        val lignes = morceaux.indices.flatMap { i -> JSONArray(File(travail, "%04d.json".format(i)).readText()).let { a -> (0 until a.length()).map { a.getString(it) } } }
+        val lignes = morceaux.indices.flatMap { i -> JSONArray(File(travail, "%04d.json".format(i)).readText()).let { a -> (0 until a.length()).map { a.getString(it) } } }.let { Decoupe.signalerFauxAnglais(it) }
+        lignes.count { it.endsWith(Decoupe.MAL_COMPRIS) }.takeIf { it > 0 }?.let { Journal.log("transcription : $it passage(s) mal compris, signalés") }
         travail.deleteRecursively()
         pcm.delete()
         return lignes

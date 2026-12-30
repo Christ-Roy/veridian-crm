@@ -6,38 +6,38 @@
     <string name="loi_informer_titre">Prévenez vos interlocuteurs</string>
     <string name="loi_informer">La loi (RGPD) vous demande d\'informer chaque personne, dès le début de l\'appel, qu\'il est enregistré, dans quel but, et qu\'elle peut s\'y opposer. L\'application ne le fait pas à votre place. Si la personne refuse, ajoutez-la à « Ne pas suivre » et effacez l\'enregistrement.</string>
     <string name="loi_effacer_titre">Effacer un enregistrement</string>
-    <string name="loi_effacer">Sur l\'accueil, touchez l\'appel, puis « Effacer » : le son et le texte quittent ce téléphone et la fiche du CRM. Les copies gardées dans l\'historique du CRM partent aussi. Rien ne s\'efface tout seul : la CNIL fixe six mois au plus, sauf cas particulier.</string>
+    <string name="loi_effacer">Sur l\'accueil, touchez l\'appel, puis « Effacer » : le son et le texte quittent ce téléphone et la fiche du CRM. Dans le CRM Veridian, le fichier audio et les copies de l\'historique sont détruits aussi. Rien ne s\'efface tout seul : la CNIL fixe six mois au plus, sauf cas particulier.</string>
 
     <!-- Mise en route de l'enregistrement des appels, sans JemRec (capture/MiseEnRouteActivity). -->
     <string name="mise_titre">Mise en route</string>
     <string name="mise_etape">Étape %1$d sur 4</string>
 
-    <string name="mise_accueil_titre">Enregistrer les appels sans JemRec</string>
+    <string name="mise_accueil_titre">Enregistrer vos appels</string>
     <string name="mise_accueil_corps">Cette app enregistre elle-même les appels de ce téléphone. Il suffit de la configurer une fois : quatre étapes, environ cinq minutes. À chaque étape, l\'app vous dit quoi toucher et ce qui se passe si ça échoue.</string>
     <string name="mise_commencer">Commencer</string>
 
     <string name="mise_options_titre">Options pour les développeurs</string>
-    <string name="mise_options_corps">Ouvrez Paramètres, puis À propos du téléphone. Touchez 7 fois « Numéro de build ». Ce téléphone tourne sous Android %1$s.</string>
-    <string name="mise_options_masquees">Si les options pour les développeurs sont déjà visibles, passez à l\'étape suivante. Sur certains téléphones, « Numéro de build » se trouve dans Informations sur le logiciel.</string>
-    <string name="mise_options_pas_encore">Les options pour les développeurs ne sont pas encore activées. Touchez 7 fois « Numéro de build », puis essayez à nouveau.</string>
+    <string name="mise_options_corps">Ouvrez Paramètres, puis À propos du téléphone. Touchez 7 fois « Numéro de build ». Sur Samsung : « Informations sur le logiciel », puis 7 fois « Numéro de version ». Ce téléphone tourne sous Android %1$s.</string>
+    <string name="mise_options_masquees">Si les options pour les développeurs sont déjà visibles, passez à l\'étape suivante.</string>
+    <string name="mise_options_pas_encore">Les options pour les développeurs ne sont pas encore activées. Touchez 7 fois « Numéro de build » (« Numéro de version » sur Samsung), puis essayez à nouveau.</string>
     <string name="mise_ouvrir_apropos">Ouvrir À propos du téléphone</string>
     <string name="mise_ouvrir_options">Ouvrir les options pour les développeurs</string>
     <string name="mise_suivant">Continuer</string>
 
     <string name="mise_debogage_titre">Débogage sans fil</string>
-    <string name="mise_debogage_corps">Dans Options pour les développeurs, activez « Débogage sans fil ». Le téléphone doit être connecté au Wi-Fi : sans Wi-Fi, ce débogage ne fonctionne pas.</string>
+    <string name="mise_debogage_corps">Dans Options pour les développeurs, activez « Débogage sans fil ». Android demande alors l\'accord pour ce réseau : cochez « Toujours autoriser sur ce réseau », puis « Autoriser ». Sans cette case, l\'enregistrement ne repart pas après un redémarrage du téléphone. Sous Android 12, Android repose la question à chaque redémarrage : touchez « Autoriser ». Le téléphone doit être connecté au Wi-Fi : sans Wi-Fi, ce débogage ne fonctionne pas.</string>
     <string name="mise_debogage_wifi">Le Wi-Fi n\'est pas allumé. Allumez-le, puis continuez.</string>
     <string name="mise_debogage_pas_encore">Le débogage sans fil n\'est pas encore activé.</string>
 
-    <string name="mise_appairage_volet">Ouvrez « Associer l\'appareil avec un code » dans Débogage sans fil. Puis tirez ce volet par-dessus et tapez le code à 6 chiffres dans « Taper le code ».</string>
+    <string name="mise_appairage_volet">Ouvrez « Associer l\'appareil avec un code d\'association » dans Débogage sans fil. Puis tirez ce volet par-dessus et tapez le code à 6 chiffres dans « Taper le code ».</string>
     <string name="mise_appairage_titre">Associer le téléphone à lui-même</string>
-    <string name="mise_appairage_corps">Dans Débogage sans fil, touchez « Associer l\'appareil avec un code ». Android affiche alors un code à 6 chiffres. Tapez-le ci-dessous : c\'est la seule saisie de l\'installation.</string>
+    <string name="mise_appairage_corps">Dans Débogage sans fil, touchez « Associer l\'appareil avec un code d\'association ». Pas la ligne « code QR ». Android affiche alors un code à 6 chiffres. Tapez-le ci-dessous : c\'est la seule saisie de l\'installation.</string>
     <string name="mise_appairage_port_trouve">Le dialogue est ouvert, le port est trouvé. Vous pouvez taper le code.</string>
-    <string name="mise_appairage_port_absent">Le dialogue « Associer l\'appareil avec un code » n\'est pas ouvert. L\'app le cherche toutes les secondes.</string>
+    <string name="mise_appairage_port_absent">Le dialogue « Associer l\'appareil avec un code d\'association » n\'est pas ouvert. L\'app le cherche toutes les secondes.</string>
     <string name="mise_appairage_code">Code à 6 chiffres</string>
     <string name="mise_appairage_format">Le code tient en 6 chiffres.</string>
-    <string name="mise_appairage_pas_de_port">Ouvrez d\'abord le dialogue « Associer l\'appareil avec un code », puis tapez le code.</string>
-    <string name="mise_appairage_mdns_echec">Votre Wi-Fi bloque peut-être la découverte. Saisissez l\'adresse et le port affichés.</string>
+    <string name="mise_appairage_pas_de_port">Ouvrez d\'abord le dialogue « Associer l\'appareil avec un code d\'association », puis tapez le code.</string>
+    <string name="mise_appairage_mdns_echec">Le dialogue est ouvert et ce message reste ? Votre Wi-Fi bloque la découverte : saisissez le port affiché.</string>
     <string name="mise_appairage_manuel_aide">Ou saisissez à la main l\'adresse IP et le port affichés à côté du code. Laissez-les vides pour la découverte automatique.</string>
     <string name="mise_appairage_ip_indice">Adresse IP, ex. 192.168.1.20</string>
     <string name="mise_appairage_port_indice">Port d\'appairage</string>

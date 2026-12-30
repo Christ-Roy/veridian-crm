@@ -14,6 +14,7 @@ import java.io.File
  *   am broadcast -a site.veridian.telephonie.COMMANDE -n site.veridian.telephonie/.Commandes --es c <commande> [...]
  *
  *  - `canal` [--es valeur essai|stable] : canal de mise à jour suivi (sans valeur : le dit) ; une autre valeur est refusée ;
+ *  - `maj` : comme le bouton « Vérifier » : lit le canal et installe tout de suite ;
  *  - `demarrer` : démarre le service (il n'est pas exporté) ;
  *  - `configurer` : importe acces.json et reglages.json déposés dans /sdcard/Android/data/<paquet>/files/ (puis effacés) ;
  *  - `mode` --es valeur miroir|ecriture : passer en écriture oublie les empreintes (tout est replanifié une fois) ;
@@ -65,6 +66,7 @@ class Commandes : BroadcastReceiver() {
                 "canal ${avant.valeur} → ${canal.valeur}"
             }
         }
+        "maj" -> { s.misesAJour.verifierMaintenant(); "vérification lancée" }
         "demarrer" -> { ServiceSynchro.demarrer(ctx, origine = "commande"); "service démarré" }
         "relire" -> { s.signalerTout(complet = i.getBooleanExtra("complet", false)); "relecture demandée" }
         "ce-qui-part" -> {

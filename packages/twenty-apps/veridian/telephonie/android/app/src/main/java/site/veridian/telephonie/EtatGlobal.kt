@@ -1,8 +1,6 @@
 package site.veridian.telephonie
 
-import android.Manifest
 import android.content.Context
-import android.os.Build
 import android.os.PowerManager
 import android.content.pm.PackageManager
 import site.veridian.telephonie.contrat.Installation
@@ -23,6 +21,8 @@ data class EtatGlobal(
         EtatDemon.MORT -> "Arrêté"
         EtatDemon.INCONNU -> EtatGlobalCalcul.LIBELLE_NON_VERIFIE
         EtatDemon.ATTEND_WIFI -> EtatGlobalCalcul.LIBELLE_ATTEND_WIFI
+        EtatDemon.WIFI_A_AUTORISER -> EtatGlobalCalcul.LIBELLE_WIFI_A_AUTORISER
+        EtatDemon.NON_ACTIVE -> EtatGlobalCalcul.LIBELLE_NON_ACTIVE
     }
 
     val toutFonctionne: Boolean get() = problemes.isEmpty()
@@ -37,11 +37,16 @@ enum class Reparation(val libelle: String) {
     CRM("Se reconnecter à Twenty"),
     BATTERIE("Ne pas endormir l'app"),
     WIFI("Ouvrir le Wi-Fi"),
+    DEBOGAGE("Autoriser ce Wi-Fi"),
+    ENVOI("Commencer l'envoi"),
 }
 
 /** ATTEND_WIFI : arrêté et impossible à relancer avant le Wi-Fi (après un redémarrage, Android ne rouvre le
- *  débogage sans fil qu'en Wi-Fi) ; refaire la mise en route n'y change rien, le retour du Wi-Fi le relance seul. */
-enum class EtatDemon { VIVANT, MORT, INCONNU, ATTEND_WIFI }
+ *  débogage sans fil qu'en Wi-Fi) ; refaire la mise en route n'y change rien, le retour du Wi-Fi le relance seul.
+ *  WIFI_A_AUTORISER : en Wi-Fi, mais Android referme aussitôt le débogage sans fil sur un réseau jamais marqué « Toujours
+ *  autoriser sur ce réseau » (S10e, 29/12/2026).
+ *  NON_ACTIVE : jamais mis en route ici. L'enregistrement est facultatif, ce n'est pas un problème à régler. */
+enum class EtatDemon { VIVANT, MORT, INCONNU, ATTEND_WIFI, WIFI_A_AUTORISER, NON_ACTIVE }
 
 enum class EtatCrm { CONNECTE, NON_CONFIGURE, RECONNEXION, INJOIGNABLE }
 
@@ -53,6 +58,7 @@ data class Entrees(
     val reconnexion: Boolean,
     val crmPret: Boolean,
     val dernierEnvoiMs: Long?,
+    val envoi: Boolean = true,
 )
 
 object EtatGlobalCalcul {
@@ -71,7 +77,10 @@ object EtatGlobalCalcul {
                 EtatDemon.INCONNU -> add(Probleme("L'enregistrement des appels n'est pas encore confirmé", Reparation.DEMON))
                 EtatDemon.ATTEND_WIFI -> add(Probleme("L'enregistrement des appels s'est arrêté au redémarrage du téléphone. " +
                     "Il repart seul dès que le téléphone est en Wi-Fi, même sans Internet : un partage de connexion suffit", Reparation.WIFI))
-                EtatDemon.VIVANT -> Unit
+                EtatDemon.WIFI_A_AUTORISER -> add(Probleme("L'enregistrement des appels est arrêté : Android attend votre accord pour ce Wi-Fi. " +
+                    "Activez « Débogage sans fil », cochez « Toujours autoriser sur ce réseau », puis touchez « Autoriser ». Il repart seul ensuite. " +
+                    "Sous Android 12, la question revient après chaque redémarrage du téléphone", Reparation.DEBOGAGE))
+                EtatDemon.VIVANT, EtatDemon.NON_ACTIVE -> Unit
             }
             when (crm) {
                 EtatCrm.NON_CONFIGURE -> add(Probleme("Pas encore relié à votre CRM", Reparation.CRM))
@@ -80,18 +89,19 @@ object EtatGlobalCalcul {
                 EtatCrm.CONNECTE -> Unit
             }
         }
-        return EtatGlobal(problemes, e.dernierEnvoiMs, e.demon, crm)
+        return EtatGlobal(problemes + listOfNotNull(
+            // Vu le 29/12/2026 sur un téléphone neuf : l'accueil disait « Tout fonctionne » alors que rien ne partait.
+            Probleme("Rien ne part au CRM : l'envoi n'est pas activé", Reparation.ENVOI).takeIf { e.crmConfigure && !e.envoi }), e.dernierEnvoiMs, e.demon, crm)
     }
 
     const val LIBELLE_ACTIF = "Actif ✓"
     const val LIBELLE_NON_VERIFIE = "Pas encore vérifié"
     const val LIBELLE_ATTEND_WIFI = "Arrêté, repart en Wi-Fi"
+    const val LIBELLE_WIFI_A_AUTORISER = "Arrêté, Wi-Fi à autoriser"
+    const val LIBELLE_NON_ACTIVE = "Pas activé (facultatif) : Réglages, mise en route pas à pas"
 
-    /** Autorisations qui font marcher l'envoi des appels et SMS (et l'enregistrement). */
-    val PERMISSIONS = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,
-        Manifest.permission.RECEIVE_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_CONTACTS,
-        Manifest.permission.READ_PHONE_STATE,
-        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+    /** Autorisations qui font marcher l'envoi (et l'enregistrement). */
+    val PERMISSIONS = Edition.permissions
 }
 
 /** Ce que le moteur écrit au fil de l'eau (envois, surveillance du démon) et relit ici. */
@@ -130,6 +140,7 @@ fun lireEtatGlobal(ctx: Context): EtatGlobal {
         reconnexion = reglages.reconnexion != null,
         crmPret = crmPret,
         dernierEnvoiMs = MoteurEtat.dernierEnvoi(ctx),
+        envoi = !reglages.miroir,
     ))
 }
 

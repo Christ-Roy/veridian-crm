@@ -53,4 +53,14 @@ class DecisionsTest {
         assertFalse(Decisions.codeValide("12345a"))
         assertFalse(Decisions.codeValide(""))
     }
+
+    /** S10e, 29/12/2026 : « Autoriser le débogage sans fil sur ce réseau ? » surgissait toutes les 30 à 90 s. */
+    @Test
+    fun laQuestionDAndroidNeSeReposePasAChaqueEssai() {
+        val refus = 1_000_000_000_000L
+        assertTrue(Decisions.peutReposerLaQuestion(0L, refus))
+        assertFalse(Decisions.peutReposerLaQuestion(refus, refus + 90_000))
+        assertTrue(Decisions.peutReposerLaQuestion(refus, refus + Decisions.SILENCE_MS))
+        assertTrue("horloge reculée", Decisions.peutReposerLaQuestion(refus, refus - 1))
+    }
 }

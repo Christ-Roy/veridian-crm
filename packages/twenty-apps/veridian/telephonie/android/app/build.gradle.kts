@@ -30,6 +30,14 @@ android {
         }
     }
 
+    // Deux applications, jamais l'une pour l'autre : contrat/MiseAJour.kt, Edition (paquets, canaux, SMS).
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "edition"
+    productFlavors {
+        create("complete") { dimension = "edition" }
+        create("client") { dimension = "edition"; applicationIdSuffix = ".client" }
+    }
+
     signingConfigs {
         if (signature != null) create("release") {
             storeFile = file(signature.getProperty("storeFile"))
@@ -49,7 +57,8 @@ android {
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    lint { abortOnError = false; checkReleaseBuilds = false }
+    // Une fonction absente du plus vieil Android accepté (minSdk) plante chez le client : lancé par construire.sh, il bloque.
+    lint { checkOnly += "NewApi"; abortOnError = true; checkReleaseBuilds = false }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 

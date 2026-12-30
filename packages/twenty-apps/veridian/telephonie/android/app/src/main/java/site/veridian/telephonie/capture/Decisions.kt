@@ -4,6 +4,12 @@ package site.veridian.telephonie.capture
  * Décisions pures, sans Android ni réseau : testables sur la JVM plus tard, sans téléphone.
  */
 object Decisions {
+    /** Silence après un refus d'Android : sa question ne se repose pas à chaque essai. */
+    const val SILENCE_MS = 6 * 3_600_000L
+
+    fun peutReposerLaQuestion(refuseLe: Long, maintenant: Long): Boolean =
+        refuseLe == 0L || maintenant - refuseLe >= SILENCE_MS || maintenant < refuseLe
+
     /** Le démon répond à 'P' par « PONG … » (Wire.java, COMMAND_PING). */
     fun reponseDemon(brut: String?): Boolean = brut?.trimStart()?.startsWith("PONG") == true
 

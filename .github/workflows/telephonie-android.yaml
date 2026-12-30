@@ -24,6 +24,11 @@ on:
         type: choice
         default: etat
         options: [etat, essai, promouvoir, pourcentage, suspendre, reprendre, minimale, retour]
+      edition:
+        description: Application concernée (complete, avec les SMS ; client, appels seulement)
+        type: choice
+        default: complete
+        options: [complete, client]
       canal:
         description: Canal (pourcentage, suspendre, reprendre, minimale)
         type: choice
@@ -162,6 +167,10 @@ jobs:
           export TELEPHONIE_VERSION="$(TZ=Europe/Paris date +%Y%m%d.%H%M)-${SOURCE::10}"
           if [ "$ACTION" = retour ]; then export TELEPHONIE_VERSION="$TELEPHONIE_VERSION-retour" TELEPHONIE_SANS_FIXTURES=1; fi
           outils/construire.sh
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            mkdir -p app/build/outputs/apk/complete/release
+            cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/complete/release/app-complete-release.apk
+          fi
           { echo "VERSION=$TELEPHONIE_VERSION"; echo "CODE=$TELEPHONIE_VERSION_CODE"; echo "SOURCE=$SOURCE"; } >> "$GITHUB_ENV"
       - name: Publier dans le canal d'essai (jamais le stable)
         env:
@@ -170,9 +179,13 @@ jobs:
           set -euo pipefail
           # L'app Twenty (sources du SDK), pour un Twenty qui n'est pas le nôtre : voir LISEZMOI.md
           tar czf "$RUNNER_TEMP/telephonie-twenty-app.tgz" -C ../.. telephonie/src telephonie/package.json \
-            telephonie/yarn.lock telephonie/tsconfig.json telephonie/.yarnrc.yml telephonie/.nvmrc telephonie/LISEZMOI.md
-          python3 "$RUNNER_TEMP/canaux.py" essai "$GITHUB_REPOSITORY" --code "$CODE" --version "$VERSION" --commit "$SOURCE" \
-            app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/telephonie-twenty-app.tgz"
+            telephonie/yarn.lock telephonie/tsconfig.json telephonie/.yarnrc.yml telephonie/.nvmrc telephonie/LISEZMOI.md telephonie/LISEZMOI-CLIENT.md
+          python3 "$RUNNER_TEMP/canaux.py" essai "$GITHUB_REPOSITORY" --edition complete --code "$CODE" --version "$VERSION" --commit "$SOURCE" \
+            app/build/outputs/apk/complete/release/app-complete-release.apk "$RUNNER_TEMP/telephonie-twenty-app.tgz"
+          # Un retour vers un commit d'avant les éditions ne reconstruit que l'application complète.
+          [ -f app/build/outputs/apk/client/release/app-client-release.apk ] || exit 0
+          python3 "$RUNNER_TEMP/canaux.py" essai "$GITHUB_REPOSITORY" --edition client --code "$CODE" --version "$VERSION" --commit "$SOURCE" \
+            app/build/outputs/apk/client/release/app-client-release.apk "$RUNNER_TEMP/telephonie-twenty-app.tgz"
       - if: always()
         run: |
           rm -rf "$RUNNER_TEMP/signature" "$RUNNER_TEMP/canaux.py" "$RUNNER_TEMP/telephonie-twenty-app.tgz"
@@ -200,6 +213,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ACTION: ${{ inputs.action }}
           CANAL: ${{ inputs.canal }}
+          EDITION: ${{ inputs.edition }}
           CODE: ${{ inputs.code }}
           POURCENTAGE: ${{ inputs.pourcentage }}
           RAISON: ${{ inputs.raison }}
@@ -207,13 +221,13 @@ jobs:
           set -euo pipefail
           case "$ACTION" in
             etat) ;;
-            promouvoir) python3 outils/canaux.py promouvoir "$GITHUB_REPOSITORY" --code "$CODE" --pourcentage "$POURCENTAGE" ;;
-            pourcentage) python3 outils/canaux.py pourcentage "$GITHUB_REPOSITORY" --canal "$CANAL" --pourcentage "$POURCENTAGE" ;;
-            suspendre) python3 outils/canaux.py suspendre "$GITHUB_REPOSITORY" --canal "$CANAL" --raison "$RAISON" ;;
-            reprendre) python3 outils/canaux.py reprendre "$GITHUB_REPOSITORY" --canal "$CANAL" ;;
-            minimale) python3 outils/canaux.py minimale "$GITHUB_REPOSITORY" --canal "$CANAL" --code "$CODE" ;;
+            promouvoir) python3 outils/canaux.py promouvoir "$GITHUB_REPOSITORY" --edition "$EDITION" --code "$CODE" --pourcentage "$POURCENTAGE" ;;
+            pourcentage) python3 outils/canaux.py pourcentage "$GITHUB_REPOSITORY" --edition "$EDITION" --canal "$CANAL" --pourcentage "$POURCENTAGE" ;;
+            suspendre) python3 outils/canaux.py suspendre "$GITHUB_REPOSITORY" --edition "$EDITION" --canal "$CANAL" --raison "$RAISON" ;;
+            reprendre) python3 outils/canaux.py reprendre "$GITHUB_REPOSITORY" --edition "$EDITION" --canal "$CANAL" ;;
+            minimale) python3 outils/canaux.py minimale "$GITHUB_REPOSITORY" --edition "$EDITION" --canal "$CANAL" --code "$CODE" ;;
             *) echo "action inconnue" >&2; exit 2 ;;
           esac
-          python3 outils/canaux.py etat "$GITHUB_REPOSITORY"
+          for E in complete client; do python3 outils/canaux.py etat "$GITHUB_REPOSITORY" --edition "$E"; done
       - if: always()
         run: git clean -ffdx

@@ -76,6 +76,17 @@ jobs:
           gh api "repos/$DEPOT/contents/.github/scripts/hors-produit.regex?ref=$REF_WF" -q .content | base64 -d > /tmp/hors-produit.regex
           bash /tmp/resoudre.sh main "${TAG_DEMANDE:-}" "${SHA_RUN:-}" | tee -a "$GITHUB_OUTPUT"
 
+      # Une poussée ne joue que les épreuves touchées (29/12/2026) : la prod exige la série complète sur ce commit.
+      - name: Toutes les épreuves vertes sur le commit livré
+        env:
+          SHA: ${{ steps.tag.outputs.sha }}
+          REF_WF: ${{ github.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$DEPOT/contents/.github/scripts/choisir-epreuves.py?ref=$REF_WF" -q .content | base64 -d > /tmp/choisir-epreuves.py
+          python3 /tmp/choisir-epreuves.py --completes "$SHA"
+
       # Parente (19/12/2026) : l'image servie en prod porte un nom de prod. Même manifeste (même empreinte) que staging-<sha7>,
       # recopié sous prod-<sha7> par l'API du registre ; le job de prod ne reçoit plus jamais un tag staging-.
       - name: "Tag de prod : prod-<sha7>, même empreinte que l'image de staging vérifiée"

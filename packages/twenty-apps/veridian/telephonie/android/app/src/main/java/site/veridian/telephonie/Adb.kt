@@ -1,11 +1,11 @@
 package site.veridian.telephonie
 
 import android.content.Context
+import site.veridian.telephonie.capture.DebogageSansFil
 import site.veridian.telephonie.capture.SyncFichier
 import site.veridian.telephonie.contrat.Politique
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import android.provider.Settings
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.File
@@ -49,6 +49,28 @@ import javax.net.ssl.X509TrustManager
  * Une commande à la fois (verrou). Le protocole : https://android.googlesource.com/platform/packages/modules/adb/+/main/protocol.txt
  */
 class Adb(private val ctx: Context) {
+    companion object {
+        private const val DELAI_BALAYAGE_S = 8L
+        /** Ports éphémères de Linux, où adbd ouvre le débogage sans fil : essayés d'abord. */
+        private val PORTS_ADB = 32768..60999
+
+        /** Les ports de [ports] que [ouvert] accepte, essayés dans l'ordre par 32 fils, jusqu'à [finNano]. */
+        internal fun portsOuverts(ports: Sequence<Int>, finNano: Long, ouvert: (Int) -> Boolean): List<Int> {
+            val suite = ports.iterator()
+            val trouves = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+            val fils = List(32) {
+                kotlin.concurrent.thread(name = "balayage") {
+                    while (System.nanoTime() < finNano) {
+                        val p = synchronized(suite) { if (suite.hasNext()) suite.next() else null } ?: break
+                        if (ouvert(p)) trouves += p
+                    }
+                }
+            }
+            fils.forEach { it.join() }
+            return trouves.sorted()
+        }
+    }
+
     private var cles = Cles(ctx)
     private var connexion: Connexion? = null
     @Volatile var etat: String = "non connecté"; private set
@@ -165,15 +187,7 @@ class Adb(private val ctx: Context) {
 
     /** Port TLS du débogage sans fil, rallumé au besoin (il faut le Wi-Fi). */
     private fun portSansFil(): Int? {
-        try {
-            if (Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) != 1) {
-                Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
-                Journal.log("adb : débogage sans fil rallumé")
-                Thread.sleep(3000)
-            }
-        } catch (e: SecurityException) {
-            Journal.erreur("adb : WRITE_SECURE_SETTINGS manquant", e)
-        }
+        if (DebogageSansFil.rallumer(ctx) == DebogageSansFil.Etat.REFUSE) return null
         return portMdns() ?: balayer()
     }
 
@@ -192,7 +206,7 @@ class Adb(private val ctx: Context) {
                 nsd.resolveService(s, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(s: NsdServiceInfo?, e: Int) {}
                     override fun onServiceResolved(s: NsdServiceInfo) {
-                        val adresses = s.hostAddresses.map { it.hostAddress }
+                        val adresses = site.veridian.telephonie.capture.Appairage.adressesDe(s).map { it.hostAddress }
                         if (adresses.any { estLocale(it) }) { port = s.port; trouve.countDown() }
                     }
                 })
@@ -214,13 +228,15 @@ class Adb(private val ctx: Context) {
             .any { it.hostAddress == adresse }
     } catch (_: Exception) { false }
 
-    /** Repli : les ports TCP ouverts en local, puis le premier qui répond STLS à un CNXN. */
+    /** Repli : les ports TCP ouverts en local, puis le premier qui répond STLS à un CNXN. Borné : un Samsung laisse chaque
+     *  port fermé attendre au lieu de refuser, le balayage y durait 20 min et bloquait la surveillance (29/12/2026). */
     private fun balayer(): Int? {
-        val ouverts = (1024..65535).toList().parallelStream().filter { p ->
+        val fin = System.nanoTime() + TimeUnit.SECONDS.toNanos(DELAI_BALAYAGE_S)
+        val ouverts = portsOuverts(PORTS_ADB.asSequence() + (1024..65535).asSequence().filter { it !in PORTS_ADB }, fin) { p ->
             p != 5555 && p != 5037 && p != 8022 && try {
                 Socket().use { it.connect(InetSocketAddress("127.0.0.1", p), 150) }; true
             } catch (_: Exception) { false }
-        }.toArray().map { it as Int }
+        }
         return ouverts.firstOrNull { Connexion.repondSTLS(it) }
     }
 

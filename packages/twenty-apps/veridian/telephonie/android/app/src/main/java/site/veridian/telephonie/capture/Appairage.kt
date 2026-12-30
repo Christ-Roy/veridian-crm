@@ -78,7 +78,7 @@ object Appairage {
             if (gestion(ctx).pair(hote, port, code)) {
                 Resultat.Ok
             } else {
-                Resultat.Echec("Code refusé. Rouvrez « Associer l'appareil avec un code » pour un code neuf, puis réessayez.")
+                Resultat.Echec("Code refusé. Rouvrez « Associer l'appareil avec un code d'association » pour un code neuf, puis réessayez.")
             }
         } catch (e: IOException) {
             Resultat.NonAbouti("Association impossible, adb ne répond pas : ${e.message ?: e.javaClass.simpleName}")
@@ -90,7 +90,7 @@ object Appairage {
     /** Connexion adb à ce téléphone, par le port TLS du débogage sans fil. */
     suspend fun connecter(ctx: Context): Resultat = withContext(Dispatchers.IO) {
         val port = chercher(ctx, TYPE_CONNEXION, 8_000)
-            ?: return@withContext Resultat.NonAbouti("Débogage sans fil introuvable : il doit être activé et le Wi-Fi allumé.")
+            ?: return@withContext Resultat.NonAbouti("Débogage sans fil introuvable. En Wi-Fi, désactivez « Débogage sans fil », réactivez-le, puis réessayez.")
         val g = gestion(ctx)
         try {
             g.connect(HOTE, port)
@@ -125,11 +125,19 @@ object Appairage {
         }, DELAI_COMMANDE_MS)
         try {
             flux.openOutputStream().apply { write(SyncFichier.envoi(chemin, donnees)); flush() }
-            SyncFichier.reussi(flux.openInputStream().readNBytes(4))
+            SyncFichier.reussi(lire(flux.openInputStream(), 4))
         } finally {
             garde.cancel()
             try { flux.close() } catch (_: Exception) {}
         }
+    }
+
+    /** `readNBytes` n'existe qu'à partir d'Android 13. */
+    private fun lire(flux: java.io.InputStream, combien: Int): ByteArray {
+        val lu = ByteArray(combien)
+        var n = 0
+        do { val k = flux.read(lu, n, combien - n); if (k > 0) n += k } while (k > 0 && n < combien)
+        return lu.copyOf(n)
     }
 
     private fun executer(commande: String, entree: String?): String {
@@ -171,7 +179,7 @@ object Appairage {
                 nsd.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) {}
                     override fun onServiceResolved(resolu: NsdServiceInfo) {
-                        if (resolu.hostAddresses.any { estLocale(it) }) {
+                        if (adressesDe(resolu).any { estLocale(it) }) {
                             port.set(resolu.port)
                             trouve.countDown()
                         }
@@ -189,6 +197,10 @@ object Appairage {
             try { nsd.stopServiceDiscovery(ecoute) } catch (_: Exception) {}
         }
     }
+
+    /** `hostAddresses` n'existe qu'à partir d'Android 14 : avant, l'app plantait à l'étape du code (S10e, Android 12, 29/12/2026). */
+    fun adressesDe(service: NsdServiceInfo): List<InetAddress> =
+        if (Build.VERSION.SDK_INT >= 34) service.hostAddresses else @Suppress("DEPRECATION") listOfNotNull(service.host)
 
     private fun estLocale(adresse: InetAddress): Boolean = try {
         NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }

@@ -100,7 +100,7 @@ class Reglages(private val ctx: Context) {
     val transcriptionVoulue get() = drapeau("transcription")
     val transcriptionActive get() = transcriptionVoulue && modele.exists()
     /** Messagerie vocale par le shell du téléphone (adb vers lui-même) : fonction avancée, choisie. */
-    val messagerieActive get() = drapeau("messagerie")
+    val messagerieActive get() = Edition.sms && drapeau("messagerie")
     /** Mise à jour de l'app : canal suivi (stable par défaut), et automatique sauf coupée à l'écran. */
     val canalMaj get() = site.veridian.telephonie.contrat.MiseAJour.Canal.de(texte("canal_maj"))
     val majAuto get() = prefs.getString("r.maj_auto", null) != "0"
@@ -117,7 +117,7 @@ class Reglages(private val ctx: Context) {
     val appels get() = espace.appels ?: Retenue.Appels.de(prefs.getString("r.appels", null))
     val inconnus get() = espace.inconnus ?: Retenue.Mode.de(prefs.getString("r.inconnus", null))
     /** Messages qu'Android 17 cache aux applications (conversations chiffrées), lus par le shell du téléphone. */
-    val conversationsVoulues get() = espace.conversationsChiffrees ?: drapeau("conversations")
+    val conversationsVoulues get() = Edition.sms && (espace.conversationsChiffrees ?: drapeau("conversations"))
     /** L'espace ne suffit pas : l'accès au shell se choisit sur le téléphone (messagerie vocale, ou cette option). */
     val conversationsActives get() = conversationsVoulues && (messagerieActive || drapeau("conversations"))
     /** Événements plus anciens que cette date (ms) ignorés ; 0 = tout l'historique. */

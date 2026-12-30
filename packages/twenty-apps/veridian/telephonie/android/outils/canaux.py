@@ -5,6 +5,10 @@
   stable  release `telephonie-android` : ce que reçoivent les clients. N'avance QUE par `promouvoir`, d'une version déjà
           publiée en essai : mêmes octets, même empreinte, rien n'est reconstruit.
 
+Deux éditions, deux applications (`--edition`, complete par défaut), chacune avec ses deux canaux, sans rien en commun :
+  complete  appels, SMS et MMS : releases ci-dessus ;
+  client    appels seulement, sans rien que Google Play Protect refuse : `telephonie-client-essai` et `telephonie-client`.
+
 Chaque release porte `manifeste.json` (lu par l'app, contrat/MiseAJour.kt), `telephonie-crm-<code>.apk` (jamais remplacé)
 et sa fiche `telephonie-crm-<code>.json`. Le manifeste est toujours écrit en dernier.
 
@@ -31,8 +35,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-TAGS = {"stable": "telephonie-android", "essai": "telephonie-android-essai"}
-NOMS = {"stable": "Téléphonie CRM (dernière version)", "essai": "Téléphonie CRM (versions d'essai)"}
+EDITIONS = {
+    "complete": {"tags": {"stable": "telephonie-android", "essai": "telephonie-android-essai"}, "guide": "telephonie/LISEZMOI.md",
+                 "noms": {"stable": "Téléphonie CRM (dernière version)", "essai": "Téléphonie CRM (versions d'essai)"}},
+    "client": {"tags": {"stable": "telephonie-client", "essai": "telephonie-client-essai"}, "guide": "telephonie/LISEZMOI-CLIENT.md",
+               "noms": {"stable": "Téléphonie CRM, appels (dernière version)", "essai": "Téléphonie CRM, appels (versions d'essai)"}},
+}
+CANAUX = ("stable", "essai")
 FORMAT, MIN_SDK, GARDEES = 1, 31, 8
 CODE_MAX = 2_100_000_000
 PROVISOIRE = "nouveau-"
@@ -75,16 +84,16 @@ def faire_fiche(code, version, commit, apk, archive):
             "minSdk": MIN_SDK, "archiveSha256": sha256(archive)}
 
 
-def faire_manifeste(depot, canal, fiche, pourcentage, minimale, suspendu=False, raison=""):
+def faire_manifeste(depot, edition, canal, fiche, pourcentage, minimale, suspendu=False, raison=""):
     """Le contrat de contrat/MiseAJour.kt : tout champ est obligatoire, l'app refuse le reste."""
     code = fiche["versionCode"]
     if not 0 <= pourcentage <= 100:
         raise Refus(f"pourcentage {pourcentage}")
     if not 0 <= minimale <= code:
         raise Refus(f"version minimale {minimale} au-dessus de la version publiée {code}")
-    return {"format": FORMAT, "canal": canal, "suspendu": bool(suspendu), "raison": raison[:200], "versionCode": code,
+    return {"format": FORMAT, "edition": edition, "canal": canal, "suspendu": bool(suspendu), "raison": raison[:200], "versionCode": code,
             "versionName": fiche["versionName"], "taille": fiche["taille"], "sha256": fiche["sha256"],
-            "url": f"https://github.com/{depot}/releases/download/{TAGS[canal]}/{nom_apk(code)}",
+            "url": f"https://github.com/{depot}/releases/download/{EDITIONS[edition]['tags'][canal]}/{nom_apk(code)}",
             "versionMinimale": minimale, "pourcentage": pourcentage, "minSdk": fiche["minSdk"]}
 
 
@@ -118,7 +127,7 @@ def a_retirer(noms, code_manifeste, gardees=GARDEES):
     return [n for c in vieux for n in (nom_apk(c), nom_fiche(c), nom_archive(c)) if n in noms]
 
 
-def notes(canal, fiche, depot, guide=None):
+def notes(canal, fiche, depot, guide=None, edition="complete"):
     # La page veridian.site/telephonie lit « Téléphonie CRM <version> (commit … » : ne pas changer cette forme.
     # Elle renvoie aussi à cette release pour le mode d'emploi : le LISEZMOI de l'archive est recopié ici, à chaque
     # ouverture à tous, depuis sa seule source (veridian-crm-apps/telephonie/LISEZMOI.md, dépôt privé).
@@ -128,14 +137,14 @@ def notes(canal, fiche, depot, guide=None):
     archive = "telephonie-twenty-app.tgz : l'app Twenty (objets Appels et SMS, rôle Téléphone), à installer dans votre Twenty."
     if guide:
         return (tete + archive + "\n\n---\n\n" + guide)[:GUIDE_MAX]
-    return tete + "Installation : LISEZMOI.md dans l'archive telephonie-twenty-app.tgz de cette release\n" + archive
+    return tete + f"Installation : {EDITIONS[edition]['guide'].split('/')[-1]} dans l'archive telephonie-twenty-app.tgz de cette release\n" + archive
 
 
-def guide_de(archive):
+def guide_de(archive, edition="complete"):
     """Le LISEZMOI de l'archive de l'app Twenty, ou None (archive illisible ou sans guide)."""
     try:
         with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as t:
-            f = t.extractfile("telephonie/LISEZMOI.md")
+            f = t.extractfile(EDITIONS[edition]["guide"])
             return f.read(GUIDE_MAX).decode() if f else None
     except (tarfile.TarError, KeyError, OSError, UnicodeDecodeError, EOFError):
         return None
@@ -149,8 +158,9 @@ class _SansRedirection(urllib.request.HTTPRedirectHandler):
 
 
 class GitHub:
-    def __init__(self, depot, jeton, a_blanc=False):
+    def __init__(self, depot, jeton, a_blanc=False, edition="complete"):
         self.api, self.jeton, self.a_blanc = f"https://api.github.com/repos/{depot}", jeton, a_blanc
+        self.edition, self.tags, self.noms = edition, EDITIONS[edition]["tags"], EDITIONS[edition]["noms"]
         self.ouvrir = urllib.request.build_opener(_SansRedirection).open
 
     def _appel(self, methode, url, corps=None, type_contenu="application/json", accepte="application/vnd.github+json"):
@@ -184,18 +194,18 @@ class GitHub:
     def release(self, canal):
         """La release d'un canal, brouillon compris (il n'a pas de tag tant qu'il n'est pas publié), ou None."""
         liste = self._appel("GET", f"{self.api}/releases?per_page=100") or []
-        return next((x for x in liste if x["tag_name"] == TAGS[canal]), None) or \
-            next((x for x in liste if x.get("draft") and x["name"] == NOMS[canal]), None)
+        return next((x for x in liste if x["tag_name"] == self.tags[canal]), None) or \
+            next((x for x in liste if x.get("draft") and x["name"] == self.noms[canal]), None)
 
     def creer(self, canal, corps, commit):
-        return self._appel("POST", f"{self.api}/releases", {"tag_name": TAGS[canal], "target_commitish": commit, "name": NOMS[canal],
+        return self._appel("POST", f"{self.api}/releases", {"tag_name": self.tags[canal], "target_commitish": commit, "name": self.noms[canal],
                            "body": corps, "prerelease": canal == "essai", "draft": True, "make_latest": "false"})
 
     def annoter(self, r, canal, corps, commit):
-        self._appel("PATCH", f"{self.api}/releases/{r['id']}", {"name": NOMS[canal], "body": corps, "make_latest": "false"} if not r.get("draft")
-                    else {"tag_name": TAGS[canal], "name": NOMS[canal], "body": corps, "target_commitish": commit})
+        self._appel("PATCH", f"{self.api}/releases/{r['id']}", {"name": self.noms[canal], "body": corps, "make_latest": "false"} if not r.get("draft")
+                    else {"tag_name": self.tags[canal], "name": self.noms[canal], "body": corps, "target_commitish": commit})
         if not r.get("draft"):
-            self._appel("PATCH", f"{self.api}/git/refs/tags/{TAGS[canal]}", {"sha": commit, "force": True})
+            self._appel("PATCH", f"{self.api}/git/refs/tags/{self.tags[canal]}", {"sha": commit, "force": True})
 
     def lire(self, r, nom):
         a = next((x for x in (r or {}).get("assets", []) if x["name"] == nom), None)
@@ -253,7 +263,7 @@ class Canaux:
         self.gh.poser(r, {nom_apk(code): apk, nom_archive(code): archive, nom_fiche(code): self._json(fiche)})
         # Une construction ne lève jamais une suspension, même posée pendant le téléversement : seul `reprendre` le fait.
         avant = self.manifeste(self.gh.release("essai")) or avant
-        m = faire_manifeste(self.depot, "essai", fiche, 100, (avant or {}).get("versionMinimale", 0),
+        m = faire_manifeste(self.depot, self.gh.edition, "essai", fiche, 100, (avant or {}).get("versionMinimale", 0),
                             (avant or {}).get("suspendu", False), (avant or {}).get("raison", ""))
         self.gh.poser(r, {"manifeste.json": self._json(m)})
         self.gh.annoter(r, "essai", corps, commit)
@@ -267,7 +277,7 @@ class Canaux:
         avant = self.manifeste(r)
         fiche, apk, archive = self._fiche(essai, code), self.gh.lire(essai, nom_apk(code)), self.gh.lire(essai, nom_archive(code))
         verifier_promotion(code, fiche, apk, archive, avant)
-        m = faire_manifeste(self.depot, "stable", fiche, pourcentage, (avant or {}).get("versionMinimale", 0))
+        m = faire_manifeste(self.depot, self.gh.edition, "stable", fiche, pourcentage, (avant or {}).get("versionMinimale", 0))
         self.gh.poser(r, {nom_apk(code): apk, nom_archive(code): archive, nom_fiche(code): self._json(fiche)})
         if pourcentage == 100:
             self._lien(r, fiche, apk, archive)
@@ -279,7 +289,7 @@ class Canaux:
     def _lien(self, r, fiche, apk, archive):
         """Le lien public (page de téléchargement) : seulement quand la version est ouverte à tous."""
         self.gh.poser(r, {LIEN: apk, LIEN + ".sha256": f"{fiche['sha256']}  {LIEN}\n".encode(), "telephonie-twenty-app.tgz": archive})
-        self.gh.annoter(r, "stable", notes("stable", fiche, self.depot, guide_de(archive)), fiche["commit"])
+        self.gh.annoter(r, "stable", notes("stable", fiche, self.depot, guide_de(archive, self.gh.edition), self.gh.edition), fiche["commit"])
 
     def _relire(self, canal, attendu):
         if self.gh.a_blanc:
@@ -298,7 +308,7 @@ class Canaux:
         if fiche is None:
             raise Refus(f"canal {canal} : fiche {m['versionCode']} absente")
         v = {"pourcentage": m["pourcentage"], "minimale": m["versionMinimale"], "suspendu": m["suspendu"], "raison": m["raison"], **champs}
-        neuf = faire_manifeste(self.depot, canal, fiche, v["pourcentage"], v["minimale"], v["suspendu"], v["raison"])
+        neuf = faire_manifeste(self.depot, self.gh.edition, canal, fiche, v["pourcentage"], v["minimale"], v["suspendu"], v["raison"])
         if canal == "stable" and v["pourcentage"] == 100 and m["pourcentage"] < 100:
             apk, archive = self.gh.lire(r, nom_apk(m["versionCode"])), self.gh.lire(r, nom_archive(m["versionCode"]))
             if apk is None or sha256(apk) != fiche["sha256"] or archive is None or sha256(archive) != fiche["archiveSha256"]:
@@ -322,11 +332,11 @@ class Canaux:
         return self._changer(canal, minimale=code)
 
     def etat(self):
-        for canal in TAGS:
+        for canal in CANAUX:
             r = self.gh.release(canal)
             m = self.manifeste(r)
             apks = sorted(a["name"] for a in (r or {}).get("assets", []) if a["name"].endswith(".apk"))
-            print(f"{canal} : " + ("pas de release" if r is None else f"{'BROUILLON (invisible des téléphones)' if r.get('draft') else 'publié'}, "
+            print(f"{self.gh.edition}, {canal} : " + ("pas de release" if r is None else f"{'BROUILLON (invisible des téléphones)' if r.get('draft') else 'publié'}, "
                   f"{json.dumps(m, ensure_ascii=False) if m else 'sans manifeste (aucune mise à jour proposée)'}, {len(apks)} APK"))
 
 
@@ -335,7 +345,8 @@ def main(argv=None):
     p.add_argument("commande", choices=["essai", "promouvoir", "pourcentage", "suspendre", "reprendre", "minimale", "etat"])
     p.add_argument("depot")
     p.add_argument("fichiers", nargs="*")
-    p.add_argument("--canal", choices=list(TAGS), default="stable")
+    p.add_argument("--canal", choices=list(CANAUX), default="stable")
+    p.add_argument("--edition", choices=list(EDITIONS), default="complete")
     p.add_argument("--code", type=int)
     p.add_argument("--version", default="")
     p.add_argument("--commit", default="")
@@ -343,7 +354,7 @@ def main(argv=None):
     p.add_argument("--raison", default="")
     p.add_argument("--a-blanc", action="store_true")
     a = p.parse_intermixed_args(argv)
-    c = Canaux(a.depot, GitHub(a.depot, os.environ.get("GH_TOKEN"), a.a_blanc))
+    c = Canaux(a.depot, GitHub(a.depot, os.environ.get("GH_TOKEN"), a.a_blanc, a.edition))
     try:
         if a.commande in ("essai", "promouvoir", "minimale") and not a.code and a.code != 0:
             raise Refus("--code attendu")

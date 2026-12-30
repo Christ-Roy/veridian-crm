@@ -1,0 +1,92 @@
+{
+ "apiVersion": "batch/v1",
+ "kind": "Job",
+ "metadata": {
+  "name": "telephone-virtuel",
+  "namespace": "lots",
+  "labels": {
+   "app.kubernetes.io/name": "telephone-virtuel",
+   "veridian.site/domaine": "lots",
+   "veridian.site/environnement": "interne",
+   "kueue.x-k8s.io/queue-name": "lourd",
+   "kueue.x-k8s.io/priority-class": "lot-lourd"
+  }
+ },
+ "spec": {
+  "backoffLimit": 0,
+  "activeDeadlineSeconds": 7200,
+  "ttlSecondsAfterFinished": 600,
+  "template": {
+   "metadata": {
+    "labels": {
+     "app.kubernetes.io/name": "telephone-virtuel",
+     "veridian.site/domaine": "lots",
+     "veridian.site/environnement": "interne"
+    }
+   },
+   "spec": {
+    "restartPolicy": "Never",
+    "priorityClassName": "veridian-agent",
+    "automountServiceAccountToken": false,
+    "enableServiceLinks": false,
+    "terminationGracePeriodSeconds": 10,
+    "nodeSelector": {
+     "kubernetes.io/hostname": "veridian-rise-01",
+     "veridian.site/role-lot": "true"
+    },
+    "volumes": [
+     {
+      "name": "t",
+      "emptyDir": {
+       "sizeLimit": "13Gi"
+      }
+     }
+    ],
+    "containers": [
+     {
+      "name": "tel",
+      "image": "ubuntu:22.04",
+      "command": [
+       "bash",
+       "-c",
+       "DEMARRER"
+      ],
+      "env": [
+       {
+        "name": "IMAGE_PKG",
+        "value": "system-images;android-35;google_apis_playstore;x86_64"
+       }
+      ],
+      "volumeMounts": [
+       {
+        "name": "t",
+        "mountPath": "/t"
+       }
+      ],
+      "securityContext": {
+       "allowPrivilegeEscalation": false,
+       "capabilities": {
+        "drop": [
+         "ALL"
+        ]
+       }
+      },
+      "resources": {
+       "requests": {
+        "cpu": "1",
+        "memory": "5Gi",
+        "ephemeral-storage": "10Gi",
+        "veridian.site/kvm": "1"
+       },
+       "limits": {
+        "memory": "6Gi",
+        "ephemeral-storage": "14Gi",
+        "veridian.site/kvm": "1"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -9,7 +9,7 @@ object Accueil {
     enum class Ton { OK, A_REGLER }
 
     /** Ce que le bouton principal fait. Chaque valeur a un seul écran ou une seule demande système derrière. */
-    enum class Action { AUTORISER, CONNECTER, REESSAYER, MISE_EN_ROUTE, BATTERIE, WIFI }
+    enum class Action { AUTORISER, CONNECTER, REESSAYER, MISE_EN_ROUTE, BATTERIE, WIFI, DEBOGAGE, ENVOI }
 
     /** Signe d'une carte : coche verte, point orange, ou rien à dire encore. */
     enum class Signe { OK, ATTENTION, NEUTRE }
@@ -55,6 +55,8 @@ object Accueil {
             Reparation.DEMON -> Reglage(p.titre, "Relancer l'enregistrement", Action.MISE_EN_ROUTE)
             Reparation.BATTERIE -> Reglage(p.titre, "Laisser l'app active", Action.BATTERIE)
             Reparation.WIFI -> Reglage(p.titre, p.reparation.libelle, Action.WIFI)
+            Reparation.DEBOGAGE -> Reglage(p.titre, p.reparation.libelle, Action.DEBOGAGE)
+            Reparation.ENVOI -> Reglage(p.titre, p.reparation.libelle, Action.ENVOI)
             Reparation.CRM -> when (crm) {
                 EtatCrm.INJOIGNABLE -> Reglage(p.titre, "Réessayer", Action.REESSAYER)
                 EtatCrm.NON_CONFIGURE -> Reglage(p.titre, "Se connecter à Twenty", Action.CONNECTER)
@@ -73,7 +75,7 @@ object Accueil {
                 1 -> "1 chose à régler"
                 else -> "${a.size} choses à régler"
             },
-            detail = premier?.phrase ?: "Les appels et SMS partent seuls vers votre CRM.",
+            detail = premier?.phrase ?: "Les appels ${Edition.selon("et SMS ", "")}partent seuls vers votre CRM.",
             action = premier?.action,
             libelleAction = premier?.libelleBouton,
             aRegler = a.size,
@@ -97,6 +99,8 @@ object Accueil {
             EtatDemon.MORT -> Carte("Enregistrement des appels", "Arrêté", Signe.ATTENTION)
             EtatDemon.INCONNU -> Carte("Enregistrement des appels", "Pas encore vérifié", Signe.ATTENTION)
             EtatDemon.ATTEND_WIFI -> Carte("Enregistrement des appels", EtatGlobalCalcul.LIBELLE_ATTEND_WIFI, Signe.ATTENTION)
+            EtatDemon.WIFI_A_AUTORISER -> Carte("Enregistrement des appels", EtatGlobalCalcul.LIBELLE_WIFI_A_AUTORISER, Signe.ATTENTION)
+            EtatDemon.NON_ACTIVE -> Carte("Enregistrement des appels", EtatGlobalCalcul.LIBELLE_NON_ACTIVE, Signe.NEUTRE)
         },
         when (e.etat.crm) {
             EtatCrm.CONNECTE -> Carte("Connexion au CRM", "Connecté à ${e.crmNom ?: "votre CRM"} ✓", Signe.OK)

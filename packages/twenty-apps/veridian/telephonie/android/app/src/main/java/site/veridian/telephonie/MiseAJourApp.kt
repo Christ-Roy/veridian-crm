@@ -43,12 +43,14 @@ class MiseAJourApp(private val synchro: Synchro) {
     @Volatile var etat: String = "pas encore vérifiée"; private set
     @Volatile var finAppelMs = 0L
     @Volatile private var prevu = false
+    /** « Vérifier » touché pendant un appel ou une transcription : la demande tient jusqu'à ce que l'app soit libre. */
+    @Volatile private var demande = false
 
     /** Un événement du service (démarrage, réseau, fin d'appel, filet) : au plus une lecture par jour. */
     fun evenement(origine: String) {
         if (prevu) return
         prevu = true
-        fil.execute { prevu = false; passer(origine, manuel = false) }
+        fil.execute { prevu = false; passer(origine, manuel = demande) }
     }
 
     /** Bouton « Vérifier » : lecture tout de suite. Réseau limité, appel et coupe-circuit valent toujours. */
@@ -92,7 +94,7 @@ class MiseAJourApp(private val synchro: Synchro) {
         } catch (e: Exception) {
             Journal.erreur("mise à jour ($origine)", e)
             etat = "non vérifiée : ${e.message?.take(120)}"
-        }
+        } finally { demande = MiseAJour.demandeTient(manuel, occupation()) }
     }
 
     private fun poser(texte: String) {
@@ -106,14 +108,14 @@ class MiseAJourApp(private val synchro: Synchro) {
 
     private fun lecture(canal: MiseAJour.Canal): Lecture? {
         val texte = base.lire("maj.manifeste")?.takeIf { it.isNotEmpty() } ?: return null
-        return try { MiseAJour.lire(Json.objet(texte), canal) } catch (_: org.json.JSONException) { Lecture.Refuse("manifeste illisible") }
+        return try { MiseAJour.lire(Json.objet(texte), Edition.courante, canal) } catch (_: org.json.JSONException) { Lecture.Refuse("manifeste illisible") }
     }
 
     private fun lireManifeste(canal: MiseAJour.Canal): Boolean {
         base.ecrire("maj.essai", System.currentTimeMillis().toString())
         return try {
             val octets = java.io.ByteArrayOutputStream()
-            lirePublic(MiseAJour.adresseManifeste(canal), 64_000) { b, n -> octets.write(b, 0, n) }
+            lirePublic(MiseAJour.adresseManifeste(Edition.courante, canal), 64_000) { b, n -> octets.write(b, 0, n) }
             base.ecrire("maj.manifeste", octets.toString(Charsets.UTF_8.name()))
             base.ecrire("maj.lu", System.currentTimeMillis().toString())
             true
@@ -152,7 +154,8 @@ class MiseAJourApp(private val synchro: Synchro) {
             versionCode = installe().versionCode, sdk = Build.VERSION.SDK_INT, tranche = MiseAJour.tranche(graine()), auto = reglages.majAuto,
             nonLimite = nonLimite(), occupe = occupation(), fichierSha256 = base.lire("maj.pret")?.takeIf { it.isNotEmpty() && apk(it).exists() },
             echecs = base.lire("maj.echecs")?.takeIf { sha != null && it.startsWith("$sha:") }?.substringAfter(':')?.toIntOrNull() ?: 0,
-            gesteAttendu = MiseAJour.gesteAttendu(nombre("maj.geste"), base.lire("maj.geste_autorise") == "1", silencieuse(ctx), System.currentTimeMillis()),
+            gesteAttendu = MiseAJour.gesteAttendu(nombre("maj.geste"), base.lire("maj.geste_autorise") == "1", silencieuse(ctx), System.currentTimeMillis(), base.lire("maj.geste_sha"), sha),
+            accordNotifie = base.lire("maj.geste_attente") == "1",
             remise = MiseAJour.remiseEnCours(nombre("maj.remise"), System.currentTimeMillis()), manuel = manuel))
     }
 
@@ -228,7 +231,7 @@ class MiseAJourApp(private val synchro: Synchro) {
         abandonner()
         val pi = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(MiseAJour.PAQUET)
+            setAppPackageName(Edition.courante.paquet)
             setSize(m.taille)
             setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
@@ -271,14 +274,21 @@ class MiseAJourApp(private val synchro: Synchro) {
         base.ecrire("maj.remise", "0")
         when (statut) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                noterGeste(attente = true)
+                noterGeste(attente = true, sha)
                 poser("version $version prête : Android attend votre accord (notification)")
                 if (confirmer != null) notifier(version, confirmer)
             }
             PackageInstaller.STATUS_SUCCESS -> poser("version $version installée")
-            PackageInstaller.STATUS_FAILURE_ABORTED -> {
+            PackageInstaller.STATUS_FAILURE_ABORTED -> if (MiseAJour.retenteApresPlayProtect(texte, sha, base.lire("maj.protect"))) {
+                base.ecrire("maj.protect", sha)
+                poser("version $version : retenue par Google Play Protect, un nouvel essai suit")
+            } else if (MiseAJour.parPlayProtect(texte)) {
+                noterGeste(attente = true, sha)
+                poser("version $version prête : Google Play Protect attend votre accord (notification)")
+                notifier(version, Intent(ctx, ReglagesActivity::class.java).putExtra(ReglagesActivity.INSTALLER, true))
+            } else {
                 // Refus de l'utilisateur : pas un échec, on redemandera demain.
-                noterGeste(attente = false)
+                noterGeste(attente = false, sha)
                 poser("version $version : installation refusée sur le téléphone, proposée de nouveau demain")
             }
             else -> {
@@ -289,7 +299,8 @@ class MiseAJourApp(private val synchro: Synchro) {
         }
     }
 
-    private fun noterGeste(attente: Boolean) {
+    private fun noterGeste(attente: Boolean, sha: String) {
+        base.ecrire("maj.geste_sha", sha)
         base.ecrire("maj.geste_attente", if (attente) "1" else "0")
         base.ecrire("maj.geste", System.currentTimeMillis().toString())
         base.ecrire("maj.geste_autorise", if (silencieuse(ctx)) "1" else "0")
@@ -298,10 +309,12 @@ class MiseAJourApp(private val synchro: Synchro) {
     private fun notifier(version: String, confirmer: Intent) {
         notifications().createNotificationChannel(NotificationChannel(CANAL, "Mise à jour de l'app", NotificationManager.IMPORTANCE_DEFAULT))
         val ouvrir = PendingIntent.getActivity(ctx, NOTIF, confirmer.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val texte = "Une nouvelle version est prête. Vos appels, vos SMS en attente et votre connexion sont gardés."
+        val texte = "Une nouvelle version est prête. Vos appels ${Edition.selon("et SMS ", "")}en attente et votre connexion sont gardés."
         notifications().notify(NOTIF, Notification.Builder(ctx, CANAL).setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Mise à jour de Téléphonie CRM").setContentText(texte)
             .setStyle(Notification.BigTextStyle().bigText("$texte (version $version)")).setContentIntent(ouvrir).setAutoCancel(true).setOnlyAlertOnce(true)
+            // Sans groupe à elle, Android la range avec celle du service : le toucher ouvrait l'app au lieu d'installer (29/12/2026).
+            .setGroup(CANAL)
             .addAction(Notification.Action.Builder(null, "Installer", ouvrir).build()).build())
     }
 

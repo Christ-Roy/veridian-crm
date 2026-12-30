@@ -199,7 +199,9 @@ class AccueilActivity : Activity() {
         for (j in Historique.parJour(visibles, System.currentTimeMillis(), zone)) { elements.add(j.libelle); elements.addAll(j.lignes) }
         resume.text = Historique.resume(toutes)
         vide.text = when {
-            toutes.none { it.statut != Historique.Statut.AVANT_ENREGISTREMENT } -> "Aucun appel enregistré pour l'instant. Le prochain appel décroché apparaîtra ici."
+            toutes.none { it.statut != Historique.Statut.AVANT_ENREGISTREMENT } -> if (MoteurEtat.demon(this) == EtatDemon.NON_ACTIVE)
+                "L'enregistrement des appels n'est pas activé (facultatif). Pour réécouter et lire vos appels ici : Réglages, « Refaire la mise en route pas à pas »."
+                else "Aucun appel enregistré pour l'instant. Le prochain appel décroché apparaîtra ici."
             else -> "Aucun appel ne correspond."
         }
         vide.visibility = if (lues && visibles.isEmpty()) View.VISIBLE else View.GONE
@@ -300,7 +302,9 @@ class AccueilActivity : Activity() {
                 afficherEtat()
             }
             Accueil.Action.MISE_EN_ROUTE -> startActivity(Intent(this, MiseEnRouteActivity::class.java))
+            Accueil.Action.ENVOI -> startActivity(Intent(this, ReglagesActivity::class.java).putExtra(ReglagesActivity.ENVOYER, true))
             Accueil.Action.WIFI -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            Accueil.Action.DEBOGAGE -> startActivity(site.veridian.telephonie.capture.DebogageSansFil.ecran())
             Accueil.Action.BATTERIE -> startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 Uri.parse("package:$packageName")))
         }
@@ -313,9 +317,9 @@ class AccueilActivity : Activity() {
         stopService(Intent(this, ServiceSynchro::class.java)); ServiceSynchro.demarrer(this, origine = "autorisations")
         if (refusees.isNotEmpty() && refusees.none { shouldShowRequestPermissionRationale(it) }) {
             AlertDialog.Builder(this).setTitle("Autorisation bloquée par Android")
-                .setMessage("Android bloque le journal d'appels et les SMS pour une app installée hors Play Store. " +
+                .setMessage("Android bloque le journal d'appels ${Edition.selon("et les SMS ", "")}pour une app installée hors Play Store. " +
                     "Dans l'écran qui va s'ouvrir : menu ⋮ en haut à droite, « Autoriser les paramètres restreints », " +
-                    "puis Autorisations, et accordez Journal d'appels, SMS, Contacts et Téléphone. Revenez ensuite ici.")
+                    "puis Autorisations, et accordez Journal d'appels, ${Edition.selon("SMS, ", "")}Contacts et Téléphone. Revenez ensuite ici.")
                 .setPositiveButton("Ouvrir") { _, _ ->
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }.setNegativeButton("Plus tard", null).show()
@@ -326,10 +330,7 @@ class AccueilActivity : Activity() {
     companion object {
         private const val CODE_PERMISSIONS = 7
 
-        fun permissionsVoulues() = listOfNotNull(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS,
-            Manifest.permission.RECEIVE_SMS, Manifest.permission.RECEIVE_MMS, Manifest.permission.READ_CONTACTS,
-            Manifest.permission.READ_PHONE_STATE,
-            if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+        fun permissionsVoulues() = Edition.permissions
 
         /** Le nom lisible de chaque autorisation, pour la phrase « Autorisez l'accès à : … ». */
         val LIBELLES = mapOf(

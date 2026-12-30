@@ -32,6 +32,7 @@ public class VerbatimTest {
     /** The files PATCHES.md lists, each change in them marked PATCHED. */
     private static final Set<String> PATCHED = new HashSet<>(Arrays.asList(
             "src/main/java/io/github/muntashirakon/adb/AdbConnection.java",
+            "src/main/java/io/github/muntashirakon/adb/AdbInputStream.java",
             "src/main/java/io/github/muntashirakon/adb/AdbStream.java"));
 
     /** JemRec's own files in the tree, not upstream's. */
@@ -70,7 +71,7 @@ public class VerbatimTest {
         List<String> unmarked = new ArrayList<>();
         for (String path : PATCHED) {
             String text = new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
-            if (!text.contains("PATCHED (JemRec")) unmarked.add(path);
+            if (!text.contains("PATCHED (JemRec") && !text.contains("PATCHED (Veridian")) unmarked.add(path);
         }
         assertEquals(new ArrayList<String>(), unmarked);
     }

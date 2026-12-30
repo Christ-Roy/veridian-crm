@@ -28,6 +28,7 @@ class ReglagesActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var detailsOuverts = false
     private var texteDetails: TextView? = null
+    private var texteMaj: TextView? = null
     private var toucheSecrete = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,15 +37,32 @@ class ReglagesActivity : Activity() {
         val (defilement, colonne) = v.page()
         racine = colonne
         setContentView(defilement)
+        if (savedInstanceState == null) { installerSiDemande(intent); envoyerSiDemande(intent) }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); installerSiDemande(intent); envoyerSiDemande(intent) }
+
+    private fun envoyerSiDemande(demande: Intent?) {
+        if (demande?.getBooleanExtra(ENVOYER, false) != true) return
+        demande.removeExtra(ENVOYER)
+        if (reglages.miroir) ui.post { if (!isDestroyed) basculerEnvoi(true) }
+    }
+
+    private fun installerSiDemande(demande: Intent?) {
+        if (demande?.getBooleanExtra(INSTALLER, false) != true) return
+        demande.removeExtra(INSTALLER)
+        Synchro.de(this).misesAJour.verifierMaintenant()
+        toast("Installation lancée. Si Google Play Protect s'affiche, touchez « Analyser l'appli ».")
     }
 
     override fun onResume() { super.onResume(); afficher(); ui.postDelayed(rafraichirDetails, 3000) }
     override fun onPause() { super.onPause(); ui.removeCallbacks(rafraichirDetails) }
 
-    /** Le bloc technique se relit toutes les 3 s, s'il est ouvert ; le reste de l'écran ne bouge pas. */
+    /** L'état de la mise à jour et le bloc technique (s'il est ouvert) se relisent toutes les 3 s ; le reste ne bouge pas. */
     private val rafraichirDetails = object : Runnable {
         override fun run() {
             texteDetails?.text = texteDetails()
+            texteMaj?.text = etatMaj()
             ui.postDelayed(this, 3000)
         }
     }
@@ -64,7 +82,7 @@ class ReglagesActivity : Activity() {
         val actif = !reglages.miroir
         envoi.addView(v.interrupteur("Envoyer au CRM", actif) { basculerEnvoi(it) })
         envoi.addView(v.texte(
-            if (actif) "Chaque appel, SMS et MMS part dans votre CRM dans les secondes qui suivent."
+            if (actif) "Chaque appel${Edition.selon(", SMS et MMS", "")} part dans votre CRM dans les secondes qui suivent."
             else "En pause : rien n'est envoyé au CRM tant que vous ne réactivez pas l'envoi.", petit = true, gris = true))
 
         ceQuiPart()
@@ -96,20 +114,15 @@ class ReglagesActivity : Activity() {
         options.addView(v.texte(
             if (reglages.modele.exists()) "Prête, sur le téléphone. Rien n'est envoyé à un service extérieur."
             else "Le modèle (640 Mo) se télécharge une seule fois, en Wi-Fi.", petit = true, gris = true))
-        options.addView(v.espace(10))
-        val messagerie = reglages.messagerieActive
-        options.addView(v.interrupteur("Messagerie vocale (avancé)", messagerie) { activerMessagerie(it) })
-        options.addView(v.texte("Lit les messages vocaux de l'opérateur, avec le débogage du téléphone lui-même.",
-            petit = true, gris = true))
-        if (messagerie) options.addView(v.petitBouton("Comment l'activer") { aideMessagerie() }
-            .also { it.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = v.dp(8) } })
+        if (Edition.sms) optionMessagerie(options)
 
         // Mises à jour : une seule action cohérente.
         racine.addView(v.section("MISES À JOUR"))
         val maj = v.carte(racine)
         maj.addView(v.ligne(
             v.texte("Version ${versionCourte()}", gras = true),
-            v.petitBouton("Vérifier") { Synchro.de(this).misesAJour.verifierMaintenant(); toast("Vérification lancée") }))
+            v.petitBouton("Vérifier") { Synchro.de(this).misesAJour.verifierMaintenant(); texteMaj?.text = etatMaj() }))
+        texteMaj = v.texte(etatMaj(), petit = true, gris = true).also { maj.addView(it) }
         val silencieuse = MiseAJourApp.silencieuse(this)
         maj.addView(v.interrupteur("Mises à jour automatiques", reglages.majAuto) { activerMaj(it) })
         maj.addView(v.texte(
@@ -177,7 +190,7 @@ class ReglagesActivity : Activity() {
             "Mises à jour : ${s.misesAJour.etat}\n" +
             "Enregistrement : ${Enregistreur.instance?.resume() ?: "non vérifié"}\n" +
             "Transcription : ${s.transcriptions.resume()}\n" +
-            "Messagerie : ${s.adb.etat}\n" +
+            (if (Edition.sms) "Messagerie : ${s.adb.etat}\n" else "") +
             "En attente d'envoi : ${s.base.taille()} · fichiers : ${s.base.taille("televersements")}\n" +
             "Appareil : ${android.os.Build.MODEL} (${reglages.appareil})\n\n" +
             "Délais (s) :\n$delais\n\nJournal :\n$journal"
@@ -185,6 +198,8 @@ class ReglagesActivity : Activity() {
 
 
     private fun versionCourte() = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+
+    private fun etatMaj() = Synchro.de(this).misesAJour.etat.replaceFirstChar { it.uppercase() }
 
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
@@ -264,7 +279,7 @@ class ReglagesActivity : Activity() {
         val sens = v.carte(racine)
         sens.addView(v.texte("Quels appels ?", gras = true))
         sens.addView(v.choix(Retenue.Appels.entries.map { it to it.libelle }, reglages.appels, espace.appels == null) { choisir(appels = it) })
-        sens.addView(v.texte("Les SMS ne dépendent pas de ce choix.", petit = true, gris = true))
+        if (Edition.sms) sens.addView(v.texte("Les SMS ne dépendent pas de ce choix.", petit = true, gris = true))
 
         val qui = v.carte(racine)
         val tous = reglages.inconnus == Retenue.Mode.TOUT
@@ -276,15 +291,26 @@ class ReglagesActivity : Activity() {
                 choisir(inconnus = if (it) Retenue.Mode.FICHE else Retenue.Mode.RIEN) })
             qui.addView(v.texte("Numéro, date et durée seulement : ni nom, ni audio, ni texte.", petit = true, gris = true))
         }
-        qui.addView(v.texte(if (tous) "Appels et messages de tous les numéros partent dans votre CRM."
+        qui.addView(v.texte(if (tous) "Appels ${Edition.selon("et messages ", "")}de tous les numéros partent dans votre CRM."
             else "Le reste attend sur le téléphone, et part dès que la personne est ajoutée au CRM.", petit = true, gris = true).apply { setPadding(0, v.dp(8), 0, 0) })
 
+        if (!Edition.sms) return
         val chiffrees = v.carte(racine)
         chiffrees.addView(v.interrupteur("Conversations chiffrées (avancé)", reglages.conversationsVoulues, espace.conversationsChiffrees == null) { basculerConversations(it) })
         chiffrees.addView(v.texte("Android cache aux applications les messages des conversations chiffrées de Google Messages (RCS). Cette option les lit " +
             "par le débogage du téléphone, comme la messagerie vocale, et les envoie dans votre CRM." +
             (if (reglages.conversationsVoulues && !reglages.conversationsActives) " Pour l'instant en attente : activez d'abord la messagerie vocale, plus bas." else ""),
             petit = true, gris = true))
+    }
+
+    private fun optionMessagerie(options: LinearLayout) {
+        options.addView(v.espace(10))
+        val messagerie = reglages.messagerieActive
+        options.addView(v.interrupteur("Messagerie vocale (avancé)", messagerie) { activerMessagerie(it) })
+        options.addView(v.texte("Lit les messages vocaux de l'opérateur, avec le débogage du téléphone lui-même.",
+            petit = true, gris = true))
+        if (messagerie) options.addView(v.petitBouton("Comment l'activer") { aideMessagerie() }
+            .also { it.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = v.dp(8) } })
     }
 
     private fun choisir(appels: Retenue.Appels? = null, inconnus: Retenue.Mode? = null, conversations: Boolean? = null) {
@@ -314,5 +340,12 @@ class ReglagesActivity : Activity() {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("commandes", commandes))
                 toast("Commandes copiées")
             }.setNegativeButton("Fermer", null).show()
+    }
+
+    companion object {
+        /** Posé par la notification de mise à jour : l'installation repart, téléphone en main. */
+        const val INSTALLER = "installer"
+        /** Posé par l'accueil quand rien ne part encore : la question « depuis quand ? » s'ouvre tout de suite. */
+        const val ENVOYER = "envoyer"
     }
 }

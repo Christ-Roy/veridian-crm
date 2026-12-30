@@ -31,7 +31,7 @@ class ConnexionActivity : Activity() {
         val (defilement, racine) = v.page()
         setContentView(defilement)
         racine.addView(v.ligne(v.titre("Connexion à Twenty"), v.petitBouton("Retour") { finish() }))
-        racine.addView(v.texte("Vos appels et SMS arrivent dans votre Twenty.", gris = true))
+        racine.addView(v.texte("Vos appels ${Edition.selon("et SMS ", "")}arrivent dans votre Twenty.", gris = true))
 
         etat = v.carte(racine)
         val navigateur = v.carte(racine)
@@ -124,9 +124,9 @@ class ConnexionActivity : Activity() {
         }
         lecture("Lecture des personnes", "/rest/people?limit=1")
         lecture("Objet Appels présent", "/rest/appels?limit=1")
-        lecture("Objet SMS présent", "/rest/textMessages?limit=1")
+        if (Edition.sms) lecture("Objet SMS présent", "/rest/textMessages?limit=1")
         ecriture("Droit d'écrire les appels", "appels")
-        ecriture("Droit d'écrire les SMS", "textMessages")
+        if (Edition.sms) ecriture("Droit d'écrire les SMS", "textMessages")
         return (if (ok) "✓ Connexion prête" else "✗ Connexion incomplète") + "\n" + lignes.joinToString("\n")
     }
 

@@ -80,6 +80,17 @@ planted 2026-12-04 and 2026-12-05), the end said as an end (planted without
 it, 2026-12-05); an open after the connection ended; 300 opens as they come,
 none missed.
 
+### `AdbStream.read`, `AdbInputStream.read` (Veridian, 2026-12-29)
+
+Upstream's #35, a CLSE racing the reader, bites here: our launch reads every shell answer to its end, and a Samsung on
+Android 12 answers and closes at once. Three orders, each in `OpenTest`:
+
+- **closed before the first read**: the wait ends on a pending close; upstream waited for ever (60 s, our own guard).
+- **closed after all was read**: -1, the end; upstream threw "Stream closed." with the answer already in hand.
+- **closed with bytes still buffered**: they are read first; upstream said the end and lost them.
+
+Our own `close()` still fails the reader, as before.
+
 ## Kept as upstream has it, checked against JemRec's use (1.14)
 
 From upstream's open PRs, which list libadb's other unbounded waits, and
@@ -94,13 +105,7 @@ from JemRec's own reading of the code it uses:
   loops that end on the stream's close); the connect waits at most the
   10 s JemRec gives libadb (`AdbTransport.CONNECT_TIMEOUT_S`); the pairing has no limit of its own,
   as upstream, its peer on the phone too.
-- **#35, a CLSE racing the reader**, both its halves. A CLSE after the data
-  was read makes the next read throw "Stream closed." where EOF was due:
-  JemRec reads its one `exec:sh` stream by marker, never to its end, and
-  `restartAdbd` reads one line, its end ("\n") in the data. A CLSE with data
-  still queued leaves the read after that data waiting for good: met only if
-  `exec:sh` itself ended in the middle of a command, and then the command's
-  watchdog closes the stream at its time limit and the read throws.
+- **#35, a CLSE racing the reader**: patched since, see `AdbStream.read` above.
 - **#31, an open with a time limit, a transport of one's own**, and a
   reversed success check in `Builder.connect`: JemRec bounds opens with its
   watchdog, connects over the socket, and never calls `Builder.connect` - the

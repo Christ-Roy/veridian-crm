@@ -2,6 +2,7 @@ package site.veridian.telephonie.capture
 
 import android.content.Context
 import site.veridian.telephonie.Adb
+import site.veridian.telephonie.Reglages
 import site.veridian.telephonie.Synchro
 import java.io.File
 import java.io.IOException
@@ -10,6 +11,8 @@ import kotlinx.coroutines.CancellationException
 import site.veridian.telephonie.Journal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -41,7 +44,7 @@ object Lancement {
      * Met le démon en marche, ou ne fait rien s'il tourne déjà avec le bon jar.
      * Rend [Resultat.Ok] seulement après un PONG du démon ; le reste est un [Resultat.Echec] ou [Resultat.NonAbouti].
      */
-    suspend fun demarrer(ctx: Context): Resultat = withContext(Dispatchers.IO) {
+    suspend fun demarrer(ctx: Context): Resultat = withContext(Dispatchers.IO) { unSeul.withLock {
         val resultat = try {
             essayer(ctx)
         } catch (e: CancellationException) {
@@ -52,11 +55,19 @@ object Lancement {
         }
         enregistrer(ctx, resultat)
         resultat
-    }
+    } }
+
+    /** Le guide et la surveillance peuvent lancer en même temps : le second attend, puis trouve le démon en marche. */
+    private val unSeul = Mutex()
 
     /** Une phrase pour l'accueil : l'état de la dernière mise en route. */
     fun resume(ctx: Context): String =
         prefs(ctx).getString(CLE_DERNIER, null) ?: "Enregistrement des appels : pas encore mis en route."
+
+    /** L'enregistrement a-t-il déjà été activé sur ce téléphone ? Tant que non, rien ne le lance, ne l'attend ni ne s'en plaint. */
+    fun dejaActive(ctx: Context): Boolean =
+        prefs(ctx).getString(CLE_EMPREINTE, null) != null || shellDejaAccorde(ctx) ||
+            Reglages(ctx).dossierEnregistrements.listFiles { f -> f.name.endsWith(".ogg") }?.isNotEmpty() == true
 
     /** Le démon répond-il ? La ligne PONG brute, sans jeton (DaemonClient.ping). Null si rien ne répond. */
     fun sonde(): String? = DaemonClient.ping()?.brut
@@ -66,7 +77,7 @@ object Lancement {
         // (Adb.kt, le Pixel la garde) : le démon se lance par elle, sans nouvel appairage.
         val libadb = Appairage.estConnecte() || Appairage.connecter(ctx) is Resultat.Ok
         val messagerie = Synchro.de(ctx).adb
-        if (!libadb && !connexionMessagerie(messagerie)) {
+        if (!libadb && !(shellDejaAccorde(ctx) && connexionMessagerie(messagerie))) {
             Journal.log("démon : pas de connexion adb (association de l'app absente, messagerie muette)")
             return Resultat.NonAbouti("Pas de connexion adb : débogage sans fil, ou l'association de l'app à refaire.")
         }
@@ -83,7 +94,7 @@ object Lancement {
 
         val empreinte = empreinteJar(ctx)
         val repond = Decisions.reponseDemon(sonde())
-        if (!Decisions.doitDemarrer(repond, prefs(ctx).getString(CLE_EMPREINTE, null), empreinte)) {
+        if (!Decisions.doitDemarrer(repond && !DaemonClient.autreInstallation(ctx), prefs(ctx).getString(CLE_EMPREINTE, null), empreinte)) {
             return Resultat.Ok
         }
 
@@ -141,6 +152,11 @@ object Lancement {
     internal suspend fun pidsDemon(sh: suspend (String) -> String): Set<Int> =
         Regex("\\d+").findAll(sh("for p in \$(pidof app_process); do tr '\\000' ' ' < /proc/\$p/cmdline | grep -q '$CLASSE ${Identite.PORT_DEMON}' && echo \$p; done; echo fin"))
             .map { it.value.toInt() }.toSet()
+
+    /** Accordée par un premier passage au shell. Sans elle, la voie de la messagerie n'a jamais été acceptée : l'essayer
+     *  ferait surgir « Autoriser le débogage USB ? » en boucle chez un nouvel utilisateur dont le port 5555 est ouvert. */
+    private fun shellDejaAccorde(ctx: Context): Boolean =
+        ctx.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     /** La connexion adb de la messagerie répond-elle ? (rien n'est lancé sans une vraie réponse du shell) */
     private suspend fun connexionMessagerie(adb: Adb): Boolean = try {

@@ -28,7 +28,7 @@ public class AdbInputStream extends InputStream {
 
     @Override
     public int read(byte[] b, int off, int len) throws IOException {
-        if (mAdbStream.isClosed()) return -1;
+        // PATCHED (Veridian, 2026-12-29): what is still buffered is read before the end is told; upstream lost it.
         return mAdbStream.read(b, off, len);
     }
 

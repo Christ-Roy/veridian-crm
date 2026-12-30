@@ -3,6 +3,7 @@ package site.veridian.telephonie.contrat
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
+import java.text.Normalizer
 
 /**
  * Découpe et mise en forme de la transcription, portées de `telephone.py` : tronçons coupés au milieu d'un
@@ -101,6 +102,60 @@ object Decoupe {
             return bornes
         }
     }
+
+    private val MOTS_ANGLAIS = ("the and you that is it to of what this have are we do not but so my for with they yeah okay was be at just know " +
+        "like can your if there about think right well go in").split(' ').toSet()
+    private val MOTS_FRANCAIS = ("je tu il elle on est pas que les des une un la le et ca vous nous qui oui mais alors donc c ce de du au ouais " +
+        "pour dans avec bah y a ai as j d l qu").split(' ').toSet()
+
+    /** Mots sans accents ni ponctuation, bornes de temps « [0.0-1.2] » retirées. */
+    fun mots(texte: String): List<String> =
+        Regex("[a-z0-9]+").findAll(Normalizer.normalize(texte.replace(Regex("\\[[^\\]]*\\]"), " ").lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")).map { it.value }.toList()
+
+    fun estAnglais(texte: String): Boolean {
+        val m = mots(texte)
+        val anglais = m.count { it in MOTS_ANGLAIS }
+        return m.size >= 3 && anglais >= 2 && anglais > m.count { it in MOTS_FRANCAIS }
+    }
+
+    /** Mots des lignes en anglais. Jugé ligne par ligne : une phrase isolée dans un tronçon français passait (29/12/2026, 29 lignes
+     *  sur 438 d'un appel ; le même contrôle n'en voit aucune sur 1 662 lignes de Whisper). */
+    fun motsAnglais(lignes: List<String>): Int = lignes.filter { estAnglais(it) }.sumOf { mots(it).size }
+
+    /**
+     * Le modèle a décroché sur ce tronçon : une phrase en anglais, ou moins d'un mot par seconde parlée.
+     * Mesuré le 29/12/2026 sur six appels réels, contre Whisper : 32 tronçons sur 162 en anglais et 49 % d'écart ; refaits en
+     * morceaux de 10 s, 0 en anglais et 33 %. Tout découper en 10 s fait moins bien (43 %) : seuls les douteux sont refaits.
+     */
+    fun douteux(lignes: List<String>, dureeParleeS: Double): Boolean =
+        motsAnglais(lignes) > 0 || (dureeParleeS > 5 && lignes.sumOf { mots(it).size } < dureeParleeS)
+
+    /** La reprise remplace le premier texte si elle retire l'essentiel de l'anglais sans perdre la moitié des mots ou, sans anglais
+     *  au départ, si elle entend plus de mots. Un appel tenu en anglais garde donc son texte d'origine, mieux découpé. */
+    fun meilleure(avant: List<String>, reprise: List<String>): Boolean {
+        val total = { l: List<String> -> l.sumOf { mots(it).size } }
+        val anglais = motsAnglais(avant)
+        return if (anglais > 0) motsAnglais(reprise) * 2 < anglais && total(reprise) * 2 >= total(avant)
+        else motsAnglais(reprise) == 0 && total(reprise) > total(avant)
+    }
+
+    const val MAL_COMPRIS = "(passage mal compris)"
+
+    /**
+     * L'anglais qui résiste aux reprises n'a pas été dit : la ligne garde sa place dans l'appel, sans le faux texte (parente,
+     * 29/12/2026). Un appel tenu pour moitié au moins en anglais est un vrai appel en anglais : rien n'y change.
+     */
+    fun signalerFauxAnglais(lignes: List<String>): List<String> =
+        if (motsAnglais(lignes) * 2 >= lignes.sumOf { mots(it).size }) lignes
+        else lignes.map { l -> if (estAnglais(l)) (Regex("^\\[[^\\]]*\\]").find(l)?.value?.plus(" ") ?: "") + MAL_COMPRIS else l }
+
+    /** Tailles de reprise, essayées dans l'ordre tant qu'il reste de l'anglais : (durée visée, marge), en secondes. */
+    val REPRISES = listOf(10.0 to 3.0, 15.0 to 4.0, 7.0 to 2.0)
+
+    /** Secondes parlées d'un tronçon de [duree] s, silences retirés. */
+    fun parlees(duree: Double, silences: List<Pair<Double, Double>>): Double =
+        duree - silences.sumOf { (a, b) -> maxOf(0.0, minOf(b, duree) - maxOf(a, 0.0)) }
 
     /** `{x:g}` de Python pour une durée de réglage (30 → « 30 », 7.5 → « 7.5 »). */
     fun g(x: Double): String = if (x == Math.floor(x)) x.toLong().toString() else BigDecimal(x).round(MathContext(6)).stripTrailingZeros().toPlainString()

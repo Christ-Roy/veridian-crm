@@ -58,6 +58,11 @@ public class AdbStream implements Closeable {
     private volatile boolean mPendingClose;
 
     /**
+     * PATCHED (Veridian, 2026-12-29): the peer's own CLSE is the end of the stream, not a failure.
+     */
+    private volatile boolean mClosedByPeer;
+
+    /**
      * Creates a new AdbStream object on the specified AdbConnection
      * with the given local ID.
      *
@@ -134,6 +139,7 @@ public class AdbStream implements Closeable {
      * Called by the connection thread to notify that the stream was closed by the peer.
      */
     void notifyClose(boolean closedByPeer) {
+        if (closedByPeer) mClosedByPeer = true;
         // We don't call close() because it sends another CLSE
         if (closedByPeer && !mReadQueue.isEmpty()) {
             // The remote peer closed the stream, but we haven't finished reading the remaining data
@@ -165,7 +171,9 @@ public class AdbStream implements Closeable {
         synchronized (mReadQueue) {
             byte[] data;
             // Wait for the connection to close or data to be received
-            while ((data = mReadQueue.poll()) == null && !mIsClosed) {
+            // PATCHED (Veridian, 2026-12-29): a close already pending ends the wait too; upstream waited forever when the peer
+            // had answered and closed before the first read (Samsung, Android 12: 60 s, then "Stream closed.").
+            while ((data = mReadQueue.poll()) == null && !mIsClosed && !mPendingClose) {
                 try {
                     mReadQueue.wait();
                 } catch (InterruptedException e) {
@@ -184,6 +192,8 @@ public class AdbStream implements Closeable {
             }
 
             if (mIsClosed) {
+                // PATCHED (Veridian, 2026-12-29): all was read, then the peer closed: the end, as InputStream says it.
+                if (mClosedByPeer) return -1;
                 throw new IOException("Stream closed.");
             }
 

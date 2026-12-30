@@ -1,4 +1,5 @@
 import { useApolloClient } from '@apollo/client/react';
+import { i18n } from '@lingui/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SESSION_COOKIE_OPT_IN_HEADER_NAME } from 'twenty-shared/constants';
 import { useToast } from 'twenty-ui/components/feedback';
@@ -17,6 +18,16 @@ const MESSAGES_RETOUR: Record<string, string> = {
   deja_relie: 'Cette boîte Gmail est déjà reliée par une autre personne.',
   denied: 'Autorisation refusée chez Google : aucune boîte reliée.',
   expired: 'La demande a expiré avant votre accord chez Google. Relancez « Relier une boîte Gmail ».',
+};
+
+// Le Hub transmet `hl` à Google ; sans lui, l'écran de consentement s'ouvre en anglais.
+const adresseConnexion = (hub: string, retour: string) => {
+  const url = new URL('/api/gmail/connect', hub);
+
+  url.searchParams.set('return', retour);
+  if (i18n.locale.startsWith('fr')) url.searchParams.set('hl', 'fr');
+
+  return url.toString();
 };
 
 export const synchroniserBoitesGmail = async (): Promise<EtatBoites | null> => {
@@ -60,7 +71,7 @@ export const useVeridianBoitesGmail = ({ synchroniserAuMontage = true } = {}) =>
     }
     const retour = `${serveur()}/veridian/gmail/retour`;
     const fenetre = window.open(
-      `${etat.hub}/api/gmail/connect?return=${encodeURIComponent(retour)}`,
+      adresseConnexion(etat.hub, retour),
       'veridian-gmail',
       'popup,width=520,height=720',
     );
