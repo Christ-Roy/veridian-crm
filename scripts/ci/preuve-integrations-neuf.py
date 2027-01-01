@@ -147,7 +147,7 @@ with sync_playwright() as p:
     # L'écriture, celle que fait un client : une liste neuve, une personne en .invalid, puis relue. Un import n'envoie aucun mail.
     try:
         page.get_by_placeholder("Nom de la liste").fill("Essai CRM")
-        for geste, attente in ((r"^Créer la liste$", 6000), (r"^Voir ce qui sera ajouté$", 8000), (r"^(Ajouter|Confirmer).*", 12000)):
+        for geste, attente in ((r"^Créer la liste$", 6000), (r"^Voir ce qui sera ajouté$", 8000), (r"^Confirmer l.ajout", 12000)):
             if not cliquer_visible(page, re.compile(geste), ("button",), 20):
                 controle(f"ajout à une liste : bouton {geste}", False)
                 break
