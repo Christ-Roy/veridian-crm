@@ -98,6 +98,9 @@ class Epreuve:
         if code != 200:
             raise ta.Echec(f"reprise {code}", 2)
         self.attendre("espace repris : la clé sert de nouveau", True)
+        code, d, _ = self.hub("list", self.A, self.A)
+        noms = [k["name"] for k in d.get("keys", [])]
+        self.controle("espace repris : la création refusée n'a laissé aucune clé", "Preuve clé du Hub" in noms and "pendant" not in noms, f"{len(noms)} clé(s)")
 
         code, _, _ = self.hub("revoke", self.A, self.A, key_id=self.cle_id)
         self.controle("coupure : 200", code == 200, f"HTTP {code}")
