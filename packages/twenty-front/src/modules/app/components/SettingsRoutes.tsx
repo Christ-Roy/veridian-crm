@@ -1,3 +1,4 @@
+import { VeridianApplicationsRoute } from '@/veridian-apps/components/VeridianApplicationsRoute';
 import { lazy, Suspense } from 'react';
 import {
   createRoutesFromElements,
@@ -1218,22 +1219,24 @@ const createSettingsRouteElements = ({
         />
       }
     >
-      <Route
-        path={SettingsPath.Applications}
-        element={<SettingsApplications />}
-      />
-      <Route
-        path={SettingsPath.ApplicationDetail}
-        element={<SettingsApplicationDetails />}
-      />
-      <Route
-        path={SettingsPath.ApplicationConnectionDetail}
-        element={<SettingsApplicationConnectionDetail />}
-      />
-      <Route
-        path={SettingsPath.AvailableApplicationDetail}
-        element={<SettingsAvailableApplicationDetails />}
-      />
+      <Route element={<VeridianApplicationsRoute />}>
+        <Route
+          path={SettingsPath.Applications}
+          element={<SettingsApplications />}
+        />
+        <Route
+          path={SettingsPath.ApplicationDetail}
+          element={<SettingsApplicationDetails />}
+        />
+        <Route
+          path={SettingsPath.ApplicationConnectionDetail}
+          element={<SettingsApplicationConnectionDetail />}
+        />
+        <Route
+          path={SettingsPath.AvailableApplicationDetail}
+          element={<SettingsAvailableApplicationDetails />}
+        />
+      </Route>
       <Route
         path={SettingsPath.ApplicationLogicFunctionDetail}
         element={<SettingsLogicFunctionDetail />}

@@ -137,6 +137,22 @@ describe('useSettingsNavigationItems', () => {
     expect(workspaceSection?.items.some((item) => !item.isHidden)).toBe(true);
   });
 
+  it('Veridian: only an instance admin sees the apps catalog', () => {
+    const isAppsItemHidden = () =>
+      renderHook(() => useSettingsNavigationItems(), { wrapper: Wrapper })
+        .result.current.flatMap((section) => section.items)
+        .find((item) => item.path === SettingsPath.Applications)?.isHidden;
+
+    setPermissionFlags([PermissionFlagType.APPLICATIONS]);
+    expect(isAppsItemHidden()).toBe(true);
+
+    jotaiStore.set(currentUserState.atom, {
+      ...mockCurrentUser,
+      canAccessFullAdminPanel: true,
+    });
+    expect(isAppsItemHidden()).toBe(false);
+  });
+
   it('should hide billing navigation when billing is disabled', () => {
     setPermissionFlags([
       PermissionFlagType.WORKSPACE,
