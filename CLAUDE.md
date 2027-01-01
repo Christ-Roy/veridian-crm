@@ -74,7 +74,7 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `HUB_API_SECRET=… parcours-staging.py <url> <dossier> <n> coupee|allumee` | identité, rebond, déconnexion, aucun hôte tiers ni nom amont | oui |
 | `charge-staging.py <url> [n] [s]` | latence et débit par palier | mesure |
 | `preuve-mcp-role.py` | rôle restreint tenu sur `/mcp` | `--sabotage` (23/11) |
-| `preuve-retrait-membre.py`, `membres-orphelins.sh [job]` | un membre retiré n'enferme pas les autres | ancienne version (23/11) |
+| `preuve-retrait-membre.py`, `membres-orphelins.sh [job]` | un retrait n'enferme personne | (23/11) |
 | `twenty-admin [--env prod] agent:preuve <ws> --email <membre>` | accès agent : clé, REST, webhook signé, révocation | secret faussé |
 | `scripts/ci/preuve-webhook-role.py <jetable>` | un webhook ne reçoit que ce que son rôle lit | `--sabotage`, code 1 (26/11) |
 | `preuve-app-deleguee.py`, `preuve-reponse-mail.py` | app au premier jeton, réponse Mail sans membre | staging (26/11) |
@@ -83,13 +83,14 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `admins-instance.py <env>`, `preuve-admins.py` | admins d'instance = `HUB_SERVER_ADMIN_HUB_USER_IDS` | codes 1 et 2 (25/11) |
 | `scripts/ci/preuve-emprunt.py <jetable>` | l'emprunt lit ; ni clé, jeton, code OAuth, webhook, ni app OAuth | 7d4af31, 0a0f5cf : code 1 (26/11) |
 | `mutations-signature-unique.sh`, `preuve-rejeu-signature.py`, `preuve-require-v2.py` | signature du Hub à usage unique, v2 seule (VER-264) | sabotages, prod (26/11) |
-| `preuve-redemarrage-redis.py`, `-cors.py`, `-espace-public.py` | Redis sans perte, CORS fermé, nom seul sans session | prod (26/11) |
+| `preuve-redemarrage-redis.py`, `-cors.py`, `-espace-public.py` | Redis, CORS fermé, nom seul | prod (26/11) |
 | `preuve-deux-workers.py`, `preuve-mail-worker.py` | jobs, crons, mails joués une fois | kill -9 (28/12) |
 | `api-reference.py`, `test_api_reference.py` | API, CLI, `docs/API.md` alignés, sans fuite admin | 13 sabotages |
 | `adresses-personnes.sh` (pre-push, CI) | aucune adresse de personne dans ce dépôt PUBLIC | trois cas, code 1 |
-| `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation (VER-173), 3 apps de base et drapeaux natifs à la naissance | jetable, prod (26/11) |
+| `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation, 3 apps de base, drapeaux à la naissance | jetable, prod (26/11) |
+| `preuve-integrations-neuf.sh <dossier> [--sans-ouvrir]` | client neuf : clé d'API, liaisons | Mail 401 (01/01) |
 | `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur publie | sabotages (30/11) |
-| `preuve-stockage-s3.py`, `preuve-piece-jointe.py [--espace]`, `preuve-s3-pod.sh [ns] [pod]` | fichier, pièce jointe neuve et ancienne, objet écrit par le worker : relus sur Garage | ECONNREFUSED (30/11), `PREUVE_S3_SABOTAGE` code 2 |
+| `preuve-stockage-s3.py`, `preuve-piece-jointe.py [--espace]`, `preuve-s3-pod.sh [ns] [pod]` | fichiers et pièces jointes relus sur Garage | ECONNREFUSED (30/11), `PREUVE_S3_SABOTAGE` code 2 |
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
 | `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub | sabotage |
 | `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages |
