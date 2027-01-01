@@ -134,7 +134,7 @@ with sync_playwright() as p:
 
     fiche = page.evaluate(API, ["/graphql", "mutation($d:PersonCreateInput!){createPerson(data:$d){id}}",
                                 {"d": {"name": {"firstName": "TEST", "lastName": "Integrations"},
-                                       "emails": {"primaryEmail": "e2e-contact@test.veridian.site"}}}])
+                                       "emails": {"primaryEmail": "e2e-contact@essai-veridian.invalid"}}}])
     personne = ((fiche.get("data") or {}).get("createPerson") or {}).get("id")
     if not personne:
         non_abouti(page, "fiche d'épreuve non créée")
@@ -144,6 +144,25 @@ with sync_playwright() as p:
     controle("« Ajouter à une liste Mail » s'ouvre", cliquer_visible(page, re.compile(r"liste Mail", re.I)))
     page.wait_for_timeout(15000)
     page.screenshot(path=f"{OUT}/3-liste-mail.png")
+    # L'écriture, celle que fait un client : une liste neuve, une personne en .invalid, puis relue. Un import n'envoie aucun mail.
+    try:
+        page.get_by_placeholder("Nom de la liste").fill("Essai CRM")
+        for geste, attente in ((r"^Créer la liste$", 6000), (r"^Voir ce qui sera ajouté$", 8000), (r"^(Ajouter|Confirmer).*", 12000)):
+            if not cliquer_visible(page, re.compile(geste), ("button",), 20):
+                controle(f"ajout à une liste : bouton {geste}", False)
+                break
+            page.wait_for_timeout(attente)
+        page.screenshot(path=f"{OUT}/3b-ajout.png")
+        controle("la personne entre dans la liste, sans mail envoyé", page.get_by_text(re.compile("Aucun mail n.est parti")).count() > 0)
+        print(f"      ajout joué à {time.strftime('%H:%M:%S', time.gmtime())} UTC")
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(12000)
+        cliquer_visible(page, re.compile(r"liste Mail", re.I))
+        page.wait_for_timeout(15000)
+        page.screenshot(path=f"{OUT}/3c-relecture.png")
+        controle("Mail relit la personne dans la liste « Essai CRM »", page.get_by_text("Pas encore dans Mail.").count() == 0 and page.get_by_text(re.compile("Essai CRM")).count() > 0)
+    except Exception as e:
+        controle("l'ajout à une liste se joue jusqu'au bout", False, type(e).__name__)
 
     page.goto(f"{racine}/objects/companies", wait_until="domcontentloaded")
     page.wait_for_timeout(12000)

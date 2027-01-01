@@ -6,7 +6,7 @@
 set -uo pipefail
 
 # Liste blanche : adresses techniques, exemples, et deux boîtes de rôle de l'amont.
-BLANC='^(e2e-[^@]*|exemple|noreply|no-reply)@(test\.)?veridian\.site$|^[^@]*@(example\.com|example\.org|[a-z0-9-]+\.example|users\.noreply\.github\.com)$|^jean@ancienne\.fr$|^(security|founders)@twenty\.com$|^noreply@github\.com$'
+BLANC='^(e2e-[^@]*|exemple|noreply|no-reply)@(test\.)?veridian\.site$|^[^@]*@(example\.com|example\.org|[a-z0-9-]+\.(example|invalid)|users\.noreply\.github\.com)$|^jean@ancienne\.fr$|^(security|founders)@twenty\.com$|^noreply@github\.com$'
 ADRESSE='([A-Za-z0-9._%+-]|\{[^}]*\})+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 CIBLES=(cli deploy scripts docs todo .github .githooks CLAUDE.md CLAUDE-TWENTY.md VERIDIAN-PATCHES.md)
 
