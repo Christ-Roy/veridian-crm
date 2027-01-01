@@ -1,6 +1,6 @@
 # Prod (job Nomad `crm`) : crm.app.veridian.site et un sous-domaine par espace client, base twenty sur pg-saas.
 environnement: prod
-image: { tag: "prod-9519e56" }          # 31/12 ; retour : prod-55f564e, sans condition
+image: { tag: "prod-191fe16" }          # 01/01 ; retour : prod-9519e56, sans condition
 
 composants:
   crm:
