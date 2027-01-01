@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+import time
 from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
@@ -91,11 +92,24 @@ with sync_playwright() as p:
     else:
         non_abouti(page, "connexion au CRM")
     try:
-        page.get_by_text("Liaisons", exact=True).first.wait_for(state="visible", timeout=90000)
+        depart = time.time()
+        # Une entrée du menu de gauche, jamais le titre de la page : tant que le menu charge, une absence ne prouve rien.
+        page.get_by_text(re.compile(r"^(Personnes|People)$")).first.wait_for(state="visible", timeout=300000)
+        print(f"      menu affiché en {time.time() - depart:.0f} s")
     except Exception:
         non_abouti(page, "l'accueil de l'espace ne s'affiche pas")
     page.screenshot(path=f"{OUT}/1-accueil.png")
     racine = "{0.scheme}://{0.netloc}".format(urlparse(page.url))
+    controle("le menu ne montre pas « Liaisons »", page.get_by_text("Liaisons", exact=True).count() == 0)
+    page.goto(f"{racine}/settings/applications", wait_until="domcontentloaded")
+    try:
+        page.get_by_text(re.compile(r"^(Développeurs|Developers)$")).first.wait_for(state="visible", timeout=60000)
+    except Exception:
+        non_abouti(page, "les réglages ne s'affichent pas")
+    page.wait_for_timeout(5000)
+    page.screenshot(path=f"{OUT}/1b-reglages.png")
+    controle("le catalogue d'apps mène à « MCP et intégrations »", not page.url.rstrip("/").endswith("/settings/applications"), urlparse(page.url).path)
+    controle("les réglages ne montrent pas « Applications »", page.get_by_role("link", name=re.compile(r"^(Applications|Apps)$")).count() == 0 and page.get_by_text("Applications", exact=True).count() == 0)
 
     page.goto(f"{racine}/settings/developers/apis/new", wait_until="domcontentloaded")
     page.wait_for_timeout(10000)

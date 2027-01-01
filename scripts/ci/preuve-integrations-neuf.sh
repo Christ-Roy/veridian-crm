@@ -7,6 +7,7 @@
 set -u
 D=${1:?dossier de sortie}; OUVRIR=${2:-}
 URL=https://crm.app.veridian.site
+NOEUD=${NOEUD:-node02}   # NOEUD=rise quand node02 est saturé
 VENV='$HOME/.cache/veridian-parcours-venv'
 EMAIL="e2e-integrations-$(date +%Y%m%d%H%M%S)@test.veridian.site"
 ATTENDUES="prospection>crm prospection>notifuse crm>notifuse crm>prospection"
@@ -18,9 +19,9 @@ retirer() {
   hub tenant "$EMAIL" > /dev/null 2>&1
   [ $? = 3 ] && echo "OK    compte d'épreuve retiré" || echo "ECHEC compte d'épreuve encore présent : $EMAIL"
 }
-ssh -o ConnectTimeout=10 node02 "$VENV/bin/python -c 'import playwright' && mkdir -p /tmp/integrations-neuf" \
-  || { rm -f "$COOKIE"; echo "NON ABOUTI : node02 injoignable ou Playwright absent (parcours-node02.sh le pose)"; exit 2; }
-scp -q "$(dirname "$0")/preuve-integrations-neuf.py" node02:/tmp/integrations-neuf/ || { rm -f "$COOKIE"; exit 2; }
+ssh -o ConnectTimeout=10 "$NOEUD" "$VENV/bin/python -c 'import playwright' && mkdir -p /tmp/integrations-neuf" \
+  || { rm -f "$COOKIE"; echo "NON ABOUTI : $NOEUD injoignable ou Playwright absent (parcours-node02.sh le pose)"; exit 2; }
+scp -q "$(dirname "$0")/preuve-integrations-neuf.py" "$NOEUD":/tmp/integrations-neuf/ || { rm -f "$COOKIE"; exit 2; }
 trap retirer EXIT
 hub users:create "$EMAIL" --name "Essai Intégrations" --max --organisation --adresse-de-test-prouvee > "$D/creation.json" 2>&1 \
   && hub app-access "$EMAIL" --app twenty --enabled true > "$D/acces.txt" 2>&1 \
@@ -40,9 +41,9 @@ for paire in $ATTENDUES; do
 done
 hub session-epreuve "$EMAIL" --cookie-fichier "$COOKIE" > "$D/session.txt" 2>&1 || { echo "NON ABOUTI : session d'épreuve"; exit 2; }
 python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$COOKIE" \
-  | ssh -o ConnectTimeout=10 node02 "nice -n 10 $VENV/bin/python -u /tmp/integrations-neuf/preuve-integrations-neuf.py $URL /tmp/integrations-neuf" 2>&1 | tee "$D/sortie.txt"
+  | ssh -o ConnectTimeout=10 "$NOEUD" "nice -n 10 $VENV/bin/python -u /tmp/integrations-neuf/preuve-integrations-neuf.py $URL /tmp/integrations-neuf" 2>&1 | tee "$D/sortie.txt"
 CODE=${PIPESTATUS[1]}
-scp -q 'node02:/tmp/integrations-neuf/*.png' "$D/" 2>/dev/null
-ssh node02 'rm -rf /tmp/integrations-neuf'
+scp -q "$NOEUD:/tmp/integrations-neuf/*.png" "$D/" 2>/dev/null
+ssh "$NOEUD" 'rm -rf /tmp/integrations-neuf'
 [ "$CODE" = 0 ] && exit "$RATES"
 exit "$([ "$CODE" -le 2 ] && echo "$CODE" || echo 2)"
