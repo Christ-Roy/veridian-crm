@@ -44,7 +44,7 @@ composants:
       # Recopiée du tag Traefik du job Nomad, sous-domaines des espaces clients compris.
       - nom: prod
         regle: 'Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.app\.veridian\.site$`)'
-        middlewares: [nouvel-essai]
+        middlewares: [noindex, nouvel-essai]
       # Route /assets/ du job Nomad : compression et Cache-Control immuable (fichiers du front nommés par empreinte).
       - nom: assets
         regle: '(Host(`crm.app.veridian.site`) || HostRegexp(`^[a-z0-9-]+\.crm\.app\.veridian\.site$`)) && PathPrefix(`/assets/`)'
