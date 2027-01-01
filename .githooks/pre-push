@@ -47,6 +47,7 @@ python3 "$repo_root/scripts/ci/garde-ports-statiques.py" >/dev/null || fail "gar
 
 # Étage 0 ter : dépôt public, aucune adresse de personne (0 conforme, 1 trouvée, 2 non abouti : rouge aussi).
 bash "$repo_root/scripts/ci/adresses-personnes.sh" || fail "adresses-personnes : adresse de personne dans le dépôt ou contrôle non abouti"
+bash "$repo_root/scripts/ci/preuve-noindex.sh" --statique >/dev/null || fail "preuve-noindex : une route de prod du CRM a perdu le middleware noindex (deploy/k8s/valeurs-prod.yaml)"
 
 # Étage 0 quinquies (15/12/2026) : API, CLI et doc alignés. Une route sans commande ni exemption motivée, une commande client qui
 # cite une route d'administration ou docs/API.md en retard refusent le push (python3 scripts/ci/api-reference.py --ecrire).
