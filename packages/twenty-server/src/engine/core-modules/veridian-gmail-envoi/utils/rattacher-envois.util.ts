@@ -17,7 +17,7 @@ export const messageIdEnvoi = (cle: string) => `<${cle}@${DOMAINE_ENVOI}>`;
 type Participant = { role: string; handle: string };
 type Entrant = {
   headerMessageId: string;
-  subject: string;
+  subject: string | null;
   receivedAt: Date | null;
   participants: Participant[];
   messageHeaders?: { name: string; value: unknown }[];

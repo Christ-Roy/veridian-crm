@@ -43,7 +43,6 @@ code client hors liste blanche (`VERIDIAN_LOGIC_FUNCTION_ALLOW`, ROB-235), insta
 | SSO OIDC/SAML | module `sso` | EE | interdit ; l'OIDC du Hub (`veridian-hub-oidc/`) le remplace |
 | Workspaces | multi-workspace par sous-domaine, provisioning par nos routes Hub | AGPL | |
 
-
 ## 2. Licence : ligne rouge
 
 Registre clean-room (fonctions réécrites, incidents, interdits) : `docs/claude/clean-room.md`.
@@ -72,7 +71,6 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `patch-survival.sh` (`--statique` au pre-push) | chaque patch présent, `*.veridian.spec.ts` | limite remise à 5, code 1 |
 | `mutations-connexion.sh` (CI) | connexion §6bis.8.0, domaine nu, identité, marque | à chaque CI |
 | `HUB_API_SECRET=… parcours-staging.py <url> <dossier> <n> coupee|allumee` | identité, rebond, déconnexion, aucun hôte tiers ni nom amont | oui |
-| `charge-staging.py <url> [n] [s]` | latence et débit par palier | mesure |
 | `preuve-mcp-role.py` | rôle restreint tenu sur `/mcp` | `--sabotage` (23/11) |
 | `preuve-retrait-membre.py`, `membres-orphelins.sh [job]` | un retrait n'enferme personne | (23/11) |
 | `twenty-admin [--env prod] agent:preuve <ws> --email <membre>` | accès agent : clé, REST, webhook signé, révocation | secret faussé |
@@ -88,11 +86,11 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `api-reference.py`, `test_api_reference.py` | API, CLI, `docs/API.md` alignés, sans fuite admin | 13 sabotages |
 | `adresses-personnes.sh` (pre-push, CI) | aucune adresse de personne dans ce dépôt PUBLIC | trois cas, code 1 |
 | `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation, 3 apps de base, drapeaux à la naissance | jetable, prod (26/11) |
-| `preuve-integrations-neuf.sh <dossier> [--sans-ouvrir]` | client neuf : clé d'API, liaisons | Mail 401 (01/01) |
+| `preuve-integrations-neuf.sh <dossier> [--sans-ouvrir]` | client neuf, prod : clé d'API, liaisons, ajout Mail ; `PARCOURS=cles` : page du Hub | Mail 401 (01/01) |
+| `preuve-cles-api-hub.py <jetable A> <jetable B>`, `mutations-cles-api-hub.sh` | clé du Hub : un espace, coupée, suspendue (VER-276) | 13 sabotages (01/01) |
 | `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur publie | sabotages (30/11) |
 | `preuve-stockage-s3.py`, `preuve-piece-jointe.py [--espace]`, `preuve-s3-pod.sh [ns] [pod]` | fichiers et pièces jointes relus sur Garage | ECONNREFUSED (30/11), `PREUVE_S3_SABOTAGE` code 2 |
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
-| `sous-domaine-hub.veridian.spec.ts` | sous-domaine = nom du Hub | sabotage |
 | `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages |
 | `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh`, `-libelle-mcp.sh` | « Connecter Claude », libellé MCP unique | 8 sabotages (30/11) |
 | `mutations-naissance.sh`, `preuve-acces-crm.py` | drapeaux natifs, motif d'accès (VER-300) | 9 sabotages |

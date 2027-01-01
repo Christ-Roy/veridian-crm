@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { NativeServices } from 'src/engine/core-modules/veridian-mcp-tools/native-services.service';
+import { ApercuEspaceTool } from 'src/engine/core-modules/veridian-mcp-tools/tools/apercu-espace.tool';
 import { FindDuplicateRecordsTool } from 'src/engine/core-modules/veridian-mcp-tools/tools/find-duplicate-records.tool';
 import { GetMyPermissionsTool } from 'src/engine/core-modules/veridian-mcp-tools/tools/get-my-permissions.tool';
 import { GetRecordCalendarEventsTool } from 'src/engine/core-modules/veridian-mcp-tools/tools/get-record-calendar-events.tool';
@@ -20,6 +21,7 @@ import { SearchRecordsTool } from 'src/engine/core-modules/veridian-mcp-tools/to
 @Module({
   providers: [
     NativeServices,
+    ApercuEspaceTool,
     SearchRecordsTool,
     GetMyPermissionsTool,
     GetRecordEmailThreadsTool,

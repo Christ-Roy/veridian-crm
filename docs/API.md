@@ -137,6 +137,7 @@ Servis par `POST /mcp` avec les outils natifs de Twenty (`veridian-crm outils` l
 
 | Outil | Description |
 |---|---|
+| `apercu_espace` | Overview of the workspace for the caller: contacts, open opportunities, tasks due today, and what is waiting for them. Counts only what the caller can read. |
 | `api_ecrire` | Create or update records with one GraphQL mutation (create, create many, update, update many by ids). Never deletes: use api_supprimer. Same rights as the member on screen. |
 | `api_lire` | Read records with one GraphQL query on the workspace objects (people, companies, custom objects...): findMany, findOne, groupBy, duplicates, relations included. Same rights as the member on screen. No fragments, no introspection: use get_object_metadata for names. Prefer find_many_* for a simple list. |
 | `api_supprimer` | Delete (trash), destroy (permanent) or merge records with one GraphQL mutation, by ids only, 100 at most. Ask the user first. Same rights as the member on screen. |

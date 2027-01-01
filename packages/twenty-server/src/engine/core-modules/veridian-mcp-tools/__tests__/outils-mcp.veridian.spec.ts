@@ -144,6 +144,10 @@ const { MCP_CLOSED_WORLD_READ_ONLY_TOOL_ANNOTATIONS } = load<
 );
 
 const tools = {
+  apercu: load<
+    typeof import('src/engine/core-modules/veridian-mcp-tools/tools/apercu-espace.tool')
+  >('src/engine/core-modules/veridian-mcp-tools/tools/apercu-espace.tool')
+    .ApercuEspaceTool,
   search: load<
     typeof import('src/engine/core-modules/veridian-mcp-tools/tools/search-records.tool')
   >('src/engine/core-modules/veridian-mcp-tools/tools/search-records.tool')
@@ -457,6 +461,11 @@ describe('politique : celle du résolveur, jamais plus large', () => {
       'get_my_permissions',
       tools.perms,
       policies.VERIDIAN_MCP_ALL_PRINCIPALS_POLICY,
+    ],
+    [
+      'apercu_espace',
+      tools.apercu,
+      policies.VERIDIAN_MCP_SESSION_ONLY_POLICY,
     ],
     [
       'get_record_email_threads',
@@ -1866,14 +1875,15 @@ describe('outils natifs en lecture seule', () => {
 });
 
 describe('périmètre', () => {
-  it('treize outils, aucun générique, webhook, clé en création, rôle, code ni identité', () => {
+  it('quatorze outils, aucun générique, webhook, clé en création, rôle, code ni identité', () => {
     const noms = Object.values(tools).map(
       (outil) =>
         Reflect.getMetadata(DEFINE_TOOL_METADATA_KEY, outil).name as string,
     );
 
-    expect(new Set(noms).size).toBe(13);
+    expect(new Set(noms).size).toBe(14);
     expect(noms.sort()).toEqual([
+      'apercu_espace',
       'find_duplicate_records',
       'get_my_permissions',
       'get_record_calendar_events',

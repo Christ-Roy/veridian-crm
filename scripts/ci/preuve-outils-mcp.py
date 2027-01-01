@@ -26,7 +26,7 @@ ROLE = "Preuve outils MCP restreint"
 DROITS = {"canReadAllObjectRecords": True, "canUpdateAllObjectRecords": False, "canSoftDeleteAllObjectRecords": False,
           "canDestroyAllObjectRecords": False, "canUpdateAllSettings": False, "canAccessAllTools": True,
           "canBeAssignedToUsers": True, "canBeAssignedToAgents": False, "canBeAssignedToApiKeys": True}
-LECTURE = {"search_records", "get_my_permissions", "get_record_email_threads", "get_record_calendar_events",
+LECTURE = {"apercu_espace", "search_records", "get_my_permissions", "get_record_email_threads", "get_record_calendar_events",
            "list_connected_accounts", "get_sync_status", "find_duplicate_records", "get_workspace_settings",
            "list_api_keys", "get_record_sharing"}
 ECRITURE = {"restore_records", "retry_channel_sync", "run_workflow"}
@@ -144,7 +144,7 @@ class Epreuve:
             graine.append(("person", personne))
 
         admin_vu, membre_vu = self.catalogue(self.admin), self.catalogue(membre)
-        self.controle("Admin : les 13 outils sont listés", (LECTURE | ECRITURE) <= set(admin_vu), f"{len(admin_vu)} outils")
+        self.controle("Admin : les 14 outils sont listés", (LECTURE | ECRITURE) <= set(admin_vu), f"{len(admin_vu)} outils")
         self.controle("membre : aucun outil réservé aux réglages listé", not (RESERVES_ADMIN & set(membre_vu)),
                       str(sorted(RESERVES_ADMIN & set(membre_vu))))
         self.controle("annotations : lectures en lecture seule, écritures non, run_workflow destructeur",

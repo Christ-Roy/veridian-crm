@@ -13,7 +13,7 @@ restaurer() { [ -n "$FICHIER_EN_COURS" ] && [ -s "$SAUVE" ] && cp "$SAUVE" "$FIC
 trap restaurer EXIT
 
 jouer() {
-  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern 'outils-mcp' >"$LOG" 2>&1)
+  (cd packages/twenty-server && npx jest --config jest.config.mjs --testPathPattern '(outils-mcp|apercu-espace)' >"$LOG" 2>&1)
 }
 jouer || { tail -40 "$LOG"; echo "NON ABOUTI : spec rouge sans sabotage"; exit 2; }
 echo "base verte"
@@ -136,6 +136,24 @@ saboter "un outil d'écriture dans la liste de lecture" "$A" "  'list_roles'," "
   'update_role',"
 saboter "list_webhooks déclaré en lecture seule" "$A" "  'list_roles'," "  'list_roles',
   'list_webhooks',"
+
+# Aperçu du CRM sur le tableau de bord du Hub (01/01/2027)
+saboter "aperçu : un échec devient 0" "$T/apercu-espace.tool.ts" "        return undefined;
+      }" "        return 0;
+      }"
+saboter "aperçu : tâches de toute l'équipe" "$T/apercu-espace.tool.ts" "        assigneeId: workspaceMemberId,
+" ""
+saboter "aperçu : compté hors des droits de la personne" "$T/apercu-espace.tool.ts" "          authContext,
+        );" "          { type: 'system' } as never,
+        );"
+saboter "aperçu : inconnu rendu comme « rien à faire »" "$T/apercu-espace.tool.ts" "isComplete || aFaire.length > 0" "true as boolean"
+saboter "aperçu : réponses de prospects comptées deux fois" "$T/apercu-espace.tool.ts" "Or(IsNull(), Not(Like(PROSPECT_REPLY_KEY)))" "undefined"
+saboter "aperçu : tâches perdues sans l'app Liaisons" "$T/apercu-espace.tool.ts" "const carriesReplies = await this.carriesProspectReplies(
+      context.workspaceId,
+    );" "const carriesReplies = true as boolean;"
+saboter "aperçu : réponses sans leur genre" "$T/apercu-espace.tool.ts" "        genre: 'reponses',
+" ""
+saboter "aperçu : jour du serveur, pas de la personne" "$T/../start-of-tomorrow.util.ts" "at(timeZone || FALLBACK_TIME_ZONE)" "at('UTC')"
 
 echo "$detectes sabotages détectés sur $total"
 [ "$rate" -eq 0 ] && { echo "CONFORME"; exit 0; }
