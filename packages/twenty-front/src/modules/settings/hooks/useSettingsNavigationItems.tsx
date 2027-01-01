@@ -211,7 +211,7 @@ const useSettingsNavigationItems = (): SettingsNavigationSection[] => {
           isHidden: !isAdminEnabled,
         },
         {
-          label: t`Community`,
+          label: t`Features`,
           path: SettingsPath.Community,
           Icon: IconUsers,
           isHidden: !permissionFlagMap[PermissionFlagType.WORKSPACE],

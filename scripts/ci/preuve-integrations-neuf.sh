@@ -10,9 +10,11 @@
 set -u
 D=${1:?dossier de sortie}; OUVRIR=${2:-}
 URL=https://crm.app.veridian.site
+VOISIN=${VOISIN:-}        # PARCOURS=cles* : sous-domaine d'un espace de test, pour l'étanchéité
 NOEUD=${NOEUD:-node02}   # NOEUD=rise quand node02 est saturé
 PARCOURS=${PARCOURS:-integrations}; OPTIONS=
 case "$PARCOURS" in integrations) SCRIPT=preuve-integrations-neuf.py ;; cles) SCRIPT=preuve-page-cles-hub.py; OUVRIR=--sans-ouvrir ;; cles-et-liens) SCRIPT=preuve-page-cles-hub.py; OPTIONS=--liens ;; liens) SCRIPT=preuve-liens-cles.py ;; *) echo "PARCOURS inconnu : $PARCOURS"; exit 2 ;; esac
+case "$PARCOURS" in cles*) [[ "$VOISIN" =~ ^[a-z0-9-]+$ ]] || { echo "NON ABOUTI : VOISIN=<sous-domaine d un espace de test> attendu"; exit 2; } ;; esac
 VENV='$HOME/.cache/veridian-parcours-venv'
 EMAIL="e2e-integrations-$(date +%Y%m%d%H%M%S)@test.veridian.site"
 ATTENDUES="prospection>crm prospection>notifuse crm>notifuse crm>prospection"
@@ -48,7 +50,7 @@ if [ "$PARCOURS" = integrations ]; then
 fi
 hub session-epreuve "$EMAIL" --cookie-fichier "$COOKIE" > "$D/session.txt" 2>&1 || { echo "NON ABOUTI : session d'épreuve"; exit 2; }
 python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$COOKIE" \
-  | ssh -o ConnectTimeout=10 "$NOEUD" "nice -n 10 $VENV/bin/python -u /tmp/integrations-neuf/$SCRIPT $URL /tmp/integrations-neuf $OPTIONS" 2>&1 | tee "$D/sortie.txt"
+  | ssh -o ConnectTimeout=10 "$NOEUD" "VOISIN=$VOISIN nice -n 10 $VENV/bin/python -u /tmp/integrations-neuf/$SCRIPT $URL /tmp/integrations-neuf $OPTIONS" 2>&1 | tee "$D/sortie.txt"
 CODE=${PIPESTATUS[1]}
 scp -q "$NOEUD:/tmp/integrations-neuf/*.png" "$D/" 2>/dev/null
 ssh "$NOEUD" 'rm -rf /tmp/integrations-neuf'

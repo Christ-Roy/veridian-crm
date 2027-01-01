@@ -7,6 +7,7 @@ import {
   ATTESTATION_KEY,
   stripAttestation,
 } from 'src/engine/core-modules/veridian-hub-mcp/utils/read-delegation.util';
+import { rememberReadOrganisation } from 'src/engine/core-modules/veridian-hub-mcp/utils/name-read-organisation.util';
 import { VeridianHubMcpAuthService } from 'src/engine/core-modules/veridian-hub-mcp/services/veridian-hub-mcp-auth.service';
 
 const BEARER_PREFIX = 'Bearer ';
@@ -45,7 +46,12 @@ export class VeridianHubMcpAuthMiddleware implements NestMiddleware {
         error: {
           code: JSON_RPC_ERROR_CODE.INVALID_REQUEST,
           message: result.message,
-          data: { error: result.error },
+          data: {
+            error: result.error,
+            ...(result.organisations && {
+              organisations: result.organisations,
+            }),
+          },
         },
         id: req.body?.id ?? null,
       });
@@ -60,6 +66,10 @@ export class VeridianHubMcpAuthMiddleware implements NestMiddleware {
         ...req.body.params.arguments,
         [ATTESTATION_KEY]: { app, jti },
       };
+    }
+
+    if (result.organisation) {
+      rememberReadOrganisation(req, result.organisation);
     }
 
     req.headers.authorization = `${BEARER_PREFIX}${result.accessToken}`;

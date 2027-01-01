@@ -39,6 +39,7 @@ import { AuthUser } from 'src/engine/decorators/auth/auth-user.decorator';
 import { AuthWorkspace } from 'src/engine/decorators/auth/auth-workspace.decorator';
 import { WorkspaceNotSuspendedGuard } from 'src/engine/guards/workspace-not-suspended.guard';
 import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
+import { nameReadOrganisation } from 'src/engine/core-modules/veridian-hub-mcp/utils/name-read-organisation.util';
 
 @Controller(ApiPath.Mcp)
 @UseGuards(
@@ -142,7 +143,7 @@ export class McpCoreController {
       );
 
       if (isDefined(result)) {
-        writeSseEvent(res, result);
+        writeSseEvent(res, nameReadOrganisation(result, request));
       }
 
       res.end();
@@ -155,6 +156,6 @@ export class McpCoreController {
       queryContext,
     );
 
-    return result;
+    return nameReadOrganisation(result, request);
   }
 }

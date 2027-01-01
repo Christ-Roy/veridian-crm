@@ -10,6 +10,10 @@ import * as jwt from 'jsonwebtoken';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
 
 import { VeridianHubMcpAuthMiddleware } from 'src/engine/core-modules/veridian-hub-mcp/middlewares/veridian-hub-mcp-auth.middleware';
+import {
+  nameReadOrganisation,
+  rememberReadOrganisation,
+} from 'src/engine/core-modules/veridian-hub-mcp/utils/name-read-organisation.util';
 import { VeridianHubMcpAuthService } from 'src/engine/core-modules/veridian-hub-mcp/services/veridian-hub-mcp-auth.service';
 
 const ISSUER = 'https://app.veridian.site';
@@ -38,7 +42,7 @@ const membership = (
   status = WorkspaceActivationStatus.ACTIVE,
 ) => ({
   workspaceId,
-  workspace: { activationStatus: status },
+  workspace: { activationStatus: status, displayName: `Nom ${workspaceId}` },
 });
 
 const setup = ({
@@ -47,6 +51,12 @@ const setup = ({
   tenantWorkspaceId = null as string | null,
 } = {}) => {
   const keyValuePairRepository = {
+    find: jest.fn(async () =>
+      memberships.map(({ workspaceId }) => ({
+        workspaceId,
+        key: `veridian.hub_tenant:org-${workspaceId}`,
+      })),
+    ),
     findOne: jest.fn(async ({ where }: { where: { key: string } }) => {
       if (where.key === `veridian.hub_user:${HUB_USER_ID}`) {
         return linkedUserId ? { userId: linkedUserId } : null;
@@ -100,7 +110,7 @@ describe('VeridianHubMcpAuthService (CONTRAT-MCP)', () => {
   it('turns the Hub identity into the user own Twenty token, first workspace', async () => {
     const { service, accessTokenService } = setup();
 
-    expect(await service.authenticate(sign())).toEqual({
+    expect(await service.authenticate(sign())).toMatchObject({
       kind: 'ok',
       accessToken: 'twenty-token-for-ws-own',
       workspaceId: 'ws-own',
@@ -165,6 +175,127 @@ describe('VeridianHubMcpAuthService (CONTRAT-MCP)', () => {
     expect(accessTokenService.generateAccessToken).not.toHaveBeenCalled();
   });
 
+  describe('deux organisations : les chiffres ne sont jamais ceux de l autre', () => {
+    const appel = (name: string, args: unknown = {}) => ({
+      method: 'tools/call',
+      params: { name, arguments: args },
+    });
+    const apercu = appel('apercu_espace');
+
+    it.each([
+      ['direct', apercu],
+      ['par execute_tool', appel('execute_tool', { toolName: 'apercu_espace' })],
+      ['dans un lot', [appel('search_records'), apercu]],
+    ])('sans tenant_id, %s : refusé, aucun jeton frappé', async (_, body) => {
+      const { service, accessTokenService } = setup();
+
+      expect(
+        await service.authenticate(sign(), body as never),
+      ).toMatchObject({
+        kind: 'refused',
+        status: 403,
+        error: 'tenant_required',
+      });
+      expect(accessTokenService.generateAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('un jeton déjà accepté pour un autre outil ne passe pas par le cache', async () => {
+      const { service } = setup();
+      const jeton = sign({}, 'meme-jti');
+
+      expect(await service.authenticate(jeton)).toMatchObject({ kind: 'ok' });
+      expect(await service.authenticate(jeton, apercu)).toMatchObject({
+        error: 'tenant_required',
+      });
+    });
+
+    it('avec tenant_id : l espace nommé, pas le premier', async () => {
+      const { service } = setup({ tenantWorkspaceId: 'ws-other' });
+
+      expect(
+        await service.authenticate(sign({ tenant_id: 't-1' }), apercu),
+      ).toMatchObject({ kind: 'ok', workspaceId: 'ws-other' });
+    });
+
+    it.each([
+      'create_one_person',
+      'api_ecrire',
+      'send_email',
+      'run_workflow',
+      'outil_inconnu',
+      'find_and_delete_people',
+    ])('%s sans organisation : écriture refusée, avec la liste', async (nom) => {
+      const { service, accessTokenService } = setup();
+
+      for (const body of [
+        appel(nom),
+        appel('execute_tool', { toolName: nom }),
+      ]) {
+        expect(await service.authenticate(sign(), body)).toMatchObject({
+          kind: 'refused',
+          status: 403,
+          error: 'tenant_required',
+          organisations: [
+            { tenant_id: 'org-ws-own', nom: 'Nom ws-own' },
+            { tenant_id: 'org-ws-other', nom: 'Nom ws-other' },
+          ],
+        });
+      }
+      expect(accessTokenService.generateAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('une lecture garde l espace par défaut et dit lequel ; l écriture qui suit est jugée', async () => {
+      const { service } = setup();
+      const jeton = sign({}, 'jti-lecture');
+
+      expect(
+        await service.authenticate(jeton, appel('search_records')),
+      ).toMatchObject({
+        workspaceId: 'ws-own',
+        organisation: { tenant_id: 'org-ws-own', nom: 'Nom ws-own' },
+      });
+      expect(
+        await service.authenticate(
+          jeton,
+          appel('execute_tool', { toolName: 'find_many_people' }),
+        ),
+      ).toMatchObject({ workspaceId: 'ws-own' });
+      expect(
+        await service.authenticate(jeton, appel('create_one_person')),
+      ).toMatchObject({ error: 'tenant_required' });
+    });
+
+    it('une seule organisation : rien ne change, ni refus ni mention', async () => {
+      const { service } = setup({ memberships: [membership('ws-own')] });
+
+      expect(
+        await service.authenticate(sign(), appel('create_one_person')),
+      ).toEqual({
+        kind: 'ok',
+        accessToken: 'twenty-token-for-ws-own',
+        workspaceId: 'ws-own',
+      });
+    });
+
+    it('la réponse nomme l organisation lue, sans toucher au résultat de l outil', () => {
+      const request = {} as Request;
+      const reponse = {
+        id: 1,
+        result: { content: ['x'], _meta: { autre: 1 } },
+      };
+
+      expect(nameReadOrganisation(reponse, request)).toBe(reponse);
+      rememberReadOrganisation(request, { tenant_id: 'o', nom: 'O' });
+      expect(nameReadOrganisation(reponse, request)).toEqual({
+        id: 1,
+        result: {
+          content: ['x'],
+          _meta: { autre: 1, 'veridian/organisation': { tenant_id: 'o', nom: 'O' } },
+        },
+      });
+    });
+  });
+
   it('refuses a token for another audience', async () => {
     process.env.VERIDIAN_HUB_MCP_AUDIENCE =
       'https://crm.staging.veridian.site/mcp';
@@ -177,7 +308,9 @@ describe('VeridianHubMcpAuthService (CONTRAT-MCP)', () => {
   });
 
   it('serves one MCP exchange from one JWT and one JWKS read', async () => {
-    const { service, accessTokenService } = setup();
+    const { service, accessTokenService } = setup({
+      memberships: [membership('ws-own')],
+    });
     const token = sign();
 
     await service.authenticate(token);

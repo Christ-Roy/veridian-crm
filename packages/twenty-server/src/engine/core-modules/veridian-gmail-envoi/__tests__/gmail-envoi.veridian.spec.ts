@@ -540,6 +540,15 @@ describe('Gmail par le Hub (VER-296)', () => {
       expect(d.find).not.toHaveBeenCalled();
     });
 
+    it('un message sans Message-ID (autre source que le mail) n’arrête pas l’import du lot', async () => {
+      const sans = entrant({ headerMessageId: null });
+      const m = entrant();
+
+      expect(await rattacherEnvoisVeridian([sans, m], depot([]), quand.getTime())).toBe(1);
+      expect(sans.headerMessageId).toBeNull();
+      expect(m.headerMessageId).toBe(messageIdEnvoi(CLE));
+    });
+
     it('un en-tête qui n’est pas une clé n’est pas suivi', async () => {
       const m = entrant({ messageHeaders: [{ name: 'X-Veridian-Envoi', value: '<script>' }] });
 

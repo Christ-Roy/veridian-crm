@@ -92,6 +92,7 @@ RAT=packages/twenty-server/src/engine/core-modules/veridian-gmail-envoi/utils/ra
 IMP=packages/twenty-server/src/modules/messaging/message-import-manager/services/messaging-message.service.ts
 saboter "30. clé d'envoi non posée en en-tête" "$OUT" "headers: { 'X-Veridian-Envoi': cle }" "headers: {}"
 saboter "31. clé ignorée à l'import" "$RAT" "  return CLE.test(cle) ? cle : null;" "  return null;"
+saboter "31 bis. message sans Message-ID qui arrête l'import" "$RAT" "if (!m.headerMessageId || m.headerMessageId.endsWith(" "if (m.headerMessageId!.endsWith("
 saboter "32. fenêtre de 5 minutes ignorée" "$RAT" "Math.abs(new Date(c.receivedAt).getTime() - t) <= FENETRE_SECOURS_MS &&" "true &&"
 saboter "33. expéditeur ignoré au secours" "$RAT" "adresses(c.messageParticipants, 'from').has(de) &&" "true &&"
 

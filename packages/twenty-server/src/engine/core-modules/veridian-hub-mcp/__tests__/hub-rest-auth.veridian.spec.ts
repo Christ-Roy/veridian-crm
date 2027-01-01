@@ -61,6 +61,7 @@ const setup = ({
   tenantWorkspaceId = null as string | null,
 } = {}) => {
   const keyValuePairRepository = {
+    find: jest.fn(async () => []),
     findOne: jest.fn(async ({ where }: { where: { key: string } }) => {
       if (where.key === `veridian.hub_user:${HUB_USER_ID}`) {
         return { userId: USER_ID };
