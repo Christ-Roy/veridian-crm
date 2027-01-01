@@ -10,6 +10,7 @@ import {
 } from 'src/engine/core-modules/app-token/app-token.entity';
 import { UserSessionService } from 'src/engine/core-modules/user-session/services/user-session.service';
 import { UserSessionRevokedReason } from 'src/engine/core-modules/user-session/types/user-session-revoked-reason.type';
+import { VeridianHubApiKeyService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-api-key.service';
 import { settleCoreEntityCache } from 'src/engine/core-modules/veridian-hub-sso/utils/settle-core-entity-cache.util';
 import { EventStreamService } from 'src/engine/subscriptions/event-stream.service';
 
@@ -26,6 +27,7 @@ export class VeridianHubMemberAccessService {
     // eslint-disable-next-line twenty/prefer-workspace-scoped-repository
     @InjectRepository(AppTokenEntity)
     private readonly appTokenRepository: Repository<AppTokenEntity>,
+    private readonly veridianHubApiKeyService: VeridianHubApiKeyService,
   ) {}
 
   async close(userId: string, memberships: Membership[]): Promise<void> {
@@ -49,6 +51,7 @@ export class VeridianHubMemberAccessService {
         reason: UserSessionRevokedReason.UserRevoked,
       });
       await this.revokeRefreshTokens(userId, workspaceId);
+      await this.veridianHubApiKeyService.revokeAllOf(userId, workspaceId);
       await this.closeStreams(userId, workspaceId);
     }
 

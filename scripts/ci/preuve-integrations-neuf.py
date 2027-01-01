@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+import time
 from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
@@ -91,11 +92,24 @@ with sync_playwright() as p:
     else:
         non_abouti(page, "connexion au CRM")
     try:
-        page.get_by_text("Liaisons", exact=True).first.wait_for(state="visible", timeout=90000)
+        depart = time.time()
+        # Une entrée du menu de gauche, jamais le titre de la page : tant que le menu charge, une absence ne prouve rien.
+        page.get_by_text(re.compile(r"^(Personnes|People)$")).first.wait_for(state="visible", timeout=300000)
+        print(f"      menu affiché en {time.time() - depart:.0f} s")
     except Exception:
         non_abouti(page, "l'accueil de l'espace ne s'affiche pas")
     page.screenshot(path=f"{OUT}/1-accueil.png")
     racine = "{0.scheme}://{0.netloc}".format(urlparse(page.url))
+    controle("le menu ne montre pas « Liaisons »", page.get_by_text("Liaisons", exact=True).count() == 0)
+    page.goto(f"{racine}/settings/applications", wait_until="domcontentloaded")
+    try:
+        page.get_by_text(re.compile(r"^(Développeurs|Developers)$")).first.wait_for(state="visible", timeout=60000)
+    except Exception:
+        non_abouti(page, "les réglages ne s'affichent pas")
+    page.wait_for_timeout(5000)
+    page.screenshot(path=f"{OUT}/1b-reglages.png")
+    controle("le catalogue d'apps mène à « MCP et intégrations »", not page.url.rstrip("/").endswith("/settings/applications"), urlparse(page.url).path)
+    controle("les réglages ne montrent pas « Applications »", page.get_by_role("link", name=re.compile(r"^(Applications|Apps)$")).count() == 0 and page.get_by_text("Applications", exact=True).count() == 0)
 
     page.goto(f"{racine}/settings/developers/apis/new", wait_until="domcontentloaded")
     page.wait_for_timeout(10000)
@@ -120,7 +134,7 @@ with sync_playwright() as p:
 
     fiche = page.evaluate(API, ["/graphql", "mutation($d:PersonCreateInput!){createPerson(data:$d){id}}",
                                 {"d": {"name": {"firstName": "TEST", "lastName": "Integrations"},
-                                       "emails": {"primaryEmail": "e2e-contact@test.veridian.site"}}}])
+                                       "emails": {"primaryEmail": "e2e-contact@essai-veridian.invalid"}}}])
     personne = ((fiche.get("data") or {}).get("createPerson") or {}).get("id")
     if not personne:
         non_abouti(page, "fiche d'épreuve non créée")
@@ -130,6 +144,25 @@ with sync_playwright() as p:
     controle("« Ajouter à une liste Mail » s'ouvre", cliquer_visible(page, re.compile(r"liste Mail", re.I)))
     page.wait_for_timeout(15000)
     page.screenshot(path=f"{OUT}/3-liste-mail.png")
+    # L'écriture, celle que fait un client : une liste neuve, une personne en .invalid, puis relue. Un import n'envoie aucun mail.
+    try:
+        page.get_by_placeholder("Nom de la liste").fill("Essai CRM")
+        for geste, attente in ((r"^Créer la liste$", 6000), (r"^Voir ce qui sera ajouté$", 8000), (r"^Confirmer l.ajout", 12000)):
+            if not cliquer_visible(page, re.compile(geste), ("button",), 20):
+                controle(f"ajout à une liste : bouton {geste}", False)
+                break
+            page.wait_for_timeout(attente)
+        page.screenshot(path=f"{OUT}/3b-ajout.png")
+        controle("la personne entre dans la liste, sans mail envoyé", page.get_by_text(re.compile("Aucun mail n.est parti")).count() > 0)
+        print(f"      ajout joué à {time.strftime('%H:%M:%S', time.gmtime())} UTC")
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(12000)
+        cliquer_visible(page, re.compile(r"liste Mail", re.I))
+        page.wait_for_timeout(15000)
+        page.screenshot(path=f"{OUT}/3c-relecture.png")
+        controle("Mail relit la personne dans la liste « Essai CRM »", page.get_by_text("Pas encore dans Mail.").count() == 0 and page.get_by_text(re.compile("Essai CRM")).count() > 0)
+    except Exception as e:
+        controle("l'ajout à une liste se joue jusqu'au bout", False, type(e).__name__)
 
     page.goto(f"{racine}/objects/companies", wait_until="domcontentloaded")
     page.wait_for_timeout(12000)

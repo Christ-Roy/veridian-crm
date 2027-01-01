@@ -7,6 +7,10 @@ jest.mock('src/engine/core-modules/user-session/services/user-session.service', 
 jest.mock('src/engine/subscriptions/event-stream.service', () => ({
   EventStreamService: class {},
 }));
+jest.mock(
+  'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-api-key.service',
+  () => ({ VeridianHubApiKeyService: class {} }),
+);
 jest.mock('src/engine/core-modules/app-token/app-token.entity', () => ({
   AppTokenEntity: class {},
   AppTokenType: { RefreshToken: 'REFRESH_TOKEN' },
@@ -65,6 +69,7 @@ const monter = () => {
     ['ailleurs/sien', { authContext: { userId: 'u' } }],
   ]);
   const revokeAllSessionsForUser = jest.fn();
+  const revokeAllOf = jest.fn();
   const requetes: Record<string, unknown>[] = [];
   const constructeur = {
     update: () => constructeur,
@@ -109,6 +114,7 @@ const monter = () => {
       }) => flux.delete(`${workspaceId}/${eventStreamChannelId}`),
     },
     { createQueryBuilder: () => constructeur },
+    { revokeAllOf },
   );
 
   return {
@@ -117,6 +123,7 @@ const monter = () => {
     flux,
     requetes,
     revokeAllSessionsForUser,
+    revokeAllOf,
     retirer: () => {
       presente = null;
     },
@@ -141,6 +148,15 @@ describe('retrait d’un membre : ce qu’il tient ouvert se ferme', () => {
   beforeEach(() => {
     jest.useRealTimers();
   });
+
+  it('ses clés API tombent, dans cet espace seul (VER-276)', async () => {
+    const m = monter();
+
+    await m.fermerRien();
+    expect(m.revokeAllOf).not.toHaveBeenCalled();
+    await m.fermer();
+    expect(m.revokeAllOf.mock.calls).toEqual([['u', 'ws']]);
+  }, 20_000);
 
   it('le premier vidage coupe tout de suite, sans attendre la fin', async () => {
     const m = monter();

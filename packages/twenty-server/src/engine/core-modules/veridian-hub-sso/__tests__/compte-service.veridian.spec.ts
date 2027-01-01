@@ -121,6 +121,8 @@ const monter = (cles: Cle[], url = `https://jwks.test/${randomUUID()}`) => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
+    {} as never,
   );
 
   const porte = (
@@ -287,6 +289,22 @@ describe('compte de service du Hub sur les routes d administration (VER-283)', (
     expect(res.statusCode).toBe(503);
     expect(logWarn).toHaveBeenCalled();
   });
+
+  it.each(['listApiKeys', 'createApiKey', 'revokeApiKey'] as const)(
+    'les clés API refusent le jeton de service (%s, VER-276)',
+    async (route) => {
+      const { controleur } = monter([cle]);
+      const res = reponse();
+
+      await controleur[route](
+        requete('POST', '/api/hub/api-keys', jeton({ cle })) as never,
+        res as never,
+      );
+
+      expect(res.statusCode).toBe(403);
+      expect(res.body).toEqual({ error: 'service_token_not_allowed' });
+    },
+  );
 
   it('issue-magic-link refuse le jeton de service (HMAC seul) et n ouvre aucune session', async () => {
     const { controleur, sso } = monter([cle]);

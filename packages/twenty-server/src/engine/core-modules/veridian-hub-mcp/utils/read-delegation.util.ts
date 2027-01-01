@@ -49,6 +49,16 @@ const DELEGATED_TOOLS = new Map<string, DelegatedTool>([
       applicationUniversalIdentifier: LIAISONS_APPLICATION,
     },
   ],
+  // 01/01/2027: how interested the answer sounded, judged by Mail after the message itself. Same token as the answer.
+  [
+    'app_etiquette_reponse',
+    {
+      app: 'app:notifuse',
+      scopes: ['crm:tache.ecrire'],
+      subject: 'integration',
+      applicationUniversalIdentifier: LIAISONS_APPLICATION,
+    },
+  ],
   // Veridian (26/11/2026, Robert) : le dossier Mail d'une fiche (envois, statuts, réponses), une ligne par message.
   [
     'app_evenements_mail',

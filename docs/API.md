@@ -74,6 +74,9 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | Méthode | Route | Fichier | Couverte par |
 |---|---|---|---|
 | POST | `/api/csp` | `packages/twenty-server/src/engine/core-modules/veridian-csp/controllers/veridian-csp.controller.ts` | machine : rapports CSP envoyés par le navigateur (report-uri), lus dans les journaux |
+| POST | `/api/hub/api-keys/create` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | machine : page « Clés API » du Hub (VER-276), personne relue à chaque appel ; CLI : agent:grant, agent:revoke |
+| POST | `/api/hub/api-keys/list` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | machine : page « Clés API » du Hub (VER-276), personne relue à chaque appel ; CLI : agent:grant, agent:revoke |
+| POST | `/api/hub/api-keys/revoke` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | machine : page « Clés API » du Hub (VER-276), personne relue à chaque appel ; CLI : agent:grant, agent:revoke |
 | POST | `/api/hub/members/role` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin membre:role` |
 | GET | `/api/hub/organisations/sync` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin org:synchroniser` |
 | POST | `/api/hub/organisations/sync` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin org:synchroniser` |

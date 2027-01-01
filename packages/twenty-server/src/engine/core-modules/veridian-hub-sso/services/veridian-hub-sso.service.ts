@@ -904,7 +904,8 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
     return Boolean(membership);
   }
 
-  // Removing a member never cuts a key: the Hub tells the owner how many still open the workspace.
+  // Removing a member cuts the keys they made from the Hub (VER-276), never those made on the CRM's own screen: nobody
+  // knows whose they are. The Hub tells the owner how many still open the workspace.
   async describeApiKeys(workspaceId: string) {
     const [{ count }] = await this.userRepository.query(
       `SELECT count(*)::int AS count FROM core."apiKey"

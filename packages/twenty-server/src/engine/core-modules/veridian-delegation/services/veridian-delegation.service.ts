@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { createHmac, randomBytes } from 'crypto';
 
+import { isValidUuid } from 'twenty-shared/utils';
+
 import {
   DELEGATED_TARGETS,
   type DelegatedTarget,
@@ -9,10 +11,16 @@ import {
   isDelegatedTarget,
 } from 'src/engine/core-modules/veridian-delegation/constants/delegated-targets.constant';
 import { VeridianGrantService } from 'src/engine/core-modules/veridian-delegation/services/veridian-grant.service';
+import {
+  buildDelegationOutcome,
+  type DelegationOutcome,
+} from 'src/engine/core-modules/veridian-delegation/utils/build-delegation-outcome.util';
 import { parseActionUrl } from 'src/engine/core-modules/veridian-delegation/utils/parse-action-url.util';
 
 const HUB_TIMEOUT_MS = 8_000;
 const ACTION_TIMEOUT_MS = 60_000;
+const OUTCOME_TIMEOUT_MS = 3_000;
+const OUTCOME_ATTEMPTS = 2;
 const ANSWER_MAX_BYTES = 1_000_000;
 
 type Actor = { userId: string; workspaceId: string };
@@ -22,9 +30,17 @@ export type DelegationAnswer = {
   body: Record<string, unknown>;
 };
 
-const refusal = (status: number, error: string): DelegationAnswer => ({
+// What was really received: absent when the other side never answered.
+type ReceivedAnswer = DelegationAnswer & { httpStatus?: number };
+
+const refusal = (
+  status: number,
+  error: string,
+  httpStatus?: number,
+): ReceivedAnswer => ({
   status,
   body: { error },
+  ...(httpStatus === undefined ? {} : { httpStatus }),
 });
 
 // CONTRAT-HUB §5.19.5, the CRM as the calling app: a person clicks, the Hub decides every time (member, organisation,
@@ -39,6 +55,7 @@ export class VeridianDelegationService {
     target,
     action,
     scope,
+    isReadOnly,
     payload,
     idempotencyKey,
     ...actor
@@ -46,6 +63,7 @@ export class VeridianDelegationService {
     target: DelegatedTarget;
     action: string;
     scope: string;
+    isReadOnly: boolean;
     payload: Record<string, unknown>;
     idempotencyKey?: string;
   }): Promise<DelegationAnswer> {
@@ -75,7 +93,12 @@ export class VeridianDelegationService {
       return this.refuseAsTheHub(exchange, actor, target);
     }
 
-    const { access_token: token, tenant_id: tenantId, url } = exchange.body;
+    const {
+      access_token: token,
+      tenant_id: tenantId,
+      url,
+      jti,
+    } = exchange.body;
     const actionUrl = parseActionUrl(url);
 
     if (typeof token !== 'string' || token.length < 20 || !actionUrl) {
@@ -96,7 +119,50 @@ export class VeridianDelegationService {
       return refusal(403, 'other_tenant');
     }
 
-    return this.call(`${actionUrl}/${action}`, token, payload, idempotencyKey);
+    const { httpStatus, ...answer } = await this.call(
+      `${actionUrl}/${action}`,
+      token,
+      payload,
+      idempotencyKey,
+    );
+
+    if (typeof jti === 'string' && isValidUuid(jti)) {
+      // In the background: the person never waits for it, and its failure never becomes theirs.
+      void this.reportOutcome(
+        jti,
+        buildDelegationOutcome({
+          httpStatus,
+          body: answer.body,
+          isReadOnly: isReadOnly || payload.dry_run === true,
+        }),
+      );
+    }
+
+    return answer;
+  }
+
+  private async reportOutcome(
+    jti: string,
+    outcome: DelegationOutcome,
+  ): Promise<void> {
+    for (let attempt = 1; attempt <= OUTCOME_ATTEMPTS; attempt++) {
+      const { httpStatus } = await this.askHub(
+        '/api/delegation/resultat',
+        { jti, ...outcome },
+        OUTCOME_TIMEOUT_MS,
+      );
+
+      if (httpStatus !== undefined && httpStatus < 500) {
+        // 404: this Hub does not serve the route yet.
+        if (httpStatus >= 300 && httpStatus !== 404) {
+          this.logger.warn(`Delegation outcome refused status=${httpStatus}`);
+        }
+
+        return;
+      }
+    }
+
+    this.logger.warn(`Delegation outcome not sent code=${outcome.code}`);
   }
 
   async describe(actor: Actor): Promise<Record<string, string>> {
@@ -190,7 +256,8 @@ export class VeridianDelegationService {
   private async askHub(
     path: string,
     content: Record<string, unknown>,
-  ): Promise<DelegationAnswer> {
+    timeoutMs = HUB_TIMEOUT_MS,
+  ): Promise<ReceivedAnswer> {
     const hubUrl = process.env.HUB_URL?.replace(/\/+$/, '');
     const secret = process.env.HUB_API_SECRET;
 
@@ -213,7 +280,7 @@ export class VeridianDelegationService {
           .digest('hex'),
       },
       body,
-      HUB_TIMEOUT_MS,
+      timeoutMs,
       'hub_unreachable',
     );
   }
@@ -223,7 +290,7 @@ export class VeridianDelegationService {
     token: string,
     payload: Record<string, unknown>,
     idempotencyKey?: string,
-  ): Promise<DelegationAnswer> {
+  ): Promise<ReceivedAnswer> {
     return this.post(
       url,
       {
@@ -242,7 +309,9 @@ export class VeridianDelegationService {
     body: string,
     timeoutMs: number,
     unreachable: string,
-  ): Promise<DelegationAnswer> {
+  ): Promise<ReceivedAnswer> {
+    let httpStatus: number | undefined;
+
     try {
       const response = await fetch(url, {
         method: 'POST',
@@ -251,10 +320,13 @@ export class VeridianDelegationService {
         headers: { 'Content-Type': 'application/json', ...headers },
         body,
       });
+
+      httpStatus = response.status;
+
       const text = await response.text();
 
       if (text.length > ANSWER_MAX_BYTES) {
-        return refusal(502, 'answer_too_large');
+        return refusal(502, 'answer_too_large', httpStatus);
       }
 
       const answer: unknown = JSON.parse(text);
@@ -263,15 +335,18 @@ export class VeridianDelegationService {
         ? {
             status: response.status,
             body: answer as Record<string, unknown>,
+            httpStatus,
           }
-        : refusal(502, 'answer_invalid');
+        : refusal(502, 'answer_invalid', httpStatus);
     } catch (error) {
-      this.logger.warn(
-        `${unreachable}: ${error instanceof Error ? error.name : 'unknown'}`,
-      );
+      if (httpStatus !== 204) {
+        this.logger.warn(
+          `${unreachable}: ${error instanceof Error ? error.name : 'unknown'}`,
+        );
+      }
 
       return error instanceof SyntaxError
-        ? refusal(502, 'answer_invalid')
+        ? refusal(502, 'answer_invalid', httpStatus)
         : refusal(503, unreachable);
     }
   }

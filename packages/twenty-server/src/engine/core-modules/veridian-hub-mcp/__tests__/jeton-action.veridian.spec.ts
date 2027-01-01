@@ -423,6 +423,29 @@ describe('jeton d’action du Hub (act)', () => {
     const reponse = () =>
       appel('app_reponse_humaine', { email: 'a@b.fr', thread_id: 't' });
 
+    it('ouvre aussi l’étiquette d’une réponse, à Mail seul et sans membre', async () => {
+      const etiquette = () =>
+        appel('app_etiquette_reponse', {
+          rfc_message_id: 'x',
+          etiquette: 'devis',
+        });
+
+      expect((await monter().passer(jeton(MAIL), etiquette())).passe).toBe(
+        true,
+      );
+
+      for (const claims of [
+        { act: { sub: 'app:prospection' } },
+        { scope: 'crm:mail.ecrire' },
+        { subject: SUB },
+      ]) {
+        expect(
+          (await monter().passer(jeton({ ...MAIL, ...claims }), etiquette()))
+            .refus?.error,
+        ).toBe('delegation_forbidden');
+      }
+    });
+
     it('agit avec le jeton court de l’app, jamais celui d’un membre', async () => {
       const e = monter();
       const { req, passe } = await e.passer(jeton(MAIL), reponse());

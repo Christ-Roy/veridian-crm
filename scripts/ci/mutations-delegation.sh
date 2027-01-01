@@ -10,6 +10,7 @@ POIGNEE=$M/services/veridian-grant.service.ts
 ENTREE=$M/controllers/veridian-delegation.controller.ts
 URL_=$M/utils/parse-action-url.util.ts
 LECTURE=$M/utils/parse-hub-grants.util.ts
+RESULTAT=$M/utils/build-delegation-outcome.util.ts
 REGISTRE=$M/constants/delegated-targets.constant.ts
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -55,6 +56,14 @@ saboter "liaison hors registre montrée" "$SERVICE" "!isDelegatedTarget(String(p
 saboter "une liaison éteinte éteint les autres" "$SERVICE" "if (states[pair.audience] !== 'allumee') {" "if (true as boolean) {"
 saboter "portée d'une autre app montrée" "$SERVICE" "if (findScopes(pair.audience).includes(scope)) {" "if (true as boolean) {"
 saboter "état par portée perdu" "$SERVICE" "          states[scope] = pair.etat;" ""
+saboter "porte fermée tue au Hub" "$RESULTAT" "if (httpStatus === 401) {" "if (false as boolean) {"
+saboter "app fermée prise pour un refus de la personne" "$RESULTAT" "code === null || DOOR_CODES.includes(code)" "false as boolean"
+saboter "lot tout écarté dit rangé" "$RESULTAT" "return isEverythingSkipped(body)" "return (false as boolean)"
+saboter "lecture dite rangée" "$RESULTAT" "if (isReadOnly) {" "if (false as boolean) {"
+saboter "message d'une app rendu au Hub" "$RESULTAT" "isNonEmptyString(candidate) && CODE.test(candidate)" "isNonEmptyString(candidate)"
+saboter "action retardée par le Hub" "$SERVICE" "void this.reportOutcome(" "await this.reportOutcome("
+saboter "résultat renvoyé alors que le Hub a répondu" "$SERVICE" "httpStatus !== undefined && httpStatus < 500" "false as boolean"
+saboter "simulation dite rangée" "$SERVICE" "isReadOnly: isReadOnly || payload.dry_run === true," "isReadOnly,"
 saboter "http accepté" "$URL_" "protocol === 'https:' &&" ""
 saboter "autre domaine accepté" "$URL_" "hostname.endsWith('.veridian.site')" "hostname.includes('.')"
 saboter "port accepté" "$URL_" "port === '' &&" ""
