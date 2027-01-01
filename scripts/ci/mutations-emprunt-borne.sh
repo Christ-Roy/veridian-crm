@@ -39,6 +39,8 @@ saboter() {
   cp "$TMPD/sauve" "$fichier"
 }
 
+IMP=packages/twenty-server/src/engine/core-modules/impersonation/services/impersonation-authorization.service.ts
+saboter "emprunt d'un collègue rouvert dans l'espace" "$IMP" "WORKSPACE_IMPERSONATION_CLOSED: boolean = true" "WORKSPACE_IMPERSONATION_CLOSED: boolean = false"
 saboter "1. plafond retiré : la session dure sa durée normale" "$SERV" \
   "return expireLe.getTime() < expiresAt.getTime() ? expireLe : expiresAt;" "return expiresAt;"
 saboter "2. marque jamais refusée à l'échéance" "$SERV" \

@@ -1200,7 +1200,8 @@ describe('JwtAuthStrategy', () => {
       );
     });
 
-    it('should successfully validate workspace level impersonation with permission', async () => {
+    // Veridian (01/01/2027): closed inside a workspace, so a token issued before the closure is refused too.
+    it('should refuse workspace level impersonation even with permission', async () => {
       const validUserId = 'valid-user-id';
       const validUserWorkspaceId = randomUUID();
       const validWorkspaceId = randomUUID();
@@ -1267,16 +1268,11 @@ describe('JwtAuthStrategy', () => {
 
       strategy = await createStrategy();
 
-      const result = await strategy.validate(payload as JwtPayload);
-
-      expect(result.user?.lastName).toBe('lastNameDefault');
-      expect(result.userWorkspaceId).toBe(validUserWorkspaceId);
-      expect(result.impersonationContext).toBeDefined();
-      expect(result.impersonationContext?.impersonatorUserWorkspaceId).toBe(
-        impersonatorUserWorkspaceId,
-      );
-      expect(result.impersonationContext?.impersonatedUserWorkspaceId).toBe(
-        validUserWorkspaceId,
+      await expect(strategy.validate(payload as JwtPayload)).rejects.toThrow(
+        new AuthException(
+          'Impersonation not allowed',
+          AuthExceptionCode.FORBIDDEN_EXCEPTION,
+        ),
       );
     });
 

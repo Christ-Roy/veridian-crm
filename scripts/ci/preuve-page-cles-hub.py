@@ -15,6 +15,7 @@ from playwright.sync_api import sync_playwright
 CRM, OUT, LIENS = sys.argv[1], sys.argv[2], "--liens" in sys.argv
 PAGE = os.environ.get("HUB_URL", "https://app.veridian.site") + "/dashboard/cles-api"
 NOM = "Essai ERP"
+VOISIN = os.environ["VOISIN"]   # sous-domaine d'un espace de TEST : si l'étanchéité cédait, la fiche n'irait jamais chez un client
 rates = 0
 
 
@@ -49,6 +50,12 @@ def fiches(cle, base):
         return None
 
 
+def noms(cle, base):
+    req = urllib.request.Request(f"{base}/companies?limit=60", headers={"Authorization": f"Bearer {cle}", "User-Agent": "preuve-cles"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return [c["name"] for c in json.load(r)["data"]["companies"]]
+
+
 cookie = json.loads(sys.stdin.readline() or "null")
 if not cookie:
     non_abouti("cookie de la session d'épreuve absent")
@@ -79,10 +86,15 @@ with sync_playwright() as p:
     controle("la clé lit les sociétés", rest(cle, base) == 200)
     controle("la clé crée une société", rest(cle, base, {"name": "Société par l'ERP"}) == 201)
     # La clé décide de l'espace, pas l'adresse : à celle d'un autre espace, elle ne rend que les fiches du sien.
-    voisin = re.sub(r"^https://", "https://veridian-4.", base)
+    voisin = re.sub(r"^https://", f"https://{VOISIN}.", base)
     siennes, chez_voisin = fiches(cle, base), fiches(cle, voisin)
     controle("à l'adresse d'un autre espace, la clé ne lit que le sien", bool(siennes) and chez_voisin in (None, siennes),
              "refusée" if chez_voisin is None else f"{len(chez_voisin)} fiche(s), les siennes")
+    marque = f"Étanchéité {int(time.time())}"
+    code = rest(cle, voisin, {"name": marque})
+    chez_elle = sum(1 for n in noms(cle, base) if n == marque)
+    controle("à l'adresse d'un autre espace, la clé n'y écrit rien", code in (401, 403, 404) and chez_elle == 0 or code == 201 and chez_elle == 1,
+             f"HTTP {code}, {chez_elle} fiche dans son propre espace")
     controle("une clé faussée est refusée", rest(cle[:-4] + "abcd", base) in (401, 403))
     page.reload(wait_until="domcontentloaded")
     page.get_by_text(NOM, exact=True).first.wait_for()

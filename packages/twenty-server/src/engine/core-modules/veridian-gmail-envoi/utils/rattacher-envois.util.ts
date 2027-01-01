@@ -14,9 +14,9 @@ const CLE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const messageIdEnvoi = (cle: string) => `<${cle}@${DOMAINE_ENVOI}>`;
 
-type Participant = { role: string; handle: string };
+type Participant = { role: string; handle: string | null };
 type Entrant = {
-  headerMessageId: string;
+  headerMessageId: string | null;
   subject: string | null;
   receivedAt: Date | null;
   participants: Participant[];
@@ -45,7 +45,8 @@ export const rattacherEnvoisVeridian = async (
   const sansCle: Entrant[] = [];
 
   for (const m of messages) {
-    if (m.headerMessageId.endsWith(`@${DOMAINE_ENVOI}>`)) continue;
+    // Depuis la 2.77, une source autre que le mail arrive sans Message-ID : rien à rattacher.
+    if (!m.headerMessageId || m.headerMessageId.endsWith(`@${DOMAINE_ENVOI}>`)) continue;
     const cle = cleEnvoi(m);
 
     if (cle) {

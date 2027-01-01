@@ -125,10 +125,9 @@ curl -H 'Authorization: Bearer <token>' \\
   ${serverUrl}/${ApiPath.Rest}/open-api/${schemaName} > twenty-${schemaName}.json
 \`\`\`
 `,
-      termsOfService:
-        'https://github.com/twentyhq/twenty?tab=coc-ov-file#readme',
+      termsOfService: 'https://app.veridian.site/terms',
       contact: {
-        email: 'felix@twenty.com',
+        url: 'https://veridian.site',
       },
       license: {
         name: 'AGPL-3.0',
@@ -159,8 +158,8 @@ curl -H 'Authorization: Bearer <token>' \\
       },
     ],
     externalDocs: {
-      description: 'Find out more about **Twenty**',
-      url: 'https://twenty.com',
+      description: 'Veridian CRM, based on Twenty (AGPL-3.0)',
+      url: 'https://veridian.site',
     },
     paths: { [`/open-api/${schemaName}`]: computeOpenApiPath(serverUrl) },
   };

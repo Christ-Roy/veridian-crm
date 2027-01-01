@@ -27,7 +27,8 @@ class Epreuve:
         acces, p = ta.lire_creds(), ta.prefixe(a.env, a.espace)
         if not (acces.get(f"{p}_JETABLE_TENANT_ID") or acces.get(f"{p}_JETABLE_HUB_EMAIL")):
             raise ta.Echec(f"{a.espace} n'est pas un espace jetable", 2)
-        self.origine, self.jeton, _ = self.c.session(acces[f"{p}_EMAIL"], a.espace)
+        self.compte = acces[f"{p}_EMAIL"]
+        self.origine, self.jeton, _ = self.c.session(self.compte, a.espace)
 
     def gql(self, requete, variables=None):
         return self.c.gql(self.origine, requete, variables, self.jeton, "/graphql")

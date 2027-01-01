@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 
 import { isDefined } from 'twenty-shared/utils';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
-import { IsNull, Repository } from 'typeorm';
+import { In, IsNull, Like, Repository } from 'typeorm';
 
 import { AccessTokenService } from 'src/engine/core-modules/auth/token/services/access-token.service';
 import { ApplicationTokenService } from 'src/engine/core-modules/auth/token/services/application-token.service';
@@ -13,6 +13,11 @@ import { CacheStorageNamespace } from 'src/engine/core-modules/cache-storage/typ
 import { KeyValuePairEntity } from 'src/engine/core-modules/key-value-pair/key-value-pair.entity';
 import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
 import { VeridianDelegatedAppService } from 'src/engine/core-modules/veridian-hub-mcp/services/veridian-delegated-app.service';
+import { type HubOrganisation } from 'src/engine/core-modules/veridian-hub-mcp/utils/name-read-organisation.util';
+import {
+  callsTenantBoundTool,
+  callsWriteTool,
+} from 'src/engine/core-modules/veridian-hub-mcp/utils/read-mcp-calls.util';
 import {
   type HubDelegation,
   findDelegatedApplication,
@@ -44,12 +49,14 @@ export type HubMcpAuthResult =
       accessToken: string;
       workspaceId: string;
       delegation?: HubDelegation;
+      organisation?: HubOrganisation;
     }
   | {
       kind: 'refused';
       status: 401 | 403 | 503;
       error: string;
       message: string;
+      organisations?: HubOrganisation[];
     };
 
 @Injectable()
@@ -133,6 +140,17 @@ export class VeridianHubMcpAuthService {
       return this.authenticateAction(claims, delegationCheck.delegation, body);
     }
 
+    if (!claims.tenant_id && callsTenantBoundTool(body)) {
+      this.logger.warn(`Hub overview refused without tenant_id: ${claims.sub}`);
+
+      return {
+        kind: 'refused',
+        status: 403,
+        error: 'tenant_required',
+        message: 'This tool needs the Hub space it answers for (tenant_id).',
+      };
+    }
+
     const cached = claims.jti ? this.accessTokensByJti.get(claims.jti) : null;
 
     if (cached && cached.expiresAt > Date.now()) {
@@ -143,9 +161,10 @@ export class VeridianHubMcpAuthService {
       };
     }
 
-    const result = await this.mintAccessToken(claims);
+    const result = await this.mintAccessToken(claims, body);
 
-    if (result.kind === 'ok' && claims.jti) {
+    // Several organisations and none named: each call is judged, so nothing is remembered.
+    if (result.kind === 'ok' && claims.jti && !result.organisation) {
       this.remember(claims.jti, result, claims.exp * 1000);
     }
 
@@ -252,19 +271,25 @@ export class VeridianHubMcpAuthService {
   }
 
   private async findActiveWorkspaceIds(userId: string): Promise<string[]> {
+    return (await this.findActiveMemberships(userId)).map(
+      (membership) => membership.workspaceId,
+    );
+  }
+
+  private async findActiveMemberships(
+    userId: string,
+  ): Promise<UserWorkspaceEntity[]> {
     const memberships = await this.userWorkspaceRepository.find({
       where: { userId },
       relations: { workspace: true },
       order: { createdAt: 'ASC' },
     });
 
-    return memberships
-      .filter(
-        (membership) =>
-          membership.workspace?.activationStatus ===
-          WorkspaceActivationStatus.ACTIVE,
-      )
-      .map((membership) => membership.workspaceId);
+    return memberships.filter(
+      (membership) =>
+        membership.workspace?.activationStatus ===
+        WorkspaceActivationStatus.ACTIVE,
+    );
   }
 
   // A host that names a space (sub-domain, custom or public domain) gives THAT space, and only if the person is an active
@@ -528,8 +553,46 @@ export class VeridianHubMcpAuthService {
     }
   }
 
+  // The organisations of this person where the CRM is open; empty when there is no choice to make.
+  private async findOrganisations(
+    userId: string,
+  ): Promise<{ workspaceId: string; organisation: HubOrganisation }[]> {
+    const memberships = await this.findActiveMemberships(userId);
+
+    if (memberships.length < 2) {
+      return [];
+    }
+
+    const links = await this.keyValuePairRepository.find({
+      where: {
+        key: Like('veridian.hub_tenant:%'),
+        workspaceId: In(memberships.map(({ workspaceId }) => workspaceId)),
+        userId: IsNull(),
+      },
+    });
+
+    return memberships.flatMap(({ workspaceId, workspace }) => {
+      const link = links.find(
+        (candidate) => candidate.workspaceId === workspaceId,
+      );
+
+      return link
+        ? [
+            {
+              workspaceId,
+              organisation: {
+                tenant_id: link.key.slice('veridian.hub_tenant:'.length),
+                nom: workspace?.displayName ?? '',
+              },
+            },
+          ]
+        : [];
+    });
+  }
+
   private async mintAccessToken(
     claims: HubMcpClaims,
+    body?: unknown,
   ): Promise<HubMcpAuthResult> {
     const link = await this.keyValuePairRepository.findOne({
       where: { key: `veridian.hub_user:${claims.sub}`, workspaceId: IsNull() },
@@ -546,6 +609,23 @@ export class VeridianHubMcpAuthService {
       };
     }
 
+    const organisations = claims.tenant_id
+      ? []
+      : await this.findOrganisations(link.userId);
+
+    if (organisations.length > 1 && callsWriteTool(body)) {
+      this.logger.warn(`Hub write refused without tenant_id: ${claims.sub}`);
+
+      return {
+        kind: 'refused',
+        status: 403,
+        error: 'tenant_required',
+        message:
+          'This person has several organisations: name the one to write in (tenant_id).',
+        organisations: organisations.map(({ organisation }) => organisation),
+      };
+    }
+
     const workspace = await this.resolveWorkspace(link.userId, claims);
 
     if (workspace.kind === 'refused') {
@@ -553,6 +633,11 @@ export class VeridianHubMcpAuthService {
     }
 
     const { workspaceId } = workspace;
+    const organisation =
+      organisations.length > 1
+        ? organisations.find((known) => known.workspaceId === workspaceId)
+            ?.organisation
+        : undefined;
 
     try {
       const { token } = await this.accessTokenService.generateAccessToken({
@@ -561,7 +646,12 @@ export class VeridianHubMcpAuthService {
         authProvider: AuthProviderEnum.Password,
       });
 
-      return { kind: 'ok', accessToken: token, workspaceId };
+      return {
+        kind: 'ok',
+        accessToken: token,
+        workspaceId,
+        ...(organisation && { organisation }),
+      };
     } catch (error) {
       this.logger.warn(
         `Hub MCP access token refused: ${error instanceof Error ? error.message : error}`,

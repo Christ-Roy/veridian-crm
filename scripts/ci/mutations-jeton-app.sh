@@ -49,6 +49,14 @@ saboter "7. lien d'espace du tenant non contrôlé" "$S" "      if (tenant.works
 saboter "8. jeton non Hub détourné (clé API, jeton Twenty)" "$M" "    if (result.kind === 'not_hub') {" "    if (false) {"
 saboter "9. jeton de service accepté sur REST" "$S" "      return this.refuseServiceToken('REST');" "      void 0;"
 saboter "10. jeton de service accepté sur MCP" "$S" "      return this.refuseServiceToken('MCP');" "      void 0;"
+T=$D/utils/read-mcp-calls.util.ts
+saboter "11. aperçu sans organisation : espace par défaut" "$S" "!claims.tenant_id && callsTenantBoundTool(body)" "false as boolean"
+saboter "12. aperçu sans organisation par execute_tool" "$T" "params?.name === EXECUTE_TOOL_TOOL_NAME" "(false as boolean)"
+saboter "14. écriture sans organisation acceptée" "$S" "organisations.length > 1 && callsWriteTool(body)" "false as boolean"
+saboter "15. outil inconnu pris pour une lecture" "$T" "(name) => !isRead(name)" "(name) => name.startsWith('create')"
+saboter "16. lecture sans dire l'organisation" "$S" "...(organisation && { organisation })," ""
+saboter "17. écriture passée par le cache d'une lecture" "$S" "claims.jti && !result.organisation" "claims.jti"
+saboter "13. aperçu sans organisation dans un lot" "$T" "(Array.isArray(body) ? body : [body])" "[body]"
 
 [ "$rate" -eq 0 ] && { echo "CONFORME : chaque garde de la porte jeton d'app est vue échouer"; exit 0; }
 exit 1

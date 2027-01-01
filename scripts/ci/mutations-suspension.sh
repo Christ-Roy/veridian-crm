@@ -95,8 +95,8 @@ saboter "garde : entrée fermée ignorée (décorée, donc passante)" "$CLASSE" 
 saboter "classement : gestionnaire amont non classé" "$CLASSE" "  'MessageChannelResolver.myMessageChannels'," ""
 saboter "classement : contrôleur fermé entier retiré" "$CLASSE" "  'BillingResolver.*'," ""
 saboter "cron des workflows : espaces suspendus parcourus" "$WFCRON" "activationStatus: WorkspaceActivationStatus.ACTIVE," "activationStatus: [WorkspaceActivationStatus.ACTIVE, WorkspaceActivationStatus.SUSPENDED] as never,"
-saboter "jeton du Hub : espace suspendu accepté" "$HUBMCP" "          membership.workspace?.activationStatus ===
-          WorkspaceActivationStatus.ACTIVE," "          membership.workspace !== undefined,"
+saboter "jeton du Hub : espace suspendu accepté" "$HUBMCP" "        membership.workspace?.activationStatus ===
+        WorkspaceActivationStatus.ACTIVE," "        membership.workspace !== undefined,"
 saboter "423 : espace demandé suspendu ignoré" "$UTIL" "requestedSuspended || allSuspended;" "allSuspended;"
 saboter "423 : tous suspendus ignoré" "$UTIL" "requestedSuspended || allSuspended;" "requestedSuspended;"
 saboter "écran seul : identité rouverte" "$CLASSE" "    'UserResolver.currentUser',

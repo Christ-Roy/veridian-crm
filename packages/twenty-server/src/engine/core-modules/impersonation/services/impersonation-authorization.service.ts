@@ -28,6 +28,8 @@ export type ImpersonationAuthorizationResult =
       reason: ImpersonationDenialReason;
     };
 
+const WORKSPACE_IMPERSONATION_CLOSED: boolean = true;
+
 @Injectable()
 export class ImpersonationAuthorizationService {
   constructor(
@@ -83,6 +85,12 @@ export class ImpersonationAuthorizationService {
       }
 
       return { allowed: true, level };
+    }
+
+    // Veridian (01/01/2027): no member takes a colleague's place, whatever the role says. Support goes through the Hub's loan,
+    // logged and bounded. This check also runs at the token exchange and on every request, so an older token dies too.
+    if (WORKSPACE_IMPERSONATION_CLOSED) {
+      return { allowed: false, level, reason: 'WORKSPACE_LEVEL_NOT_ALLOWED' };
     }
 
     const hasWorkspaceLevelImpersonatePermission =
