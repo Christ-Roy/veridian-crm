@@ -24,6 +24,9 @@ MOTIFS=(
   "premium features"
   "SETTINGS_ADMIN_TABS.ORGANIZATION"
 )
+ROUTES="$FRONT/modules/app/components/SettingsRoutes.tsx"
+[ -f "$ROUTES" ] || { echo "SANS_COMMERCE NON ABOUTI : $ROUTES absent"; exit 2; }
+if grep -q "SettingsLegalDpa" "$ROUTES"; then echo "CONTRAT DE TWENTY REVENU : SettingsLegalDpa routé dans SettingsRoutes.tsx"; echec=1; fi
 for motif in "${MOTIFS[@]}"; do
   # Fichiers EE (en-tête @license Enterprise, ligne 1 à 3) : jamais ouverts ni modifiés ici, donc exclus du balayage.
   hits=""

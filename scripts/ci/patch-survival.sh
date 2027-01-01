@@ -23,6 +23,7 @@ exige "$SERVEUR/engine/core-modules/auth/services/sign-in-up.service.ts" "if (!T
 exige "$SERVEUR/modules/contact-creation-manager/services/create-company.service.ts" "if (!TWENTY_COMPANIES_BASE_URL)"
 exige "$SERVEUR/engine/core-modules/tool/tools/search-help-center-tool/search-help-center-tool.ts" "HELP_CENTER_SEARCH_ENABLED"
 exige "$SERVEUR/engine/core-modules/core-engine.module.ts" "    VeridianModule,"
+exige "$SERVEUR/engine/core-modules/dpa/services/dpa.service.ts" "We host, so Twenty is never the processor."
 exige "$SERVEUR/engine/workspace-manager/standard-objects-prefill-data/utils/prefill-workflows.util.ts" "        status: 'DEACTIVATED',"
 exige "$SERVEUR/engine/core-modules/imap-smtp-caldav-connection/services/imap-smtp-caldav-connection.service.ts" "(await estRelaisSmtpGoogle(validatedProtocolParams.host))"
 exige "$SERVEUR/modules/messaging/message-import-manager/drivers/smtp/providers/smtp-client.provider.ts" "(await estRelaisSmtpGoogle(smtpParams.host)) ||"

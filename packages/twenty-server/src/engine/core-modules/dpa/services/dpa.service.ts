@@ -20,7 +20,6 @@ import { resolveDpa } from 'src/engine/core-modules/dpa/utils/resolve-dpa.util';
 import { renderDpaToPdfBuffer } from 'src/engine/core-modules/dpa/pdf/render-dpa-to-pdf.util';
 import { FileStorageService } from 'src/engine/core-modules/file-storage/services/file-storage.service';
 import { FileUrlService } from 'src/engine/core-modules/file/file-url/file-url.service';
-import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 
 const BLOCK_KIND_TO_DTO: Record<
@@ -58,12 +57,11 @@ export class DpaService {
     private readonly fileStorageService: FileStorageService,
     private readonly fileUrlService: FileUrlService,
     private readonly applicationService: ApplicationService,
-    private readonly twentyConfigService: TwentyConfigService,
   ) {}
 
-  // Keys off IS_MULTIWORKSPACE_ENABLED, not billing — using billing here misclassified cloud as self-hosted.
+  // Veridian: upstream reads IS_MULTIWORKSPACE_ENABLED as « Twenty Cloud ». We host, so Twenty is never the processor.
   private isSelfHosted(): boolean {
-    return this.twentyConfigService.get('IS_MULTIWORKSPACE_ENABLED') !== true;
+    return true;
   }
 
   getPreviewForWorkspace(
