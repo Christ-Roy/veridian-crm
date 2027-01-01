@@ -29,6 +29,7 @@ export const VERIDIAN_MCP_NATIVE_READ_ONLY_TOOL_NAMES: readonly string[] = [
 export const VERIDIAN_MCP_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set([
   'list_available_apps',
   'search_records',
+  'apercu_espace',
   'get_my_permissions',
   'get_record_email_threads',
   'get_record_calendar_events',

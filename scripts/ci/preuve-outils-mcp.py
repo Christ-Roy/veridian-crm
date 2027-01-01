@@ -26,7 +26,7 @@ ROLE = "Preuve outils MCP restreint"
 DROITS = {"canReadAllObjectRecords": True, "canUpdateAllObjectRecords": False, "canSoftDeleteAllObjectRecords": False,
           "canDestroyAllObjectRecords": False, "canUpdateAllSettings": False, "canAccessAllTools": True,
           "canBeAssignedToUsers": True, "canBeAssignedToAgents": False, "canBeAssignedToApiKeys": True}
-LECTURE = {"search_records", "get_my_permissions", "get_record_email_threads", "get_record_calendar_events",
+LECTURE = {"apercu_espace", "search_records", "get_my_permissions", "get_record_email_threads", "get_record_calendar_events",
            "list_connected_accounts", "get_sync_status", "find_duplicate_records", "get_workspace_settings",
            "list_api_keys", "get_record_sharing"}
 ECRITURE = {"restore_records", "retry_channel_sync", "run_workflow"}

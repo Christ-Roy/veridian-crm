@@ -83,6 +83,15 @@ class Epreuve:
         code, texte = self.rest(self.B["origine"])
         self.controle("la clé ne lit pas l'espace voisin", code != 200 or marque not in texte, f"HTTP {code}")
 
+        # La clé décide de l'espace, pas l'adresse : à celle du voisin, elle écrit chez elle ou pas du tout.
+        intrus = f"Intrus {int(time.time())}"
+        code, _ = self.rest(self.B["origine"], "POST", {"name": intrus})
+        vus = self.c.gql(self.B["origine"], "query($f:CompanyFilterInput){companies(filter:$f){totalCount}}",
+                         {"f": {"name": {"eq": intrus}}}, self.B["jeton"], "/graphql")["companies"]["totalCount"]
+        temoin = self.c.gql(self.B["origine"], "query($f:CompanyFilterInput){companies(filter:$f){totalCount}}",
+                            {"f": {"name": {"eq": marque}}}, self.B["jeton"], "/graphql")["companies"]["totalCount"]
+        self.controle("la clé n'écrit rien dans l'espace voisin", vus == 0 and temoin == 1, f"HTTP {code}, {vus} fiche(s) chez le voisin")
+
         for geste, plus in (("list", {}), ("create", {"name": "intrus"}), ("revoke", {"key_id": self.cle_id})):
             code, d, _ = self.hub(geste, self.A, self.B, **plus)
             self.controle(f"l'administrateur voisin : {geste} refusé", code in (403, 404) and "token" not in d and "keys" not in d,
