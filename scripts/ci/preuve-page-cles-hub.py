@@ -1,5 +1,6 @@
 """Un client crée, utilise puis coupe une clé API du CRM depuis la page « Clés API » du Hub (VER-276), en prod.
 Lancé par `PARCOURS=cles preuve-integrations-neuf.sh <dossier>` : session d'épreuve du Hub sur stdin, arguments <url du CRM> <dossier>.
+PARCOURS=cles-et-liens ouvre aussi Mail et Analytics, et suit leurs deux liens depuis la page.
 La valeur de la clé n'est ni affichée, ni capturée. Codes : 0 vrai, 1 faux, 2 non abouti."""
 import json
 import os
@@ -11,7 +12,7 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
-CRM, OUT = sys.argv[1], sys.argv[2]
+CRM, OUT, LIENS = sys.argv[1], sys.argv[2], "--liens" in sys.argv
 PAGE = os.environ.get("HUB_URL", "https://app.veridian.site") + "/dashboard/cles-api"
 NOM = "Essai ERP"
 rates = 0
@@ -36,6 +37,16 @@ def rest(cle, base, corps=None):
             return r.status
     except urllib.error.HTTPError as e:
         return e.code
+
+
+def fiches(cle, base):
+    """Identifiants des sociétés rendues, `None` si l'appel est refusé."""
+    req = urllib.request.Request(f"{base}/companies?limit=60", headers={"Authorization": f"Bearer {cle}", "User-Agent": "preuve-cles"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return {c["id"] for c in json.load(r)["data"]["companies"]}
+    except urllib.error.HTTPError:
+        return None
 
 
 cookie = json.loads(sys.stdin.readline() or "null")
@@ -67,6 +78,11 @@ with sync_playwright() as p:
     controle("la clé se crée sur la page du Hub, avec l'adresse à donner à l'outil", len(cle) > 20 and base.startswith("https://"), base)
     controle("la clé lit les sociétés", rest(cle, base) == 200)
     controle("la clé crée une société", rest(cle, base, {"name": "Société par l'ERP"}) == 201)
+    # La clé décide de l'espace, pas l'adresse : à celle d'un autre espace, elle ne rend que les fiches du sien.
+    voisin = re.sub(r"^https://", "https://veridian-4.", base)
+    siennes, chez_voisin = fiches(cle, base), fiches(cle, voisin)
+    controle("à l'adresse d'un autre espace, la clé ne lit que le sien", bool(siennes) and chez_voisin in (None, siennes),
+             "refusée" if chez_voisin is None else f"{len(chez_voisin)} fiche(s), les siennes")
     controle("une clé faussée est refusée", rest(cle[:-4] + "abcd", base) in (401, 403))
     page.reload(wait_until="domcontentloaded")
     page.get_by_text(NOM, exact=True).first.wait_for()
@@ -81,6 +97,28 @@ with sync_playwright() as p:
         time.sleep(0.5)
     controle("la clé coupée est refusée", code in (401, 403), f"HTTP {code}, {time.time() - debut:.1f} s")
     page.screenshot(path=f"{OUT}/4-coupee.png")
+    for app, motif in (("Mail", "a[href*='/settings/api-agents']"), ("Analytics", "a[href$='/settings/organization']")):
+        lien = page.locator(motif)
+        if not LIENS:
+            controle(f"{app} fermé : aucun lien montré", lien.count() == 0)
+            continue
+        if not lien.count():
+            controle(f"{app} : le lien est sur la page", False)
+            continue
+        with ctx.expect_page() as ouverte:
+            lien.first.click()
+        onglet, bouton = ouverte.value, None
+        for _ in range(60):
+            creer = onglet.get_by_role("button", name=re.compile(r"(créer|create).{0,20}(clé|key)", re.I))
+            entrer = onglet.get_by_role("button", name=re.compile("se connecter|sign in", re.I))
+            if creer.count() and creer.first.is_visible():
+                bouton = creer.first.inner_text().strip()
+                break
+            if entrer.count() and entrer.first.is_visible():
+                entrer.first.click()
+            onglet.wait_for_timeout(1500)
+        onglet.screenshot(path=f"{OUT}/5-{app.lower()}.png")
+        controle(f"{app} : le lien de la page mène à l'écran de ses clés", bool(bouton), f"bouton « {bouton} »")
     nav.close()
 
 print("VERDICT : CONFORME" if rates == 0 else f"VERDICT : {rates} échec(s)")

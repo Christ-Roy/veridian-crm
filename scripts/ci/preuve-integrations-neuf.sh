@@ -4,13 +4,15 @@
 # Prospection depuis le CRM. Aucun mail ne part. Le compte est retiré quoi qu'il arrive.
 # Usage : preuve-integrations-neuf.sh <dossier-local> [--sans-ouvrir]   (--sans-ouvrir : ce que la création seule donne)
 #         PARCOURS=cles : la page « Clés API » du Hub à la place, sans ouvrir Mail ni Prospection (aucune base créée chez eux)
+#         PARCOURS=cles-et-liens : la même, apps ouvertes, et ses liens vers les clés de Mail et d'Analytics
+#         PARCOURS=liens : les écrans de clés de Mail et d'Analytics, ouverts par l'administrateur d'un espace neuf
 # Codes : 0 vrai, 1 faux, 2 non abouti.
 set -u
 D=${1:?dossier de sortie}; OUVRIR=${2:-}
 URL=https://crm.app.veridian.site
 NOEUD=${NOEUD:-node02}   # NOEUD=rise quand node02 est saturé
-PARCOURS=${PARCOURS:-integrations}
-case "$PARCOURS" in integrations) SCRIPT=preuve-integrations-neuf.py ;; cles) SCRIPT=preuve-page-cles-hub.py; OUVRIR=--sans-ouvrir ;; *) echo "PARCOURS inconnu : $PARCOURS"; exit 2 ;; esac
+PARCOURS=${PARCOURS:-integrations}; OPTIONS=
+case "$PARCOURS" in integrations) SCRIPT=preuve-integrations-neuf.py ;; cles) SCRIPT=preuve-page-cles-hub.py; OUVRIR=--sans-ouvrir ;; cles-et-liens) SCRIPT=preuve-page-cles-hub.py; OPTIONS=--liens ;; liens) SCRIPT=preuve-liens-cles.py ;; *) echo "PARCOURS inconnu : $PARCOURS"; exit 2 ;; esac
 VENV='$HOME/.cache/veridian-parcours-venv'
 EMAIL="e2e-integrations-$(date +%Y%m%d%H%M%S)@test.veridian.site"
 ATTENDUES="prospection>crm prospection>notifuse crm>notifuse crm>prospection"
@@ -46,7 +48,7 @@ if [ "$PARCOURS" = integrations ]; then
 fi
 hub session-epreuve "$EMAIL" --cookie-fichier "$COOKIE" > "$D/session.txt" 2>&1 || { echo "NON ABOUTI : session d'épreuve"; exit 2; }
 python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$COOKIE" \
-  | ssh -o ConnectTimeout=10 "$NOEUD" "nice -n 10 $VENV/bin/python -u /tmp/integrations-neuf/$SCRIPT $URL /tmp/integrations-neuf" 2>&1 | tee "$D/sortie.txt"
+  | ssh -o ConnectTimeout=10 "$NOEUD" "nice -n 10 $VENV/bin/python -u /tmp/integrations-neuf/$SCRIPT $URL /tmp/integrations-neuf $OPTIONS" 2>&1 | tee "$D/sortie.txt"
 CODE=${PIPESTATUS[1]}
 scp -q "$NOEUD:/tmp/integrations-neuf/*.png" "$D/" 2>/dev/null
 ssh "$NOEUD" 'rm -rf /tmp/integrations-neuf'

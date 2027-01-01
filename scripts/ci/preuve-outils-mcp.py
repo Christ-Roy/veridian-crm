@@ -144,7 +144,7 @@ class Epreuve:
             graine.append(("person", personne))
 
         admin_vu, membre_vu = self.catalogue(self.admin), self.catalogue(membre)
-        self.controle("Admin : les 13 outils sont listés", (LECTURE | ECRITURE) <= set(admin_vu), f"{len(admin_vu)} outils")
+        self.controle("Admin : les 14 outils sont listés", (LECTURE | ECRITURE) <= set(admin_vu), f"{len(admin_vu)} outils")
         self.controle("membre : aucun outil réservé aux réglages listé", not (RESERVES_ADMIN & set(membre_vu)),
                       str(sorted(RESERVES_ADMIN & set(membre_vu))))
         self.controle("annotations : lectures en lecture seule, écritures non, run_workflow destructeur",
