@@ -11,6 +11,7 @@ Codes : 0 vrai, 1 faux, 2 mesure non aboutie.
 """
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -76,7 +77,19 @@ class Epreuve:
             "objectMetadataId": tache["id"], "type": "TEXT", "name": "hubExtId", "label": "Identifiant Veridian", "isLabelSyncedWithName": False}}})
         time.sleep(3)
 
+    def attendre_liaisons(self):
+        debut = time.time()
+        while time.time() - debut < 120:
+            champs = self.gql('{__type(name:"Task"){fields{name}}}')["__type"]["fields"]
+            if any(f["name"] == "hubExtId" for f in champs):
+                print(f"      app Liaisons présente après {time.time() - debut:.0f} s", flush=True)
+                return
+            time.sleep(4)
+        raise ta.Echec("l'app Liaisons n'est pas arrivée en 120 s", 2)
+
     def jouer(self):
+        if self.a.attendre_liaisons:
+            self.attendre_liaisons()
         if self.a.champ_des_reponses:
             self.poser_le_champ()
         moi = self.gql("{workspaceMembers{edges{node{id}}}}")["workspaceMembers"]["edges"][0]["node"]["id"]
@@ -109,10 +122,12 @@ class Epreuve:
         self.controle("le même chiffre du jour en haut et dans la liste", apres.get("Tâches du jour") == apres.get("a_faire du jour"), "")
         self.controle("liens internes à l'app", all(x["chemin"].startswith("/") and not x["chemin"].startswith("//") for x in brut.get("a_faire", [])), "")
         # Le Hub coupe à 4 s et vise 2 s. Une préproduction chargée est lente pour tout : on donne aussi le temps d'un outil qui ne compte rien.
-        durees = sorted([duree, self.apercu()[2], self.apercu()[2]])
+        serie = [duree] + [self.apercu()[2] for _ in range(self.a.appels)]
+        print("      appels : " + " ".join(f"{d:.2f}" for d in serie), flush=True)
+        durees = sorted(serie)
         temoin = sorted(self.temps_temoin() for _ in range(3))[1]
         self.controle("réponse avant la coupure du Hub (4 s)", durees[-1] < 4,
-                      f"médiane {durees[1]:.2f} s, pire {durees[-1]:.2f} s, outil témoin {temoin:.2f} s")
+                      f"médiane {durees[len(durees) // 2]:.2f} s, pire {durees[-1]:.2f} s, outil témoin {temoin:.2f} s")
 
     def nettoyer(self):
         for nom, i in self.semes:
@@ -127,8 +142,13 @@ def main():
     p.add_argument("espace")
     p.add_argument("--env", default="staging", choices=("staging", "prod"))
     p.add_argument("--champ-des-reponses", action="store_true")
+    p.add_argument("--attendre-liaisons", action="store_true", help="espace de prod neuf : l'app de base s'installe après la naissance")
+    p.add_argument("--appels", type=int, default=2)
     p.add_argument("--sabotage", action="store_true")
     a = p.parse_args()
+    if a.env == "prod" and not os.environ.get("VERIDIAN_JETON"):  # même chemin que twenty-admin : compte de service du Hub
+        os.execvp("hub", ["hub", "compte-service", "run", "--variable", "OPERATEUR_BASTION", "--audience", "crm", "--",
+                          sys.executable, os.path.abspath(__file__), *sys.argv[1:]])
     e = None
     try:
         e = Epreuve(a)
