@@ -52,6 +52,8 @@ exige "$SERVEUR/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-ss
 exige packages/twenty-shared/src/types/SettingsPath.ts "VeridianIa = 'connect-ai'"
 exige packages/twenty-front/src/modules/app/components/SettingsRoutes.tsx "path={SettingsPath.VeridianIa}"
 exige packages/twenty-front/src/modules/settings/hooks/useSettingsNavigationItems.tsx "path: SettingsPath.VeridianIa"
+exige packages/twenty-front/src/modules/settings/hooks/useSettingsNavigationItems.tsx "!canSeeApplications ||"
+exige packages/twenty-front/src/modules/app/components/SettingsRoutes.tsx "<Route element={<VeridianApplicationsRoute />}>"
 exige packages/twenty-front/src/modules/navigation/components/MainNavigationDrawerScrollableItems.tsx "<VeridianIaNavigationItem />"
 exige packages/twenty-front/src/modules/settings/mcp/components/SettingsMcpSetup.tsx "<VeridianIaSetup />"
 exige "$SERVEUR/database/typeorm/core/core.datasource.ts" "...getVeridianPgPoolResilience()"

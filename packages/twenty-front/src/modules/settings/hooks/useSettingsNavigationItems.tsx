@@ -1,3 +1,4 @@
+import { useVeridianCanSeeApplications } from '@/veridian-apps/hooks/useVeridianCanSeeApplications';
 import { SettingsPath } from 'twenty-shared/types';
 
 import { useAuth } from '@/auth/hooks/useAuth';
@@ -75,6 +76,7 @@ const useSettingsNavigationItems = (): SettingsNavigationSection[] => {
     isNonEmptyString(supportChat.supportFrontChatId);
 
   const permissionFlagMap = useAtomStateValue(permissionFlagMapSelector);
+  const canSeeApplications = useVeridianCanSeeApplications();
   const isAppPreferencesEnabled = useIsFeatureEnabled(
     FeatureFlagKey.IS_APP_PREFERENCES_ENABLED,
   );
@@ -181,7 +183,9 @@ const useSettingsNavigationItems = (): SettingsNavigationSection[] => {
           label: t`Apps`,
           path: SettingsPath.Applications,
           Icon: IconApps,
-          isHidden: !permissionFlagMap[PermissionFlagType.APPLICATIONS],
+          isHidden:
+            !canSeeApplications ||
+            !permissionFlagMap[PermissionFlagType.APPLICATIONS],
         },
         {
           label: t`AI`,

@@ -214,6 +214,14 @@ personnalisés, usage IA par espace, limites de membres par espace, console Logs
 Restent à traiter (hors lot 1, pages de facturation non atteignables sans `IS_BILLING_ENABLED`) : textes « Upgrade » des
 bannières de crédits et du choix de forfait (`modules/settings/billing`, `modules/information-banner/components/billing`).
 
+## Intégrations hors de l'écran (01/01/2027, Robert : « idéalement elles ne sont même pas visibles »)
+
+| Fichier | Ce qui change | Pourquoi | Test qui casse s'il disparaît |
+|---|---|---|---|
+| `settings/hooks/useSettingsNavigationItems.tsx`, `app/components/SettingsRoutes.tsx`, `modules/veridian-apps/` (neuf) | le menu « Applications », le catalogue et la fiche d'une app ne s'ouvrent qu'à un administrateur d'instance ; un client est mené à « MCP et intégrations » | les intégrations de base arrivent seules, les autres se font par l'IA de l'utilisateur ; rien n'est désinstallé, aucune donnée ne part | `VeridianApplicationsRoute.veridian.spec.tsx`, `useSettingsNavigationItems.test.tsx`, `patch-survival.sh` |
+
+Restent visibles : « MCP et intégrations » (l'IA), « Développeurs » (ses clés d'API), Gmail, Agenda et IMAP (intégrations de base).
+
 ## Révocation propagée à toutes les copies (06/12/2026)
 
 Le cache de workspace (`workspace-cache.service.ts`) gardait en mémoire de chaque copie le résultat d'une lecture pendant 10 s (`MEMOIZER_TTL_MS`). Une invalidation ne vidait que la mémoire de la copie qui écrit : une autre copie servait donc une entrée modifiée ou révoquée jusqu'à 10 s après l'écriture. Correctif : la mémoire locale est conservée, mais la version Redis de la clé (`:hash`, quelques octets) n'est relue qu'à échéance de `LOCAL_TTL_MS` : 1 s pour le cache de workspace (`WORKSPACE_CACHE_VERSION_WINDOW_MS`), jetée si elle diffère. Aucun résultat résolu n'est réutilisé d'un appel à l'autre (`MEMOIZER_TTL_MS` = 0) : la déduplication ne porte que sur les appels simultanés. Pas de délai ajouté à l'écriture. Effet sur toutes les clés du cache de workspace (clés API, rôles, webhooks, métadonnées). Une écriture est visible au plus 1 s plus tard, au lieu de 10 s.
