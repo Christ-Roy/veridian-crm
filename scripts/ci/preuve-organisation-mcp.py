@@ -118,7 +118,7 @@ class Epreuve:
         ecrits = [self.contacts(deux, s, marque) for s in (s1, s2)]
         self.controle("rien n'a été écrit dans aucune des deux", ecrits == [0, 0], ecrits)
 
-        code, r, _ = self.appel(self.jeton(deux), "find_many_people", {"limit": 1})
+        code, r, _ = self.appel(self.jeton(deux), "find_many_people", {"limit": 1, "select": ["id"]})
         lue = ((r.get("result") or {}).get("_meta") or {}).get(META) or {}
         self.controle("lecture sans la nommer : servie, et la réponse dit laquelle", code == 200 and lue.get("tenant_id") in (t1, t2)
                       and bool(lue.get("nom")) and not r["result"].get("isError"), f"HTTP {code}, organisation dite : {lue.get('nom')}")
