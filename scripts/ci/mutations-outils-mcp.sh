@@ -147,8 +147,10 @@ saboter "aperçu : compté hors des droits de la personne" "$T/apercu-espace.too
         );" "          { type: 'system' } as never,
         );"
 saboter "aperçu : inconnu rendu comme « rien à faire »" "$T/apercu-espace.tool.ts" "isComplete || aFaire.length > 0" "true as boolean"
-saboter "aperçu : réponses de prospects comptées deux fois" "$T/apercu-espace.tool.ts" "        hubExtId: Or(IsNull(), Not(Like(PROSPECT_REPLY_KEY))),
-" ""
+saboter "aperçu : réponses de prospects comptées deux fois" "$T/apercu-espace.tool.ts" "Or(IsNull(), Not(Like(PROSPECT_REPLY_KEY)))" "undefined"
+saboter "aperçu : tâches perdues sans l'app Liaisons" "$T/apercu-espace.tool.ts" "const carriesReplies = await this.carriesProspectReplies(
+      context.workspaceId,
+    );" "const carriesReplies = true as boolean;"
 saboter "aperçu : réponses sans leur genre" "$T/apercu-espace.tool.ts" "        genre: 'reponses',
 " ""
 saboter "aperçu : jour du serveur, pas de la personne" "$T/../start-of-tomorrow.util.ts" "at(timeZone || FALLBACK_TIME_ZONE)" "at('UTC')"

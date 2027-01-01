@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 
 import { ToolCategory } from 'twenty-shared/ai';
+import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
 import { isDefined } from 'twenty-shared/utils';
 import { Equal, IsNull, LessThan, Like, Not, Or } from 'typeorm';
 import { z } from 'zod';
@@ -16,6 +17,7 @@ import {
 import { NativeServices } from 'src/engine/core-modules/veridian-mcp-tools/native-services.service';
 import { startOfTomorrow } from 'src/engine/core-modules/veridian-mcp-tools/start-of-tomorrow.util';
 import { VERIDIAN_MCP_SESSION_ONLY_POLICY } from 'src/engine/core-modules/veridian-mcp-tools/veridian-mcp-tools-policies.constant';
+import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
 import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
 
 const apercuEspaceInputSchema = z.object({});
@@ -71,6 +73,9 @@ export class ApercuEspaceTool extends BaseTool<typeof apercuEspaceInputSchema> {
       }
     };
     const notDone = Or(IsNull(), Not('DONE'));
+    const carriesReplies = await this.carriesProspectReplies(
+      context.workspaceId,
+    );
 
     const [contacts, opportunities, tasks, replies] = await Promise.all([
       count('person'),
@@ -79,13 +84,17 @@ export class ApercuEspaceTool extends BaseTool<typeof apercuEspaceInputSchema> {
         assigneeId: workspaceMemberId,
         status: notDone,
         dueAt: LessThan(startOfTomorrow(new Date(), workspaceMember.timeZone)),
-        hubExtId: Or(IsNull(), Not(Like(PROSPECT_REPLY_KEY))),
+        ...(carriesReplies
+          ? { hubExtId: Or(IsNull(), Not(Like(PROSPECT_REPLY_KEY))) }
+          : {}),
       }),
-      count('task', {
-        assigneeId: Or(IsNull(), Equal(workspaceMemberId)),
-        status: notDone,
-        hubExtId: Like(PROSPECT_REPLY_KEY),
-      }),
+      carriesReplies
+        ? count('task', {
+            assigneeId: Or(IsNull(), Equal(workspaceMemberId)),
+            status: notDone,
+            hubExtId: Like(PROSPECT_REPLY_KEY),
+          })
+        : 0,
     ]);
 
     const indicateurs = [
@@ -127,5 +136,23 @@ export class ApercuEspaceTool extends BaseTool<typeof apercuEspaceInputSchema> {
         ...(isComplete || aFaire.length > 0 ? { a_faire: aFaire } : {}),
       },
     };
+  }
+
+  // The key is a field of the app « Liaisons »: without the app, no reply ever became a task.
+  private async carriesProspectReplies(workspaceId: string): Promise<boolean> {
+    const { flatFieldMetadataMaps } = await this.native
+      .get(WorkspaceManyOrAllFlatEntityMapsCacheService)
+      .getOrRecomputeManyOrAllFlatEntityMaps({
+        workspaceId,
+        flatMapsKeys: ['flatFieldMetadataMaps'],
+      });
+
+    return Object.values(flatFieldMetadataMaps.byUniversalIdentifier).some(
+      (field) =>
+        field?.name === 'hubExtId' &&
+        field.isActive === true &&
+        field.objectMetadataUniversalIdentifier ===
+          STANDARD_OBJECTS.task.universalIdentifier,
+    );
   }
 }

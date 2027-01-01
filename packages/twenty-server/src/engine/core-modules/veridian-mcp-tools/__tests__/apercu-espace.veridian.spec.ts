@@ -1,8 +1,15 @@
 jest.mock('src/engine/twenty-orm/workspace-orm.manager', () => ({
   WorkspaceOrmManager: class {},
 }));
+jest.mock(
+  'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service',
+  () => ({ WorkspaceManyOrAllFlatEntityMapsCacheService: class {} }),
+);
+
+import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
 
 import { startOfTomorrow } from 'src/engine/core-modules/veridian-mcp-tools/start-of-tomorrow.util';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
 import { ApercuEspaceTool } from 'src/engine/core-modules/veridian-mcp-tools/tools/apercu-espace.tool';
 
 const MEMBRE = 'membre-1';
@@ -21,7 +28,11 @@ type Nombres = {
   reponses?: number;
 };
 
-const jouer = async (nombres: Nombres, authContext: unknown = PERSONNE) => {
+const jouer = async (
+  nombres: Nombres,
+  authContext: unknown = PERSONNE,
+  liaisons = true,
+) => {
   const lus: { objet: string; where: Where; sous: unknown }[] = [];
   const orm = {
     executeInWorkspaceContext: async (lire: () => unknown, sous: unknown) => {
@@ -51,8 +62,31 @@ const jouer = async (nombres: Nombres, authContext: unknown = PERSONNE) => {
       },
     }),
   };
+  const cartes = {
+    getOrRecomputeManyOrAllFlatEntityMaps: async () => ({
+      flatFieldMetadataMaps: {
+        byUniversalIdentifier: {
+          ailleurs: {
+            name: 'hubExtId',
+            isActive: true,
+            objectMetadataUniversalIdentifier: 'autre-objet',
+          },
+          ...(liaisons
+            ? {
+                cle: {
+                  name: 'hubExtId',
+                  isActive: true,
+                  objectMetadataUniversalIdentifier:
+                    STANDARD_OBJECTS.task.universalIdentifier,
+                },
+              }
+            : {}),
+        },
+      },
+    }),
+  };
   const sortie = await new ApercuEspaceTool({
-    get: () => orm,
+    get: (service: unknown) => (service === WorkspaceOrmManager ? orm : cartes),
   } as never).execute({
     input: {},
     context: { workspaceId: 'ws', authContext },
@@ -136,6 +170,18 @@ describe('apercu_espace : les chiffres du CRM sur le tableau de bord du Hub', ()
     expect(
       (await jouer({ ...tout, taches: 5, reponses: undefined })).apercu.a_faire,
     ).toMatchObject([{ nombre: 5 }]);
+  });
+
+  it('sans l app Liaisons : les tâches se comptent, aucune réponse n est cherchée', async () => {
+    const { apercu, lus } = await jouer(
+      { contacts: 1, affaires: 1, taches: 2 },
+      PERSONNE,
+      false,
+    );
+
+    expect(lus).toHaveLength(3);
+    expect(lus[2].where).not.toHaveProperty('hubExtId');
+    expect(apercu.a_faire).toMatchObject([{ nombre: 2 }]);
   });
 
   it('un espace neuf a sa phrase', async () => {
