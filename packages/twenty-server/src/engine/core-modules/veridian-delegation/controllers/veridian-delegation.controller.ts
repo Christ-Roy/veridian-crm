@@ -92,6 +92,7 @@ export class VeridianDelegationController {
       target,
       action,
       scope: delegated.scope,
+      isReadOnly: !delegated.isIdempotent || delegated.scope.endsWith('.lire'),
       payload,
       idempotencyKey,
     });

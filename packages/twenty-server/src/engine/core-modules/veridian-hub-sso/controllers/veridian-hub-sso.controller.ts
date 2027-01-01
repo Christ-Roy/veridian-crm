@@ -21,6 +21,7 @@ import { VeridianGrantService } from 'src/engine/core-modules/veridian-delegatio
 import { parseHubGrants } from 'src/engine/core-modules/veridian-delegation/utils/parse-hub-grants.util';
 import { VeridianHubOrganisationService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-organisation.service';
 import { VeridianHubRoleService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-role.service';
+import { VeridianHubApiKeyService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-api-key.service';
 import { VeridianHubPlatformAdminService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-platform-admin.service';
 import { VeridianAppsDeBaseService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-apps-de-base.service';
 import {
@@ -128,6 +129,7 @@ export class VeridianHubSsoController {
     private readonly veridianGrantService: VeridianGrantService,
     private readonly veridianHubPlatformAdminService: VeridianHubPlatformAdminService,
     private readonly veridianAppsDeBaseService: VeridianAppsDeBaseService,
+    private readonly veridianHubApiKeyService: VeridianHubApiKeyService,
   ) {}
 
   private readonly signatureLogger = new Logger('VeridianHubSignature');
@@ -808,6 +810,99 @@ export class VeridianHubSsoController {
     return result.status === 200
       ? response.status(200).json({ applied: result.applied, role: result.role })
       : response.status(result.status).json({ error: result.error });
+  }
+
+  // VER-276: the three routes behind the Hub's « Clés API » page. HMAC of the Hub only, never a service account.
+  @Post('api/hub/api-keys/list')
+  async listApiKeys(
+    @Req() request: RawBodyRequest<Request>,
+    @Res() response: Response,
+  ) {
+    const actor = await this.readApiKeyActor(request, response);
+
+    return actor
+      ? this.answerApiKeyCall(
+          response,
+          await this.veridianHubApiKeyService.list(actor),
+        )
+      : undefined;
+  }
+
+  @Post('api/hub/api-keys/create')
+  async createApiKey(
+    @Req() request: RawBodyRequest<Request>,
+    @Res() response: Response,
+  ) {
+    const actor = await this.readApiKeyActor(request, response);
+
+    if (!actor) {
+      return;
+    }
+
+    const name =
+      typeof request.body.name === 'string' ? request.body.name.trim() : '';
+
+    return name.length < 1 || name.length > 60
+      ? this.rejectInvalidBody(response)
+      : this.answerApiKeyCall(
+          response,
+          await this.veridianHubApiKeyService.create({ ...actor, name }),
+        );
+  }
+
+  @Post('api/hub/api-keys/revoke')
+  async revokeApiKey(
+    @Req() request: RawBodyRequest<Request>,
+    @Res() response: Response,
+  ) {
+    const actor = await this.readApiKeyActor(request, response);
+
+    if (!actor) {
+      return;
+    }
+
+    const apiKeyId = request.body.key_id;
+
+    return isUuid(apiKeyId)
+      ? this.answerApiKeyCall(
+          response,
+          await this.veridianHubApiKeyService.revoke({ ...actor, apiKeyId }),
+        )
+      : this.rejectInvalidBody(response);
+  }
+
+  private async readApiKeyActor(
+    request: RawBodyRequest<Request>,
+    response: Response,
+  ): Promise<{ hubTenantId: string; hubUserId: string } | null> {
+    if (
+      !(await this.isAuthenticHubCall(request, response, request.rawBody, {
+        allowServiceToken: false,
+      }))
+    ) {
+      return null;
+    }
+
+    const { tenant_id: hubTenantId, hub_user_id: hubUserId } =
+      request.body ?? {};
+
+    if (!isUuid(hubTenantId) || !isUuid(hubUserId)) {
+      this.rejectInvalidBody(response);
+
+      return null;
+    }
+
+    return { hubTenantId, hubUserId };
+  }
+
+  private answerApiKeyCall(
+    response: Response,
+    { status, ...body }: { status: number } & Record<string, unknown>,
+  ) {
+    return response
+      .status(status)
+      .set('Cache-Control', 'no-store')
+      .json(body);
   }
 
   @Get('api/hub/workspace-admins')

@@ -49,6 +49,7 @@ const run = async (
     target: 'notifuse',
     action: 'contacts.importer',
     scope: 'notifuse:contacts.ecrire',
+    isReadOnly: false,
     payload: { list_ids: ['l'], contacts: [{ email: 'a@b.fr' }] },
     idempotencyKey: 'geste-12345678',
     ...extra,

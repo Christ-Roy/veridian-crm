@@ -1735,6 +1735,9 @@ COMMANDES = [
 # Routes sans commande : écran (navigateur) ou machine (appelées par un autre système), avec l'équivalent CLI.
 EXEMPTIONS = {
     ("POST", "/api/csp"): "machine : rapports CSP envoyés par le navigateur (report-uri), lus dans les journaux",
+    ("POST", "/api/hub/api-keys/list"): "machine : page « Clés API » du Hub (VER-276), personne relue à chaque appel ; CLI : agent:grant, agent:revoke",
+    ("POST", "/api/hub/api-keys/create"): "machine : page « Clés API » du Hub (VER-276), personne relue à chaque appel ; CLI : agent:grant, agent:revoke",
+    ("POST", "/api/hub/api-keys/revoke"): "machine : page « Clés API » du Hub (VER-276), personne relue à chaque appel ; CLI : agent:grant, agent:revoke",
     ("POST", "/apps/veridian/actions/state"): "machine : composants front des apps déléguées, avec la session du membre ; CLI : outil MCP de l'app",
     ("POST", "/apps/veridian/actions/:target/:action"): "machine : action déléguée d'un composant front ; CLI : outil MCP de l'app ou `rest`",
     ("GET", "/auth/hub/connexion"): "écran : connexion par le Hub (OIDC, code + PKCE) dans le navigateur",

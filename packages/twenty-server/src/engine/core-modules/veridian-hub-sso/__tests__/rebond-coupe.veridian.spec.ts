@@ -116,6 +116,8 @@ const monter = () => {
     {} as never,
     grants as never,
     {} as never,
+    {} as never,
+    {} as never,
   );
 
   jest

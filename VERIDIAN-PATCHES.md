@@ -222,6 +222,11 @@ bannières de crédits et du choix de forfait (`modules/settings/billing`, `modu
 
 Restent visibles : « MCP et intégrations » (l'IA), « Développeurs » (ses clés d'API), Gmail, Agenda et IMAP (intégrations de base).
 
+## Clés API créées depuis le Hub, et résultat des liaisons (01/01/2027, VER-276)
+
+- `veridian-hub-sso/services/veridian-hub-api-key.service.ts` (neuf) et trois routes signées, `POST /api/hub/api-keys/{list,create,revoke}` (`tenant_id`, `hub_user_id`, puis `name` ou `key_id`). Signature du Hub seule, jamais un compte de service. Le CRM revérifie que la personne administre cet espace. La valeur de la clé n'est rendue qu'à la création, en `no-store`, et n'est ni gardée ni journalisée. Rôle « Intégrations », créé à la première clé : lire et écrire les fiches, sans réglages ni suppression définitive (le rôle natif « Member » ne peut pas porter de clé). Vingt clés actives au plus. L'auteur est gardé (`core.keyValuePair`, `veridian.api_key_author:<id>`) et rendu dans la liste ; son retrait de l'espace coupe ses clés, un simple changement de rôle non. Épreuve : `mutations-cles-api-hub.sh`.
+- `veridian-delegation` : après chaque action dans une autre app, le CRM rend le résultat au Hub (`POST /api/delegation/resultat`, CONTRAT-HUB §5.19.5 bis), en arrière-plan. Épreuve : `mutations-delegation.sh`.
+
 ## Révocation propagée à toutes les copies (06/12/2026)
 
 Le cache de workspace (`workspace-cache.service.ts`) gardait en mémoire de chaque copie le résultat d'une lecture pendant 10 s (`MEMOIZER_TTL_MS`). Une invalidation ne vidait que la mémoire de la copie qui écrit : une autre copie servait donc une entrée modifiée ou révoquée jusqu'à 10 s après l'écriture. Correctif : la mémoire locale est conservée, mais la version Redis de la clé (`:hash`, quelques octets) n'est relue qu'à échéance de `LOCAL_TTL_MS` : 1 s pour le cache de workspace (`WORKSPACE_CACHE_VERSION_WINDOW_MS`), jetée si elle diffère. Aucun résultat résolu n'est réutilisé d'un appel à l'autre (`MEMOIZER_TTL_MS` = 0) : la déduplication ne porte que sur les appels simultanés. Pas de délai ajouté à l'écriture. Effet sur toutes les clés du cache de workspace (clés API, rôles, webhooks, métadonnées). Une écriture est visible au plus 1 s plus tard, au lieu de 10 s.

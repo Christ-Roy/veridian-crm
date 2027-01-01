@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { ApiKeyModule } from 'src/engine/core-modules/api-key/api-key.module';
 import { AppTokenEntity } from 'src/engine/core-modules/app-token/app-token.entity';
 import { ApplicationRegistrationEntity } from 'src/engine/core-modules/application/application-registration/application-registration.entity';
+import { ApplicationModule } from 'src/engine/core-modules/application/application.module';
 import { ApplicationEntity } from 'src/engine/core-modules/application/application.entity';
 import { CoreEntityCacheModule } from 'src/engine/core-entity-cache/core-entity-cache.module';
 import { AuthModule } from 'src/engine/core-modules/auth/auth.module';
@@ -26,6 +28,7 @@ import { ClosedWhenSuspendedGuard } from 'src/engine/core-modules/veridian-hub-s
 import { HubOnlyIdentityGuard } from 'src/engine/core-modules/veridian-hub-sso/guards/hub-only-identity.guard';
 import { WorkspaceMemberIdentityPreQueryHook } from 'src/engine/core-modules/veridian-hub-sso/query-hooks/workspace-member-identity.pre-query.hook';
 import { VeridianAppsDeBaseService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-apps-de-base.service';
+import { VeridianHubApiKeyService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-api-key.service';
 import { VeridianHubMemberAccessService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-member-access.service';
 import { VeridianHubOrganisationService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-organisation.service';
 import { VeridianHubRoleService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-role.service';
@@ -34,6 +37,7 @@ import { VeridianHubSsoService } from 'src/engine/core-modules/veridian-hub-sso/
 import { VeridianHubSuspensionService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-suspension.service';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { RoleEntity } from 'src/engine/metadata-modules/role/role.entity';
+import { RoleModule } from 'src/engine/metadata-modules/role/role.module';
 import { SubscriptionsModule } from 'src/engine/subscriptions/subscriptions.module';
 import { UserRoleModule } from 'src/engine/permissions/role-assignment/user-role.module';
 import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
@@ -43,6 +47,9 @@ import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-
 @Module({
   imports: [
     FeatureFlagModule,
+    ApiKeyModule,
+    ApplicationModule,
+    RoleModule,
     TypeOrmModule.forFeature([
       UserEntity,
       UserWorkspaceEntity,
@@ -77,6 +84,7 @@ import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-
     VeridianAppsDeBaseService,
     VeridianHubRoleService,
     VeridianHubPlatformAdminService,
+    VeridianHubApiKeyService,
     VeridianHubMemberAccessService,
     VeridianHubOrganisationService,
     VeridianHubSuspensionService,
