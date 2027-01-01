@@ -62,6 +62,7 @@ const monter = ({ roleExiste = false, auteurEnPanne = false } = {}) => {
     [`veridian.hub_user:${ADMIN_B}`]: { userId: 'admin-b' },
     [`veridian.hub_user:${MEMBRE_A}`]: { userId: 'membre-a' },
   };
+  const etat = { suspendu: false };
   const appartenances = ['admin-a:ws-a', 'membre-a:ws-a', 'admin-b:ws-b'];
   const active = ({ revokedAt }: Cle) => revokedAt === null;
   const roleService = {
@@ -95,7 +96,13 @@ const monter = ({ roleExiste = false, auteurEnPanne = false } = {}) => {
         const id = `${where.userId}:${where.workspaceId}`;
 
         return appartenances.includes(id)
-          ? { id, userId: where.userId }
+          ? {
+              id,
+              userId: where.userId,
+              workspace: {
+                activationStatus: etat.suspendu ? 'SUSPENDED' : 'ACTIVE',
+              },
+            }
           : null;
       },
     } as never,
@@ -147,7 +154,7 @@ const monter = ({ roleExiste = false, auteurEnPanne = false } = {}) => {
     { withLock: (geste: () => unknown) => geste() } as never,
   );
 
-  return { service, cles, roleService };
+  return { service, cles, roleService, etat };
 };
 
 const chezA = { hubTenantId: ORG_A, hubUserId: ADMIN_A };
@@ -292,6 +299,27 @@ describe('clés API du CRM créées depuis le Hub (VER-276)', () => {
       status: 409,
       error: 'too_many_keys',
     });
+  });
+
+  it('espace suspendu : aucune clé ne se crée, lister et couper restent possibles', async () => {
+    const { service, cles, etat } = monter();
+
+    await service.create({ ...chezA, name: 'avant' });
+    etat.suspendu = true;
+
+    expect(await service.create({ ...chezA, name: 'pendant' })).toEqual({
+      status: 423,
+      error: 'workspace_suspended',
+    });
+    expect(cles).toHaveLength(1);
+    expect(await service.list(chezA)).toMatchObject({
+      status: 200,
+      keys: [{ name: 'avant' }],
+    });
+    expect(
+      await service.revoke({ ...chezA, apiKeyId: cles[0].id }),
+    ).toEqual({ status: 200 });
+    expect(cles[0].revokedAt).not.toBeNull();
   });
 
   it('un espace inconnu est dit tel quel', async () => {

@@ -70,6 +70,7 @@ saboter "compte de service admis aux clés" "$C" "    if (
     ) {
       return null;"
 
+saboter "clé créée sur un espace suspendu" "$K" "    if (suspended) {" "    if (false as boolean) {"
 saboter "auteur perdu" "$K" "authors.get(apiKey.id) ?? null" "null"
 saboter "clé sans auteur laissée active" "$K" "        await this.apiKeyService.revoke(apiKey.id, workspaceId);
         throw error;" "        throw error;"

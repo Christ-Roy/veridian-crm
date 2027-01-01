@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
 import { IsNull, Like, type Repository } from 'typeorm';
 
 import { type ApiKeyEntity } from 'src/engine/core-modules/api-key/api-key.entity';
@@ -36,7 +37,8 @@ export type HubApiKey = {
 type Refusal =
   | { status: 404; error: 'tenant_not_found' | 'key_not_found' }
   | { status: 403; error: 'not_an_admin' }
-  | { status: 409; error: 'too_many_keys' };
+  | { status: 409; error: 'too_many_keys' }
+  | { status: 423; error: 'workspace_suspended' };
 
 type Actor = { hubTenantId: string; hubUserId: string };
 
@@ -106,7 +108,12 @@ export class VeridianHubApiKeyService {
       return access;
     }
 
-    const { workspaceId, userId } = access;
+    const { workspaceId, userId, suspended } = access;
+
+    // Listing and revoking stay open: cutting a key must never wait for the workspace to come back.
+    if (suspended) {
+      return { status: 423, error: 'workspace_suspended' };
+    }
 
     return this.cacheLockService.withLock(async () => {
       if (
@@ -212,7 +219,9 @@ export class VeridianHubApiKeyService {
   private async findAccess({
     hubTenantId,
     hubUserId,
-  }: Actor): Promise<Refusal | { workspaceId: string; userId: string }> {
+  }: Actor): Promise<
+    Refusal | { workspaceId: string; userId: string; suspended: boolean }
+  > {
     const tenant = await this.keyValuePairRepository.findOne({
       where: { key: `veridian.hub_tenant:${hubTenantId}`, userId: IsNull() },
     });
@@ -228,6 +237,7 @@ export class VeridianHubApiKeyService {
     const userWorkspace = hubUser?.userId
       ? await this.userWorkspaceRepository.findOne({
           where: { userId: hubUser.userId, workspaceId },
+          relations: { workspace: true },
         })
       : null;
 
@@ -241,7 +251,13 @@ export class VeridianHubApiKeyService {
     });
 
     return roles.get(userWorkspace.id)?.[0]?.canUpdateAllSettings === true
-      ? { workspaceId, userId: userWorkspace.userId }
+      ? {
+          workspaceId,
+          userId: userWorkspace.userId,
+          suspended:
+            userWorkspace.workspace.activationStatus ===
+            WorkspaceActivationStatus.SUSPENDED,
+        }
       : { status: 403, error: 'not_an_admin' };
   }
 
