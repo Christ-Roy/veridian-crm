@@ -29,11 +29,11 @@ composants:
       VERIDIAN_AI_DISABLED: "true"
       VERIDIAN_HUB_MCP_ISSUER: https://hub.staging.veridian.site
       VERIDIAN_HUB_MCP_AUDIENCE: https://crm.staging.veridian.site/mcp
-      VERIDIAN_LOGIC_FUNCTION_ALLOW: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79
-      VERIDIAN_APP_EDITOR_API_KEY_IDS: e0469d0f-18dc-454b-995e-1dd9df3306bc
-      VERIDIAN_APP_INSTALL_ALLOW: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:26679b6d-2464-436e-81f8-ae68059bb8d3,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725,4e8c64ad-e4bd-4633-89cb-746957ef2a81:e3df4b02-559e-4624-b985-3fd49cfd1725,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:79be0014-d023-4aa5-b28b-ef3362692d69
-      VERIDIAN_EDITOR_WORKSPACE_IDS: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b
-      VERIDIAN_BASE_APPS: 0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:1a1ab23e-60e5-4eca-be1f-718c96055c79,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:dccc9944-ddb7-4019-a95d-ec27679f70ba,0e1e92ed-c8e4-4a7e-bcdd-e75f5dc0ce6b:e3df4b02-559e-4624-b985-3fd49cfd1725
+      VERIDIAN_LOGIC_FUNCTION_ALLOW: e6cf0137-7af3-4166-aa25-788e20d49d1f:26679b6d-2464-436e-81f8-ae68059bb8d3,e6cf0137-7af3-4166-aa25-788e20d49d1f:1a1ab23e-60e5-4eca-be1f-718c96055c79
+      VERIDIAN_APP_EDITOR_API_KEY_IDS: d3ee9d26-cef1-414e-9ed8-69ae4f3451c6
+      VERIDIAN_APP_INSTALL_ALLOW: e6cf0137-7af3-4166-aa25-788e20d49d1f:26679b6d-2464-436e-81f8-ae68059bb8d3,e6cf0137-7af3-4166-aa25-788e20d49d1f:e3df4b02-559e-4624-b985-3fd49cfd1725,e6cf0137-7af3-4166-aa25-788e20d49d1f:f7baf702-cc85-4d4a-a3f2-0ceb42516d68,e6cf0137-7af3-4166-aa25-788e20d49d1f:1a1ab23e-60e5-4eca-be1f-718c96055c79,e6cf0137-7af3-4166-aa25-788e20d49d1f:79be0014-d023-4aa5-b28b-ef3362692d69
+      VERIDIAN_EDITOR_WORKSPACE_IDS: e6cf0137-7af3-4166-aa25-788e20d49d1f
+      VERIDIAN_BASE_APPS: e6cf0137-7af3-4166-aa25-788e20d49d1f:1a1ab23e-60e5-4eca-be1f-718c96055c79,e6cf0137-7af3-4166-aa25-788e20d49d1f:dccc9944-ddb7-4019-a95d-ec27679f70ba,e6cf0137-7af3-4166-aa25-788e20d49d1f:e3df4b02-559e-4624-b985-3fd49cfd1725
       PGHOST: crm-staging-pg.bases.svc
       PG_DATABASE_URL: postgres://twenty:$(PGPASSWORD)@crm-staging-pg.bases.svc:5432/twenty?sslmode=verify-full&sslrootcert=/ac/ca.crt
       AI_PROVIDERS: '{"veridian":{"npm":"@ai-sdk/openai-compatible","name":"veridian","label":"Veridian","baseUrl":"https://app.veridian.site/api/ia/v1","apiKey":"$(VERIDIAN_IA_CLE_INSTANCE)","models":[{"name":"veridian-auto","label":"Assistant Veridian","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-opus","label":"Claude Opus","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-sonnet","label":"Claude Sonnet","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"claude-haiku","label":"Claude Haiku","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"gpt","label":"GPT","contextWindowTokens":200000,"maxOutputTokens":8192},{"name":"mistral-large","label":"Mistral Large","contextWindowTokens":200000,"maxOutputTokens":8192}]}}'

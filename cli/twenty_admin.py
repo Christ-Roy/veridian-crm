@@ -540,7 +540,7 @@ def cmd_import(a):
 # `twenty app install`), rien de réécrit. Contrat des plugins : CLAUDE.md du dépôt Veridian-site/veridian-crm-apps.
 # ---------------------------------------------------------------------------------------------------------------
 APPS_DEPOT = Path(os.environ.get("VERIDIAN_CRM_APPS", Path.home() / "Bureau" / "veridian-platform" / "veridian-crm-apps"))
-EDITEUR = {"prod": "veridian-4", "staging": "cheerful-yellow-zebra"}   # workspace propriétaire des enregistrements d'apps
+EDITEUR = {"prod": "veridian-4", "staging": "editeur-d-apps-permanent"}   # workspace propriétaire des enregistrements d'apps
 ETAT = Path.home() / ".local" / "state" / "twenty-admin"
 CHAMPS_CHOIX = ("SELECT", "MULTI_SELECT")
 
