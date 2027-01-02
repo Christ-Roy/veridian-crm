@@ -36,6 +36,7 @@ exige "$SERVEUR/engine/api/common/common-query-runners/common-destroy-many-query
 exige "$SERVEUR/engine/trash-cleanup/services/trash-cleanup.service.ts" "VERIDIAN_MIN_TRASH_RETENTION_DAYS"
 exige "$SERVEUR/engine/api/mcp/controllers/mcp-core.controller.ts" "markRequestAsAutomated(request);"
 exige "$SERVEUR/engine/core-modules/veridian-hub-sso/veridian-hub-sso.module.ts" "    VeridianRetraitModule,"
+exige "$SERVEUR/engine/workspace-manager/workspace-migration/workspace-migration-runner/services/workspace-migration-runner.service.ts" "await keepDeletedStructure({"
 exige "$SERVEUR/engine/workspace-manager/standard-objects-prefill-data/utils/prefill-workflows.util.ts" "        status: 'DEACTIVATED',"
 exige "$SERVEUR/engine/core-modules/imap-smtp-caldav-connection/services/imap-smtp-caldav-connection.service.ts" "(await estRelaisSmtpGoogle(validatedProtocolParams.host))"
 exige "$SERVEUR/modules/messaging/message-import-manager/drivers/smtp/providers/smtp-client.provider.ts" "(await estRelaisSmtpGoogle(smtpParams.host)) ||"

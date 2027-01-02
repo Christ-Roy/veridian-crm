@@ -11,6 +11,7 @@ import { WORKSPACE_MIGRATION_DURATION_MS_BUCKET_BOUNDARIES } from 'src/engine/co
 import { MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { keepDeletedStructure } from 'src/engine/core-modules/veridian-corbeille/utils/keep-deleted-structure.util';
 import {
   isWorkspaceDeletionWaiting,
   tryShareWorkspaceMetadataLockInTransaction,
@@ -405,6 +406,13 @@ export class WorkspaceMigrationRunnerService {
       ) {
         throw buildWorkspaceBeingDeletedException(workspaceId);
       }
+
+      await keepDeletedStructure({
+        queryRunner,
+        workspaceId,
+        actions,
+        allFlatEntityMaps: allFlatEntityMaps as AllFlatEntityMaps,
+      });
 
       let lastDeletionCheck = performance.now();
 
