@@ -41,10 +41,11 @@ def sql(env, requete):
 
 
 def guetter_installation(env, espace):
-    """La base guette elle-même : un aller-retour par lecture raterait la fenêtre."""
-    sql(env, f"""do $$ begin for i in 1..900 loop
-        exit when exists (select 1 from core.application where "workspaceId"='{espace}' and "universalIdentifier"='{APPS_DE_BASE[0]}');
-        perform pg_sleep(0.05); end loop; end $$""")
+    """Guet dans le conteneur de la base, par lectures courtes : la copie de la production annule une lecture longue."""
+    requete = f"""select 1 from core.application where "workspaceId"='{espace}' and "universalIdentifier"='{APPS_DE_BASE[0]}'"""
+    guet = 'for i in $(seq 1 300); do [ "$(psql -d twenty -At -c "$0" 2>/dev/null)" = 1 ] && exit 0; sleep 0.1; done; exit 1'
+    subprocess.run([*K, "-n", "bases", "exec", LIEUX[env][0], "-c", "postgres", "--", "sh", "-c", guet, requete],
+                   capture_output=True, text=True, timeout=90)
 
 
 def restes(env, espace):
