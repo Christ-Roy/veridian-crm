@@ -12,7 +12,7 @@ const { PGlite } = await import(
   console.log(`NON ABOUTI : PGlite introuvable (${e.message})`);
   process.exit(2);
 });
-const { keepDefinitions, keepRecords, listGestures, openGesture, restoreGesture } =
+const { keepDefinitions, keepMergeAfter, keepMergeBefore, keepRecords, listGestures, openGesture, restoreGesture } =
   await import('../../packages/twenty-server/src/engine/core-modules/veridian-corbeille/utils/structure-bin-sql.util.ts');
 
 const S = 'workspace_essai';
@@ -150,6 +150,36 @@ try {
   await rendre(geste);
   const vues = (await pg.query(`SELECT name, "createdBy" FROM core.view ORDER BY id`)).rows;
   constat('vue : rendue, auteur gardé, auteur disparu vidé', JSON.stringify(vues) === JSON.stringify([{ name: 'Tous', createdBy: id(5) }, { name: 'Les miens', createdBy: null }]), JSON.stringify(vues));
+
+  await pg.exec(`CREATE TABLE ${S}.person (id uuid PRIMARY KEY, name text, email text UNIQUE, ville text, "updatedAt" timestamptz NOT NULL DEFAULT now(), recherche tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(name, ''))) STORED);
+    CREATE TABLE ${S}.note (id uuid PRIMARY KEY, texte text, "deletedAt" timestamptz, "personId" uuid REFERENCES ${S}.person(id) ON DELETE SET NULL);
+    INSERT INTO ${S}.person (id, name, email, ville) VALUES ('${id(80)}', 'Ana', NULL, 'Lyon'), ('${id(81)}', 'Anna', 'a@x', NULL), ('${id(82)}', 'Témoin', 't@x', NULL);
+    INSERT INTO ${S}.note VALUES ('${id(90)}', 'suit', NULL, '${id(81)}'), ('${id(91)}', 'doublon', NULL, '${id(81)}'), ('${id(92)}', 'déjà jetée', '2026-01-01', '${id(81)}'),
+      ('${id(93)}', 'de la gagnante', NULL, '${id(80)}'), ('${id(94)}', 'redonnée ensuite', NULL, '${id(81)}')`);
+  const personnes = async () => (await pg.query(`SELECT to_jsonb(p) - 'updatedAt' AS l FROM ${S}.person p ORDER BY id`)).rows.map(({ l }) => l);
+  const notes = async () => (await pg.query(`SELECT to_jsonb(n) AS l FROM ${S}.note n ORDER BY id`)).rows.map(({ l }) => l);
+  const [gensAvant, notesAvant] = [await personnes(), await notes()];
+  const fusionner = async (corps) => {
+    await pg.exec('BEGIN');
+    const g = await keepMergeBefore(executor, S, { tableName: 'person', absorbedIds: [id(81)], winnerId: id(80), links: [{ tableName: 'note', column: 'personId' }] });
+    await pg.exec(`UPDATE ${S}.note SET "deletedAt" = now() WHERE id = '${id(91)}'; UPDATE ${S}.note SET "personId" = '${id(80)}' WHERE "personId" = '${id(81)}' AND id <> '${id(91)}';
+      DELETE FROM ${S}.person WHERE id = '${id(81)}'; UPDATE ${S}.person SET name = 'Anna', email = 'a@x' WHERE id = '${id(80)}'`);
+    await keepMergeAfter(executor, S, g, 'person', id(80));
+    await pg.exec('COMMIT');
+    if (corps) await pg.exec(corps);
+    return g;
+  };
+  geste = await fusionner();
+  constat('fusion : témoin, la fiche absorbée est partie', (await personnes()).length === 2);
+  constat('fusion : annoncée dans la liste', (await listGestures(executor, S))[0].fusion === 'person');
+  rendu = await rendre(geste);
+  constat('fusion défaite : fiches identiques', JSON.stringify(await personnes()) === JSON.stringify(gensAvant), JSON.stringify([rendu, await personnes()]));
+  constat('fusion défaite : notes identiques, le doublon ressorti de la corbeille', JSON.stringify(await notes()) === JSON.stringify(notesAvant), JSON.stringify(await notes()));
+  geste = await fusionner(`UPDATE ${S}.person SET ville = 'Paris', name = 'Anna B.' WHERE id = '${id(80)}'; UPDATE ${S}.note SET "personId" = '${id(82)}' WHERE id = '${id(94)}'`);
+  rendu = await rendre(geste);
+  const gens = await personnes();
+  constat('fusion défaite plus tard : les retouches faites depuis restent', gens[0].ville === 'Paris' && gens[0].name === 'Anna B.' && gens[0].email === null && gens[1].email === 'a@x', JSON.stringify([rendu, gens]));
+  constat('fusion défaite plus tard : une note redonnée à un autre reste à lui', (await notes()).find((n) => n.id === id(94)).personId === id(82));
 
   const champ = await openGesture(executor, S);
   await keepDefinitions(executor, S, champ, [{ table: 'fieldMetadata', ids: [id(20)] }]);

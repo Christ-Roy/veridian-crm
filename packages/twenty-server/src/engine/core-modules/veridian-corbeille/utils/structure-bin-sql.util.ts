@@ -219,6 +219,7 @@ export type KeptGesture = {
   supprimeLe: string;
   contenu: string[];
   fiches: number;
+  fusion: string | null;
 };
 
 const hasBin = async (executor: SqlExecutor, schemaName: string) =>
@@ -240,7 +241,8 @@ export const listGestures = async (
         `SELECT "geste", min("supprimeLe") AS "supprimeLe",
                 coalesce(array_agg(DISTINCT "source" || ' ' || coalesce("donnee"->>'nameSingular', "donnee"->>'name', "donnee"->>'label', "identifiant"))
                   FILTER (WHERE "genre" = 'definition' AND "source" IN ('objectMetadata', 'fieldMetadata', 'view', 'workflow', 'pageLayout', 'role', 'agent')), '{}') AS "contenu",
-                (count(*) FILTER (WHERE "genre" = 'fiche'))::int AS "fiches"
+                (count(*) FILTER (WHERE "genre" IN ('fiche', 'absorbee')))::int AS "fiches",
+                max("source") FILTER (WHERE "genre" = 'absorbee') AS "fusion"
            FROM ${binOf(schemaName)} GROUP BY "geste" ORDER BY 2 DESC LIMIT 200`,
       )
     : [];
@@ -287,7 +289,11 @@ export const restoreGesture = async (
       [gesture, genre, source],
     );
 
-  for (const source of sourcesOf('valeur')) {
+  for (const source of [
+    ...sourcesOf('valeur'),
+    ...sourcesOf('absorbee'),
+    ...sourcesOf('lien'),
+  ]) {
     const table = `${quote(schemaName)}.${quote(source)}`;
     const [{ found }] = await rows<{ found: boolean }>(
       executor,
@@ -298,7 +304,7 @@ export const restoreGesture = async (
     if (!found) {
       throw new StructureRestoreError(
         'table_absente',
-        `${source} was deleted after this field: restore it first`,
+        `${source} was deleted since: restore it first`,
       );
     }
   }
@@ -343,6 +349,16 @@ export const restoreGesture = async (
     valeurs += count;
   }
 
+  for (const source of sourcesOf('absorbee')) {
+    fiches += await undoMerge(
+      executor,
+      schemaName,
+      gesture,
+      source,
+      sourcesOf('lien'),
+    );
+  }
+
   await build(5, 8);
 
   const definitions = await restoreDefinitions(
@@ -356,6 +372,157 @@ export const restoreGesture = async (
   await executor.query(`DELETE FROM ${bin} WHERE "geste" = $1`, [gesture]);
 
   return { definitions, fiches, valeurs };
+};
+
+const storedColumns = async (
+  executor: SqlExecutor,
+  schemaName: string,
+  tableName: string,
+): Promise<string[]> =>
+  (
+    await rows<{ name: string }>(
+      executor,
+      `SELECT column_name AS "name" FROM information_schema.columns
+        WHERE table_schema = $1 AND table_name = $2 AND is_generated = 'NEVER'`,
+      [schemaName, tableName],
+    )
+  ).map(({ name }) => name);
+
+// A merge deletes the absorbed records for good, rewrites the winner and moves the related records: all three are kept.
+export const keepMergeBefore = async (
+  executor: SqlExecutor,
+  schemaName: string,
+  {
+    tableName,
+    absorbedIds,
+    winnerId,
+    links,
+  }: {
+    tableName: string;
+    absorbedIds: string[];
+    winnerId: string;
+    links: { tableName: string; column: string }[];
+  },
+): Promise<string> => {
+  const gesture = await openGesture(executor, schemaName);
+  const bin = binOf(schemaName);
+  const columns = (await storedColumns(executor, schemaName, tableName)).map(
+    (name) => `t.${quote(name)}`,
+  );
+
+  await executor.query(
+    `INSERT INTO ${bin} ("geste", "genre", "source", "identifiant", "donnee")
+     SELECT $1, CASE WHEN t."id" = $4::uuid THEN 'gagnante' ELSE 'absorbee' END, $2, t."id"::text,
+            (SELECT to_jsonb(k) FROM (SELECT ${columns.join(', ')}) k)
+       FROM ${quote(schemaName)}.${quote(tableName)} t WHERE t."id" = ANY($3::uuid[])`,
+    [gesture, tableName, [...absorbedIds, winnerId], winnerId],
+  );
+
+  for (const { tableName: related, column } of links) {
+    await executor.query(
+      `INSERT INTO ${bin} ("geste", "genre", "source", "identifiant", "donnee")
+       SELECT $1, 'lien', $2, t."id"::text, jsonb_build_object('colonne', $3::text, 'avant', t.${quote(column)}, 'deletedAt', t."deletedAt")
+         FROM ${quote(schemaName)}.${quote(related)} t WHERE t.${quote(column)} = ANY($4::uuid[])`,
+      [gesture, related, column, absorbedIds],
+    );
+  }
+
+  return gesture;
+};
+
+export const keepMergeAfter = async (
+  executor: SqlExecutor,
+  schemaName: string,
+  gesture: string,
+  tableName: string,
+  winnerId: string,
+): Promise<void> => {
+  const columns = (await storedColumns(executor, schemaName, tableName)).map(
+    (name) => `t.${quote(name)}`,
+  );
+
+  await executor.query(
+    `INSERT INTO ${binOf(schemaName)} ("geste", "genre", "source", "identifiant", "donnee")
+     SELECT $1, 'fusionnee', $2, t."id"::text, (SELECT to_jsonb(k) FROM (SELECT ${columns.join(', ')}) k)
+       FROM ${quote(schemaName)}.${quote(tableName)} t WHERE t."id" = $3::uuid`,
+    [gesture, tableName, winnerId],
+  );
+};
+
+// What was changed by hand since the merge stays: only what the merge itself wrote is taken back.
+const undoMerge = async (
+  executor: SqlExecutor,
+  schemaName: string,
+  gesture: string,
+  tableName: string,
+  linkedTables: string[],
+): Promise<number> => {
+  const bin = binOf(schemaName);
+  const table = `${quote(schemaName)}.${quote(tableName)}`;
+  const current = new Set(await storedColumns(executor, schemaName, tableName));
+  const rewritten = (
+    await rows<{ name: string }>(
+      executor,
+      `SELECT k.key AS "name"
+         FROM ${bin} b JOIN ${bin} a ON a."geste" = b."geste" AND a."genre" = 'fusionnee' AND a."identifiant" = b."identifiant"
+         JOIN ${table} t ON t."id"::text = b."identifiant", jsonb_each(b."donnee") k
+        WHERE b."geste" = $1 AND b."genre" = 'gagnante' AND k.key NOT IN ('id', 'updatedAt')
+          AND k.value IS DISTINCT FROM a."donnee"->k.key AND to_jsonb(t)->k.key IS NOT DISTINCT FROM a."donnee"->k.key`,
+      [gesture],
+    )
+  ).filter(({ name }) => current.has(name));
+
+  if (rewritten.length > 0) {
+    await executor.query(
+      `UPDATE ${table} t SET ${rewritten.map(({ name }) => `${quote(name)} = r.${quote(name)}`).join(', ')}
+         FROM ${bin} b, jsonb_populate_record(NULL::${table}, b."donnee") r
+        WHERE b."geste" = $1 AND b."genre" = 'gagnante' AND t."id"::text = b."identifiant"`,
+      [gesture],
+    );
+  }
+
+  const names = (
+    await rows<{ name: string }>(
+      executor,
+      `SELECT DISTINCT jsonb_object_keys("donnee") AS "name" FROM ${bin} WHERE "geste" = $1 AND "genre" = 'absorbee'`,
+      [gesture],
+    )
+  )
+    .filter(({ name }) => current.has(name))
+    .map(({ name }) => quote(name));
+  const [{ count }] = await rows<{ count: number }>(
+    executor,
+    `WITH put AS (INSERT INTO ${table} (${names.join(', ')})
+       SELECT ${names.map((name) => `r.${name}`).join(', ')}
+         FROM ${bin} b, jsonb_populate_record(NULL::${table}, b."donnee") r
+        WHERE b."geste" = $1 AND b."genre" = 'absorbee' RETURNING 1)
+     SELECT count(*)::int AS "count" FROM put`,
+    [gesture],
+  );
+
+  for (const related of linkedTables) {
+    const columns = new Set(await storedColumns(executor, schemaName, related));
+    const moved = await rows<{ name: string }>(
+      executor,
+      `SELECT DISTINCT "donnee"->>'colonne' AS "name" FROM ${bin} WHERE "geste" = $1 AND "genre" = 'lien' AND "source" = $2`,
+      [gesture, related],
+    );
+
+    for (const { name } of moved.filter((column) => columns.has(column.name))) {
+      await executor.query(
+        `UPDATE ${quote(schemaName)}.${quote(related)} t
+            SET ${quote(name)} = (b."donnee"->>'avant')::uuid,
+                "deletedAt" = CASE WHEN b."donnee"->>'deletedAt' IS NULL AND t."deletedAt" = m."supprimeLe" THEN NULL ELSE t."deletedAt" END
+           FROM ${bin} b, ${bin} m
+          WHERE b."geste" = $1 AND b."genre" = 'lien' AND b."source" = $2 AND b."donnee"->>'colonne' = $3
+            AND m."geste" = $1 AND m."genre" = 'gagnante' AND t."id"::text = b."identifiant"
+            AND (t.${quote(name)} IS NULL OR t.${quote(name)}::text IN (m."identifiant", b."donnee"->>'avant'))`,
+        [gesture, related, name],
+      );
+    }
+  }
+
+  return count;
 };
 
 type Link = { child: string; parent: string; column: string; rule: string };

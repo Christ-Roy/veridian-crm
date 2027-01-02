@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Ce qu'une clé d'API supprime (champ, vue, objet et ses fiches) revient à l'identique, lu par l'API (02/01/2027).
+"""Ce qu'une clé d'API supprime ou fusionne (champ, vue, objet, sociétés) revient à l'identique, lu par l'API (02/01/2027).
 
   preuve-restauration-structure.py [--env staging|prod]
 
 Sur un espace d'essai : un objet relié aux sociétés, deux champs, deux fiches, une vue. Le champ part et revient, la vue part et
-revient, puis l'objet part et revient. Après chaque retour, les fiches et les définitions relues par l'API sont celles d'avant,
+revient, puis l'objet part et revient ; deux sociétés fusionnent et se séparent. Après chaque retour, les fiches et les définitions relues par l'API sont celles d'avant,
 et une fiche neuve se crée encore. Témoin : entre les deux, la chose est vraiment partie.
 En prod : hub compte-service run --variable OPERATEUR_BASTION --audience crm -- python3 <ce script> --env prod
 Codes : 0 vrai, 1 faux, 2 non abouti.
@@ -130,6 +130,16 @@ def main():
         constat("objet : sa vue est revenue", revenu(lire_vue, avant_vue))
         neuve = donnees("mutation($d:EssaiRetourCreateInput!){createEssaiRetour(data:$d){id couleur}}", {"d": {"name": "fiche 3", "couleur": "BLEU"}})
         constat("une fiche neuve se crée", neuve["createEssaiRetour"]["couleur"] == "BLEU")
+
+        SOCIETES = "{companies(orderBy:{name:AscNullsFirst},filter:{name:{like:\"Fusion%\"}}){edges{node{id name address{addressCity} people{edges{node{id}}}}}}}"
+        a, b = (donnees("mutation($d:CompanyCreateInput!){createCompany(data:$d){id}}", {"d": d})["createCompany"]["id"]
+                for d in ({"name": "Fusion A"}, {"name": "Fusion B", "address": {"addressCity": "Lyon"}}))
+        donnees("mutation($d:PersonCreateInput!){createPerson(data:$d){id}}", {"d": {"jobTitle": "essai", "companyId": b}})
+        avant = donnees(SOCIETES)
+        donnees("mutation($i:[UUID!]!){mergeCompanies(ids:$i,conflictPriorityIndex:0){id}}", {"i": [a, b]})
+        constat("témoin : une seule société après la fusion", len(donnees(SOCIETES)["companies"]["edges"]) == 1)
+        code, d = rendre()
+        constat("fusion défaite : sociétés et contact identiques", code == 200 and revenu(lambda: donnees(SOCIETES), avant), f"{code} {d}")
         constat("la corbeille est vide", json.loads(c.signe(corbeille, None, "GET")[1]).get("gestes") == [])
         print("PREUVE CONFORME" if ok else "PREUVE ROUGE")
         return 0 if ok else 1
