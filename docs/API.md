@@ -39,7 +39,8 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | `espace:plan` | Pose le plan d'un espace (normalement poussé par le Hub, CONTRAT-BILLING v2). | `POST /api/tenants/update-plan` |
 | `espace:provisionner` | Crée l'espace d'un compte à adresse prouvée (ce que fait le Hub à la première ouverture). | `POST /api/tenants/provision` |
 | `espace:reprendre` | Lève la suspension d'un espace. | `POST /api/tenants/resume` |
-| `espace:supprimer` | Supprime un espace (irréversible) : --confirm <tenant> une seconde fois. | `DELETE /api/tenants/:tenantId` |
+| `espace:restaurer` | Rend un espace supprimé en différé, dans son état d'avant. | `POST /api/tenants/:tenantId/restore` |
+| `espace:supprimer` | Supprime un espace : irréversible, ou récupérable avec --differe ; --confirm <tenant> une seconde fois. | `DELETE /api/tenants/:tenantId` |
 | `espace:suspendre` | Suspend un espace : plus aucun accès. | `POST /api/tenants/suspend` |
 | `jetable:creer` | Espace jetable (en prod par le Hub, compte de test prouvé) et sa clé Admin rangée. | `POST /api/tenants/provision`<br>`POST /api/sso/issue-magic-link`<br>`GET /api/hub/users`<br>`POST /metadata` |
 | `jetable:retirer` | Supprime un espace créé par jetable:creer (refuse tout autre). | `DELETE /api/tenants/:tenantId`<br>`POST /api/hub/users/sync`<br>`GET /api/hub/users` |
@@ -87,6 +88,7 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | POST | `/api/sso/issue-magic-link` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin agent:grant`, `twenty-admin agent:preuve`, `twenty-admin agent:revoke`, `twenty-admin appliquer`, `twenty-admin compte:mail`, `twenty-admin jetable:creer`, `twenty-admin lien` |
 | DELETE | `/api/tenants/:tenantId` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:supprimer`, `twenty-admin jetable:retirer` |
 | POST | `/api/tenants/:tenantId/remove-member` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin membre:retirer` |
+| POST | `/api/tenants/:tenantId/restore` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:restaurer` |
 | POST | `/api/tenants/:tenantId/sync-member` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin membre:synchroniser` |
 | POST | `/api/tenants/provision` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:provisionner`, `twenty-admin jetable:creer` |
 | POST | `/api/tenants/resume` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:reprendre` |

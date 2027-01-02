@@ -23,6 +23,9 @@ import { VeridianHubOrganisationService } from 'src/engine/core-modules/veridian
 import { VeridianHubRoleService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-role.service';
 import { VeridianHubApiKeyService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-api-key.service';
 import { VeridianHubPlatformAdminService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-platform-admin.service';
+import { VeridianRetraitService } from 'src/engine/core-modules/veridian-retrait/services/veridian-retrait.service';
+import { type RetraitDemande } from 'src/engine/core-modules/veridian-retrait/types/retrait.type';
+import { readRetraitDemande } from 'src/engine/core-modules/veridian-retrait/veridian-retrait.constant';
 import {
   WorkspaceException,
   WorkspaceExceptionCode,
@@ -134,6 +137,7 @@ export class VeridianHubSsoController {
     private readonly veridianHubPlatformAdminService: VeridianHubPlatformAdminService,
     private readonly veridianAppsDeBaseService: VeridianAppsDeBaseService,
     private readonly veridianHubApiKeyService: VeridianHubApiKeyService,
+    private readonly veridianRetraitService: VeridianRetraitService,
   ) {}
 
   private readonly signatureLogger = new Logger('VeridianHubSignature');
@@ -1018,20 +1022,54 @@ export class VeridianHubSsoController {
     });
   }
 
+  // CONTRAT-HUB §5 and §5.8.7. An empty body erases at once, as before the signal.
   @Delete('api/tenants/:tenantId')
   async deleteTenant(
     @Param('tenantId') tenantId: string,
     @Req() request: RawBodyRequest<Request>,
     @Res() response: Response,
   ) {
-    if (!(await this.isAuthenticHubCall(request, response, Buffer.alloc(0)))) {
+    if (
+      !(await this.isAuthenticHubCall(
+        request,
+        response,
+        request.rawBody ?? Buffer.alloc(0),
+      ))
+    ) {
       return;
     }
 
-    let deleted: boolean;
+    const demande = readRetraitDemande(request.body);
+
+    if (demande === 'invalide') {
+      return this.rejectInvalidBody(response);
+    }
 
     try {
-      deleted = await this.veridianHubSsoService.deleteTenant(tenantId);
+      if (demande.effacement === 'differe') {
+        const retrait = await this.withdrawTenant(tenantId, demande);
+
+        if (retrait.status === 'not_found') {
+          return response.status(404).json({ error: 'tenant_not_found' });
+        }
+
+        if (retrait.status === 'ok') {
+          return response.status(200).json({
+            tenant_id: tenantId,
+            deleted: true,
+            purge_eligible_at: retrait.purgeEligibleAt,
+          });
+        }
+      }
+
+      const deletedLive =
+        await this.veridianHubSsoService.deleteTenant(tenantId);
+      const deletedWithdrawn =
+        await this.veridianRetraitService.effacer(tenantId);
+
+      return deletedLive || deletedWithdrawn
+        ? response.status(200).json({ tenant_id: tenantId, deleted: true })
+        : response.status(404).json({ error: 'tenant_not_found' });
     } catch (error) {
       if (
         error instanceof WorkspaceException &&
@@ -1045,10 +1083,81 @@ export class VeridianHubSsoController {
 
       throw error;
     }
+  }
 
-    return deleted
-      ? response.status(200).json({ tenant_id: tenantId, deleted: true })
-      : response.status(404).json({ error: 'tenant_not_found' });
+  private async withdrawTenant(
+    tenantId: string,
+    demande: RetraitDemande,
+  ): Promise<
+    | { status: 'not_found' | 'rien_a_garder' }
+    | { status: 'ok'; purgeEligibleAt: string }
+  > {
+    const noted = await this.veridianRetraitService.noter(tenantId, demande);
+
+    if (noted.status === 'deja_retire') {
+      return { status: 'ok', purgeEligibleAt: noted.purgeEligibleAt };
+    }
+
+    if (noted.status !== 'note') {
+      return { status: noted.status };
+    }
+
+    const cut = await this.veridianHubSuspensionService.suspend(
+      tenantId,
+      'admin_action',
+    );
+
+    if (cut.status !== 'ok') {
+      return { status: 'rien_a_garder' };
+    }
+
+    await this.veridianRetraitService.masquer(tenantId);
+
+    return { status: 'ok', purgeEligibleAt: noted.purgeEligibleAt };
+  }
+
+  @Post('api/tenants/:tenantId/restore')
+  async restoreTenant(
+    @Param('tenantId') tenantId: string,
+    @Req() request: RawBodyRequest<Request>,
+    @Res() response: Response,
+  ) {
+    if (
+      !(await this.isAuthenticHubCall(
+        request,
+        response,
+        request.rawBody ?? Buffer.alloc(0),
+      ))
+    ) {
+      return;
+    }
+
+    const retrait = await this.veridianRetraitService.demasquer(tenantId);
+
+    if (retrait.status === 'not_found') {
+      return response.status(404).json({ error: 'tenant_not_found' });
+    }
+
+    if (retrait.status === 'espace_remplace') {
+      return response.status(409).json({ error: 'espace_remplace' });
+    }
+
+    if (!retrait.etaitSuspendu) {
+      const resumed = await this.veridianHubSuspensionService.resume(tenantId);
+
+      if (resumed.status !== 'ok') {
+        return this.rejectSuspension(response, resumed.status);
+      }
+    }
+
+    await this.veridianRetraitService.oublier(tenantId);
+
+    return response.status(200).json({
+      tenant_id: tenantId,
+      workspace_id: retrait.workspaceId,
+      restored: true,
+      status: retrait.etaitSuspendu ? 'suspended' : 'active',
+    });
   }
 
   @Post('api/hub/users/sync')
