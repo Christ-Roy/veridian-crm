@@ -17,6 +17,7 @@ import {
 import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
+import { VeridianWorkspaceDeletionGuardService } from 'src/engine/core-modules/veridian-suppression/services/veridian-workspace-deletion-guard.service';
 
 @Injectable()
 export class PreInstalledAppsService {
@@ -29,6 +30,7 @@ export class PreInstalledAppsService {
     private readonly workspaceIteratorService: WorkspaceIteratorService,
     @InjectMessageQueue(MessageQueue.workspaceQueue)
     private readonly messageQueueService: MessageQueueService,
+    private readonly veridianWorkspaceDeletionGuardService: VeridianWorkspaceDeletionGuardService,
   ) {}
 
   async enqueueInstallOnWorkspace(workspaceId: string): Promise<void> {
@@ -58,10 +60,17 @@ export class PreInstalledAppsService {
     await Promise.allSettled(
       registrations.map(async (registration) => {
         try {
-          await this.applicationInstallService.installApplication({
-            appRegistrationId: registration.id,
-            workspaceId,
-          });
+          await this.veridianWorkspaceDeletionGuardService.runUnlessBeingDeleted(
+            {
+              workspaceId,
+              task: INSTALL_PRE_INSTALLED_APPS_JOB_NAME,
+              callback: () =>
+                this.applicationInstallService.installApplication({
+                  appRegistrationId: registration.id,
+                  workspaceId,
+                }),
+            },
+          );
         } catch (error) {
           this.logger.error(
             `Failed to install pre-installed app "${registration.name}" (${registration.id}) on workspace ${workspaceId}: ${

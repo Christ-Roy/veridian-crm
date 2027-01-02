@@ -10,6 +10,7 @@ import { DEFERRED_WORKSPACE_MIGRATION_ACTION_DURATION_MS_BUCKET_BOUNDARIES } fro
 import { MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { withSharedWorkspaceMetadataLock } from 'src/engine/core-modules/veridian-suppression/utils/workspace-metadata-lock.util';
 import { DeferredWorkspaceMigrationActionEntity } from 'src/engine/metadata-modules/deferred-workspace-migration-action/deferred-workspace-migration-action.entity';
 import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
@@ -133,11 +134,24 @@ export class DeferredWorkspaceMigrationActionRunnerService {
 
     try {
       for (const pendingAction of pendingActions) {
-        const hasSucceeded = await this.claimAndExecute({
-          pendingAction,
-          allFlatEntityMaps,
+        const hasSucceeded = await withSharedWorkspaceMetadataLock(
           deferredActionDataSource,
-        });
+          workspaceId,
+          () =>
+            this.claimAndExecute({
+              pendingAction,
+              allFlatEntityMaps,
+              deferredActionDataSource,
+            }),
+        );
+
+        if (hasSucceeded === 'workspace-being-deleted') {
+          this.logger.log(
+            `Deferred actions stopped: workspace ${workspaceId} is being deleted`,
+          );
+
+          return;
+        }
 
         if (!hasSucceeded) {
           throw new DeferredWorkspaceMigrationActionException(

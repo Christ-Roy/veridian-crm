@@ -119,7 +119,7 @@ done
 # Plage hors périmètre (11/12/2026) : si aucun fichier de la plage n'est dans le périmètre des motifs (le code qu'ils
 # sabotent et les specs qui doivent les attraper), ils ne peuvent rien attraper : ils sont sautés. Une seule source, le
 # tableau `perimetre`, au lieu d'une liste de chemins hors produit tenue à part (deploy/, docs/, .github/, scripts/agpl…).
-perimetre=(scripts/ci packages/twenty-server/src/engine packages/twenty-server/src/modules packages/twenty-front/src packages/twenty-shared/src)
+perimetre=(scripts/ci packages/twenty-server/src/database/typeorm packages/twenty-server/src/engine packages/twenty-server/src/modules packages/twenty-front/src packages/twenty-shared/src)
 hors_produit_pour() {
   local f p plage="$1"
   [ -n "$plage" ] || return 1

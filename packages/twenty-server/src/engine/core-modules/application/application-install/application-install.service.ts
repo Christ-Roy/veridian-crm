@@ -72,6 +72,7 @@ import { MessageQueueService } from 'src/engine/core-modules/message-queue/servi
 import { MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
 import { isApplicationInstallAllowedByVeridian } from 'src/engine/core-modules/veridian-coupures/is-application-install-allowed-by-veridian.util';
+import { VeridianWorkspaceDeletionGuardService } from 'src/engine/core-modules/veridian-suppression/services/veridian-workspace-deletion-guard.service';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 
 @Injectable()
@@ -98,6 +99,7 @@ export class ApplicationInstallService {
     private readonly workspaceCacheService: WorkspaceCacheService,
     private readonly metricsService: MetricsService,
     private readonly eventLogEmitterService: EventLogEmitterService,
+    private readonly veridianWorkspaceDeletionGuardService: VeridianWorkspaceDeletionGuardService,
   ) {}
 
   async installApplication(params: {
@@ -613,6 +615,14 @@ export class ApplicationInstallService {
 
       return application;
     } catch (error) {
+      if (
+        await this.veridianWorkspaceDeletionGuardService.isBeingDeletedOrGone(
+          params.workspaceId,
+        )
+      ) {
+        throw error;
+      }
+
       this.logger.error(
         `Failed to install app ${appRegistration.universalIdentifier}: ${error}`,
       );

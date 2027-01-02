@@ -13,6 +13,7 @@ export const WorkspaceMigrationRunnerExceptionCode = {
   DDL_LOCKED: 'DDL_LOCKED',
   DEFERRED_WORKSPACE_MIGRATION_ACTIONS_IN_PROGRESS:
     'DEFERRED_WORKSPACE_MIGRATION_ACTIONS_IN_PROGRESS',
+  WORKSPACE_BEING_DELETED: 'WORKSPACE_BEING_DELETED',
 } as const;
 
 const getWorkspaceMigrationRunnerExceptionUserFriendlyMessage = (
@@ -26,6 +27,7 @@ const getWorkspaceMigrationRunnerExceptionUserFriendlyMessage = (
     case WorkspaceMigrationRunnerExceptionCode.APPLICATION_NOT_FOUND:
       return msg`Application not found.`;
     case WorkspaceMigrationRunnerExceptionCode.DDL_LOCKED:
+    case WorkspaceMigrationRunnerExceptionCode.WORKSPACE_BEING_DELETED:
       return msg`Workspace schema changes are temporarily locked.`;
     case WorkspaceMigrationRunnerExceptionCode.DEFERRED_WORKSPACE_MIGRATION_ACTIONS_IN_PROGRESS:
       return msg`A previous data model change is still being applied in the background. Please try again in a moment.`;

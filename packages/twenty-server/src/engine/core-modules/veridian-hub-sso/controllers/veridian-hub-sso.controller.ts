@@ -23,6 +23,10 @@ import { VeridianHubOrganisationService } from 'src/engine/core-modules/veridian
 import { VeridianHubRoleService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-role.service';
 import { VeridianHubApiKeyService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-api-key.service';
 import { VeridianHubPlatformAdminService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-platform-admin.service';
+import {
+  WorkspaceException,
+  WorkspaceExceptionCode,
+} from 'src/engine/core-modules/workspace/workspace.exception';
 import { VeridianAppsDeBaseService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-apps-de-base.service';
 import {
   VeridianHubSsoService,
@@ -1024,7 +1028,23 @@ export class VeridianHubSsoController {
       return;
     }
 
-    const deleted = await this.veridianHubSsoService.deleteTenant(tenantId);
+    let deleted: boolean;
+
+    try {
+      deleted = await this.veridianHubSsoService.deleteTenant(tenantId);
+    } catch (error) {
+      if (
+        error instanceof WorkspaceException &&
+        error.code === WorkspaceExceptionCode.APPLICATION_UNINSTALL_IN_PROGRESS
+      ) {
+        return response
+          .setHeader('Retry-After', '10')
+          .status(409)
+          .json({ error: 'workspace_busy' });
+      }
+
+      throw error;
+    }
 
     return deleted
       ? response.status(200).json({ tenant_id: tenantId, deleted: true })

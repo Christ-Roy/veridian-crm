@@ -84,6 +84,8 @@ import {
   WorkspaceDeletionApplicationUninstallJob,
   type WorkspaceDeletionApplicationUninstallJobData,
 } from 'src/engine/core-modules/workspace/jobs/workspace-deletion-application-uninstall.job';
+import { retryOnDeadlock } from 'src/engine/core-modules/veridian-suppression/utils/retry-on-deadlock.util';
+import { getWorkspaceMetadataLockName } from 'src/engine/core-modules/veridian-suppression/utils/workspace-metadata-lock.util';
 import { getWorkspaceApplicationUninstallLockName } from 'src/engine/core-modules/workspace/utils/get-workspace-application-uninstall-lock-name.util';
 import { upsertIframeMediaPermission } from 'src/engine/core-modules/workspace/utils/upsert-iframe-media-permission.util';
 import { WORKSPACE_REACTIVATED_EVENT } from 'src/engine/core-modules/workspace/constants/workspace-reactivated-event.constant';
@@ -126,6 +128,8 @@ import { WorkspaceMigrationValidateBuildAndRunService } from 'src/engine/workspa
 // far longer than a real activation, so an older ONGOING_CREATION is a crashed attempt that may be reclaimed
 const WORKSPACE_ACTIVATION_STALE_LOCK_TIMEOUT_MS = 5 * 60 * 1000;
 const WORKSPACE_APPLICATION_UNINSTALL_RETRY_LIMIT = 3;
+// Below the 10 s query timeout of the core pool, which would abandon the wait without cancelling it.
+const WORKSPACE_METADATA_LOCK_TIMEOUT_MS = 8_000;
 
 @Injectable()
 // oxlint-disable-next-line twenty/inject-workspace-repository
@@ -857,7 +861,7 @@ export class WorkspaceService {
     const advisoryLockResult =
       await this.postgresAdvisoryLockService.tryWithLock(
         getWorkspaceApplicationUninstallLockName(workspace.id),
-        async () => {
+        async (lockSession) => {
           const userWorkspaces = await this.userWorkspaceRepository.find({
             where: {
               workspaceId: workspace.id,
@@ -886,11 +890,29 @@ export class WorkspaceService {
             workspace,
           );
 
+          if (
+            !(await lockSession.waitForLock(
+              getWorkspaceMetadataLockName(workspace.id),
+              WORKSPACE_METADATA_LOCK_TIMEOUT_MS,
+            ))
+          ) {
+            throw new WorkspaceException(
+              `Cannot hard delete workspace ${workspace.id} while its data model is being changed`,
+              WorkspaceExceptionCode.APPLICATION_UNINSTALL_IN_PROGRESS,
+            );
+          }
+
           await this.deleteApplicationRuntimeResourcesBeforeHardDelete(
             workspace.id,
           );
 
-          await this.deleteWorkspaceSyncableMetadataEntities(workspace);
+          await retryOnDeadlock(
+            () => this.deleteWorkspaceSyncableMetadataEntities(workspace),
+            (attempt) =>
+              this.logger.warn(
+                `workspace ${workspace.id}: deadlock while deleting metadata, attempt ${attempt}`,
+              ),
+          );
 
           await this.workspaceSchemaService.deleteWorkspaceDBSchema(
             workspace.id,
@@ -1106,17 +1128,13 @@ export class WorkspaceService {
   ): Promise<string[][]> {
     const CHUNK_SIZE = 50;
 
-    const { flatFieldMetadataMaps } =
-      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
-        {
-          workspaceId,
-          flatMapsKeys: ['flatFieldMetadataMaps'],
-        },
-      );
-
-    const fields = Object.values(
-      flatFieldMetadataMaps.byUniversalIdentifier,
-    ).filter(isDefined);
+    // Read from the table: the cache is refreshed after a migration releases the metadata lock.
+    const fields = await this.coreDataSource
+      .getRepository(FieldMetadataEntity)
+      .find({
+        select: ['id', 'relationTargetFieldMetadataId'],
+        where: { workspaceId },
+      });
 
     if (fields.length === 0) {
       return [];

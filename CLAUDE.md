@@ -5,7 +5,7 @@ Fork de `twentyhq/twenty`, base `twenty/v2.56.1`. Directives techniques de l'amo
 
 ## 1. Vision
 
-- **Le fork est notre logiciel** (Robert, 29/11/2026, remplace le 18/11). Lot 1 : les cartes de verrou Enterprise
+- **Le fork est notre logiciel** (Robert, 29/11). Lot 1 : les cartes de verrou Enterprise
   sortent de l'interface (`scripts/ci/interface-sans-commerce.sh`). Lot 2 : réécriture clean-room dans des fichiers
   neufs, code EE jamais ouvert. Les apps restent dans `veridian-crm-apps`. Tout écart avec l'amont figure dans
   `VERIDIAN-PATCHES.md`, sinon c'est une anomalie.
@@ -22,7 +22,7 @@ Aucune IA tierce (Robert) : `VERIDIAN_AI_DISABLED=true` coupe l'IA, MCP reste.
 L'espace d'un compte prouvé se crée à la **première ouverture** depuis le Hub, ou par `hub app-access … --app twenty`,
 tous deux par `ensureCrmWorkspace` du Hub (provisioning signé). Une signature du Hub sert une fois.
 **Dépôt public** : ni adresse ni liste de failles (rapports : `~/.claude/releves/`).
-**Impersonate natif :** vers un autre espace, ouvre l'emprunt du Hub (13/12).
+**Impersonate natif :** vers un autre espace, emprunt du Hub ; entre collègues, fermé (01/01).
 **Gmail (19/12, VER-296) :** le compositeur natif envoie par le Hub (`gmail.send`), boîte = compte connecté sans jeton. Connexion Google native allumée en prod le 28/12 : elle reprend cette boîte.
 **CLI (15/12) :** `cli/twenty_admin.py` = `twenty-admin` (opérateur) + `veridian-crm` (client). Route neuve = commande ou exemption motivée ; `docs/API.md` généré (`api-reference.py --ecrire`). Espace client par fichier : `appliquer` (`docs/ESPACE-AS-CODE.md`).
 **Coupé (parente, 08/11/2026) :** e-mailing de Twenty (Notifuse fait foi), console Logs (pas de ClickHouse),
@@ -85,27 +85,27 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `preuve-deux-workers.py`, `preuve-mail-worker.py` | jobs, crons, mails joués une fois | kill -9 (28/12) |
 | `api-reference.py`, `test_api_reference.py` | API, CLI, `docs/API.md` alignés, sans fuite admin | 13 sabotages |
 | `adresses-personnes.sh` (pre-push, CI) | aucune adresse de personne dans ce dépôt PUBLIC | trois cas, code 1 |
-| `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation, 3 apps de base, drapeaux à la naissance | jetable, prod (26/11) |
+| `preuve-installation-app.py`, `preuve-apps-de-base.py` | garde d'installation, 3 apps de base, drapeaux à la naissance ; préprod sans apps : `preparer-editeur-preprod.py` | jetable, prod (26/11) |
 | `preuve-integrations-neuf.sh <dossier> [--sans-ouvrir]` | client neuf, prod : clé d'API, liaisons, ajout Mail ; `PARCOURS=cles` : page du Hub | Mail 401 (01/01) |
 | `preuve-cles-api-hub.py <jetable A> <jetable B>`, `mutations-cles-api-hub.sh` | clé du Hub : un espace, coupée, suspendue (VER-276) | 13 sabotages (01/01) |
 | `preuve-editeur-apps.py`, `mutations-editeur-apps.sh`, `-modules-natifs.sh` | seul le jeton d'éditeur publie | sabotages (30/11) |
 | `preuve-stockage-s3.py`, `preuve-piece-jointe.py [--espace]`, `preuve-s3-pod.sh [ns] [pod]` | fichiers et pièces jointes relus sur Garage | ECONNREFUSED (30/11), `PREUVE_S3_SABOTAGE` code 2 |
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
 | `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages |
-| `AiChatConnectClaudeMessage.veridian.spec.tsx`, `mutations-connecter-claude.sh`, `-libelle-mcp.sh` | « Connecter Claude », libellé MCP unique | 8 sabotages (30/11) |
+| `preuve-suppression-installation.py`, `mutations-suppression-espace.sh` | un espace se supprime pendant l'installation de ses apps | ancien code, 12 sabotages (02/01) |
+| `mutations-connecter-claude.sh`, `-libelle-mcp.sh` | « Connecter Claude », libellé MCP unique | 8 sabotages (30/11) |
 | `mutations-naissance.sh`, `preuve-acces-crm.py` | drapeaux natifs, motif d'accès (VER-300) | 9 sabotages |
-| `veridian-hub-oidc/__tests__/*.veridian.spec.ts`, `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
-| `compte-service.veridian.spec.ts`, `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
-| `hub-rest-auth.veridian.spec.ts`, `mutations-jeton-app.sh`, `preuve-jeton-app.sh <hôte>` | jeton d'app du Hub (aud `crm`) : REST, GraphQL, MCP | 10 sabotages, prod (13/12) |
+| `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
+| `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |
+| `mutations-jeton-app.sh`, `preuve-jeton-app.sh <hôte>`, `preuve-organisation-mcp.py` | jeton d'app du Hub (aud `crm`) : REST, GraphQL, MCP, organisation nommée | 17 sabotages, prod (01/01) |
 | `mutations-gmail-hub.sh`, `preuve-tri-mails.sh <jetable>` | Gmail par le Hub ou natif, tri, ajout sans retrait | 50 sabotages |
 | `preuve-ecran-google.sh <dossier> [fr\|en]` | clic « Relier Gmail » → écran Google, langue | prod (30/12) |
 | `capture-sortante.sh <c> <s>` (nœud) | silence réseau | IP directe, code 1 |
-| `workspace-cache-revocation.veridian.spec.ts`, `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12) |
+| `preuve-revocation-cle.py` | révocation propagée aux copies | prod (06/12) |
 
 Codes : 0 vrai, 1 faux, 2 non abouti. Parcours de prod : `parcours-node02.sh <dossier>`.
 
-Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` avant les specs serveur. Session : `POST /metadata`, `credentials: 'include'`,
-`x-twenty-session-cookie: 1`.
+Avec `lourd` : construire `twenty-shared`, `twenty-emails`, `twenty-client-sdk` avant les specs serveur.
 
 ## 5. Construire et déployer
 

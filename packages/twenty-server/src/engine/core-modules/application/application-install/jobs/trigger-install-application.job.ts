@@ -4,6 +4,7 @@ import { Process } from 'src/engine/core-modules/message-queue/decorators/proces
 import { Processor } from 'src/engine/core-modules/message-queue/decorators/processor.decorator';
 import { type MessageQueueJobProgressContext } from 'src/engine/core-modules/message-queue/interfaces/message-queue-job.interface';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
+import { VeridianWorkspaceDeletionGuardService } from 'src/engine/core-modules/veridian-suppression/services/veridian-workspace-deletion-guard.service';
 
 export type TriggerInstallApplicationJobData = {
   applicationRegistrationId: string;
@@ -14,6 +15,7 @@ export type TriggerInstallApplicationJobData = {
 export class TriggerInstallApplicationJob {
   constructor(
     private readonly applicationInstallService: ApplicationInstallService,
+    private readonly veridianWorkspaceDeletionGuardService: VeridianWorkspaceDeletionGuardService,
   ) {}
 
   @Process(TriggerInstallApplicationJob.name)
@@ -22,11 +24,16 @@ export class TriggerInstallApplicationJob {
     { updateProgress }: MessageQueueJobProgressContext,
   ): Promise<void> {
     try {
-      await this.applicationInstallService.installApplication({
-        appRegistrationId: data.applicationRegistrationId,
+      await this.veridianWorkspaceDeletionGuardService.runUnlessBeingDeleted({
         workspaceId: data.workspaceId,
-        hasUserApprovedCapabilities: true,
-        updateProgress,
+        task: TriggerInstallApplicationJob.name,
+        callback: () =>
+          this.applicationInstallService.installApplication({
+            appRegistrationId: data.applicationRegistrationId,
+            workspaceId: data.workspaceId,
+            hasUserApprovedCapabilities: true,
+            updateProgress,
+          }),
       });
     } catch (error) {
       throw toApplicationLifecycleJobError(error);
