@@ -17,6 +17,12 @@ export type PostgresAdvisoryLockResult<T> =
       value: T;
     };
 
+export type PostgresAdvisoryLockWaiter = {
+  waitForLock(lockName: string, timeoutMs: number): Promise<boolean>;
+};
+
+const POSTGRES_LOCK_NOT_AVAILABLE = '55P03';
+
 @Injectable()
 export class PostgresAdvisoryLockService {
   private readonly logger = new Logger(PostgresAdvisoryLockService.name);
@@ -28,7 +34,7 @@ export class PostgresAdvisoryLockService {
 
   async tryWithLock<T>(
     lockName: string,
-    callback: () => Promise<T>,
+    callback: (lockSession: PostgresAdvisoryLockWaiter) => Promise<T>,
   ): Promise<PostgresAdvisoryLockResult<T>> {
     const lockSession = await PostgresAdvisoryLockSession.tryAcquire(
       this.coreDataSource,
@@ -41,7 +47,9 @@ export class PostgresAdvisoryLockService {
       };
     }
 
-    const callbackResult = await this.captureCallbackResult(callback);
+    const callbackResult = await this.captureCallbackResult(() =>
+      callback(lockSession),
+    );
     const cleanupError = await lockSession.unlockAndClose();
 
     if (callbackResult.status === 'rejected') {
@@ -83,6 +91,7 @@ export class PostgresAdvisoryLockService {
 
 class PostgresAdvisoryLockSession {
   private connectionError: Error | undefined;
+  private readonly waitedLockNames: string[] = [];
 
   private readonly handleConnectionError = (error: Error) => {
     this.connectionError ??= error;
@@ -131,11 +140,42 @@ class PostgresAdvisoryLockSession {
     return lockSession;
   }
 
+  // Queued, unlike tryAcquire: while it waits, PostgreSQL refuses any new conflicting try-lock.
+  async waitForLock(lockName: string, timeoutMs: number): Promise<boolean> {
+    await this.connection.query(
+      `SET lock_timeout = ${Math.max(1, Math.trunc(timeoutMs))}`,
+    );
+
+    try {
+      await this.connection.query(
+        'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+        [lockName],
+      );
+      this.waitedLockNames.push(lockName);
+
+      return true;
+    } catch (error) {
+      if ((error as { code?: string }).code === POSTGRES_LOCK_NOT_AVAILABLE) {
+        return false;
+      }
+
+      this.connectionError ??= toError(error);
+
+      throw error;
+    } finally {
+      if (!this.connectionError) {
+        await this.connection.query('RESET lock_timeout');
+      }
+    }
+  }
+
   async unlockAndClose(): Promise<Error | undefined> {
     let unlockError: Error | undefined;
 
     try {
-      await this.unlock();
+      for (const lockName of [...this.waitedLockNames, this.lockName]) {
+        await this.unlock(lockName);
+      }
     } catch (error) {
       unlockError = toError(error);
     }
@@ -154,18 +194,16 @@ class PostgresAdvisoryLockSession {
     return result?.acquired === true;
   }
 
-  private async unlock(): Promise<void> {
+  private async unlock(lockName: string): Promise<void> {
     const {
       rows: [result],
     } = await this.connection.query<{ released: boolean }>(
       `SELECT pg_advisory_unlock(hashtextextended($1, 0)) AS "released"`,
-      [this.lockName],
+      [lockName],
     );
 
     if (result?.released !== true) {
-      throw new Error(
-        `Could not release PostgreSQL advisory lock ${this.lockName}`,
-      );
+      throw new Error(`Could not release PostgreSQL advisory lock ${lockName}`);
     }
   }
 

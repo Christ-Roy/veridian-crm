@@ -3,6 +3,7 @@ import { Process } from 'src/engine/core-modules/message-queue/decorators/proces
 import { Processor } from 'src/engine/core-modules/message-queue/decorators/processor.decorator';
 import { type MessageQueueJobProgressContext } from 'src/engine/core-modules/message-queue/interfaces/message-queue-job.interface';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
+import { VeridianWorkspaceDeletionGuardService } from 'src/engine/core-modules/veridian-suppression/services/veridian-workspace-deletion-guard.service';
 
 export type TriggerUpgradeApplicationJobData = {
   applicationRegistrationId: string;
@@ -14,6 +15,7 @@ export type TriggerUpgradeApplicationJobData = {
 export class TriggerUpgradeApplicationJob {
   constructor(
     private readonly applicationUpgradeService: ApplicationUpgradeService,
+    private readonly veridianWorkspaceDeletionGuardService: VeridianWorkspaceDeletionGuardService,
   ) {}
 
   @Process(TriggerUpgradeApplicationJob.name)
@@ -21,11 +23,16 @@ export class TriggerUpgradeApplicationJob {
     data: TriggerUpgradeApplicationJobData,
     { updateProgress }: MessageQueueJobProgressContext,
   ): Promise<void> {
-    await this.applicationUpgradeService.upgradeApplication({
-      appRegistrationId: data.applicationRegistrationId,
-      targetVersion: data.targetVersion,
+    await this.veridianWorkspaceDeletionGuardService.runUnlessBeingDeleted({
       workspaceId: data.workspaceId,
-      updateProgress,
+      task: TriggerUpgradeApplicationJob.name,
+      callback: () =>
+        this.applicationUpgradeService.upgradeApplication({
+          appRegistrationId: data.applicationRegistrationId,
+          targetVersion: data.targetVersion,
+          workspaceId: data.workspaceId,
+          updateProgress,
+        }),
     });
   }
 }

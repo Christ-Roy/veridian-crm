@@ -5,11 +5,13 @@ import { WorkspaceIteratorModule } from 'src/database/commands/command-runners/w
 import { ApplicationInstallModule } from 'src/engine/core-modules/application/application-install/application-install.module';
 import { ApplicationRegistrationEntity } from 'src/engine/core-modules/application/application-registration/application-registration.entity';
 import { PreInstalledAppsService } from 'src/engine/core-modules/application/pre-installed-apps/pre-installed-apps.service';
+import { VeridianSuppressionModule } from 'src/engine/core-modules/veridian-suppression/veridian-suppression.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([ApplicationRegistrationEntity]),
     ApplicationInstallModule,
+    VeridianSuppressionModule,
     WorkspaceIteratorModule,
   ],
   providers: [PreInstalledAppsService],

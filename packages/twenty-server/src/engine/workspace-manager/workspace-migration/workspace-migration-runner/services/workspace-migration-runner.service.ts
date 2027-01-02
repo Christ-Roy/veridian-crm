@@ -11,6 +11,10 @@ import { WORKSPACE_MIGRATION_DURATION_MS_BUCKET_BOUNDARIES } from 'src/engine/co
 import { MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import {
+  isWorkspaceDeletionWaiting,
+  tryShareWorkspaceMetadataLockInTransaction,
+} from 'src/engine/core-modules/veridian-suppression/utils/workspace-metadata-lock.util';
 import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
 import { AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
 import { getFlatEntityMapsExceptionContext } from 'src/engine/metadata-modules/flat-entity/utils/get-flat-entity-maps-exception-context.util';
@@ -36,6 +40,14 @@ import { getDerivedCacheTriggers } from 'src/engine/workspace-manager/workspace-
 import { getFlatEntityMapsKeysToInvalidateForWorkspaceMigration } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/utils/get-flat-entity-maps-keys-to-invalidate-for-workspace-migration.util';
 import { getMetadataNamesToLoadForWorkspaceMigration } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/utils/get-metadata-names-to-load-for-workspace-migration.util';
 import { buildPreallocatedIdByUniversalIdentifierFromActions } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/utils/build-preallocated-id-by-universal-identifier-from-actions.util';
+
+const WORKSPACE_DELETION_CHECK_INTERVAL_MS = 500;
+
+const buildWorkspaceBeingDeletedException = (workspaceId: string) =>
+  new WorkspaceMigrationRunnerException({
+    message: `Workspace ${workspaceId} is being deleted`,
+    code: WorkspaceMigrationRunnerExceptionCode.WORKSPACE_BEING_DELETED,
+  });
 
 @Injectable()
 export class WorkspaceMigrationRunnerService {
@@ -385,8 +397,31 @@ export class WorkspaceMigrationRunnerService {
     try {
       await queryRunner.query(`SET LOCAL lock_timeout = '8s'`);
 
+      if (
+        !(await tryShareWorkspaceMetadataLockInTransaction(
+          queryRunner,
+          workspaceId,
+        ))
+      ) {
+        throw buildWorkspaceBeingDeletedException(workspaceId);
+      }
+
+      let lastDeletionCheck = performance.now();
+
       for (const action of actions) {
         const actionStart = performance.now();
+
+        if (
+          actionStart - lastDeletionCheck >=
+          WORKSPACE_DELETION_CHECK_INTERVAL_MS
+        ) {
+          if (await isWorkspaceDeletionWaiting(queryRunner, workspaceId)) {
+            throw buildWorkspaceBeingDeletedException(workspaceId);
+          }
+
+          lastDeletionCheck = performance.now();
+        }
+
         const { partialOptimisticCache, metadataEvents, deferredActions } =
           await this.workspaceMigrationRunnerActionHandlerRegistry.executeActionHandler(
             {
@@ -469,6 +504,20 @@ export class WorkspaceMigrationRunnerService {
 
       this.logger.perfTimeEnd('Runner', 'Transaction execution');
     } catch (error) {
+      if (
+        error instanceof WorkspaceMigrationRunnerException &&
+        error.code ===
+          WorkspaceMigrationRunnerExceptionCode.WORKSPACE_BEING_DELETED
+      ) {
+        await queryRunner.rollbackTransaction();
+        this.logger.log(
+          `Migration stopped after ${actionCount} action(s): ${error.message}`,
+          'Runner',
+        );
+
+        throw error;
+      }
+
       this.recordRunPhaseMetric({
         phase: 'action-execution',
         status: 'fail',

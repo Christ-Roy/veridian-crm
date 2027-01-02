@@ -778,7 +778,7 @@ http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
 
 def cmd_app_construire(a):
     """Construit une app par lourd (Node 24). Le CLI publie vers le faux registre local du nœud ; le .tgz et le manifeste
-    sont rapatriés par scp (lourd ne rapatrie rien). Rien ne se construit sur le bastion, aucun identifiant n'entre au nœud."""
+    reviennent par la sortie standard, empreinte vérifiée (lourd ne rapatrie rien). Rien ne se construit sur le bastion, aucun identifiant n'entre au nœud."""
     import base64, tarfile
     dossier, version = _app(a.app)
     nom = json.loads((dossier / "package.json").read_text())["name"]
@@ -794,20 +794,20 @@ def cmd_app_construire(a):
         '> .twenty-out/publish.out 2>&1; R=$?; kill $FAUX 2>/dev/null; '
         'yarn twenty app build --json > .twenty-out/build.json 2>/dev/null && '
         "python3 -c \"import json;json.dump(json.load(open('.twenty-out/build.json'))['data']['manifest'],open('.twenty-out/manifest.json','w'))\"; "
-        'echo PUB=$R; tail -c 600 .twenty-out/publish.out; ls -la .twenty-out'
+        'echo PUB=$R; tail -c 600 .twenty-out/publish.out; echo; '
+        f'echo ==TGZ==; base64 -w 4000 ".twenty-out/{tgz_nom}"; echo ==MANIFESTE==; base64 -w 4000 .twenty-out/manifest.json; echo ==FIN==; '
+        f'sha256sum ".twenty-out/{tgz_nom}" .twenty-out/manifest.json'
     )
-    r = subprocess.run(["lourd", "--sur", "rise", "sh", "-c", cmd], cwd=str(dossier), capture_output=True, text=True, timeout=3600)
-    m = re.search(r"dispatch-\S+,\s+(\S+?)/(\S+?)\s+(?:sur \S+\s+)?:", r.stderr)
-    if not m:
-        raise Echec(f"lourd : job non lancé ({r.stderr[-200:]})", 2)
-    if "PUB=0" not in r.stdout:
-        raise Echec(f"construction de {nom} {version} en échec : {r.stdout[-600:]}", 1)
+    r = subprocess.run(["lourd", "--sans-deps", "sh", "-c", cmd], cwd=str(dossier), capture_output=True, text=True, timeout=3600)
+    recu = re.search(r"==TGZ==\n(.*?)==MANIFESTE==\n(.*?)==FIN==\n([0-9a-f]{64})\s.*?\n([0-9a-f]{64})\s", r.stdout, re.S)
+    if "PUB=0" not in r.stdout or not recu:
+        raise Echec(f"construction de {nom} {version} en échec : {r.stdout.split('==TGZ==')[0][-600:]} {r.stderr[-300:]}", 1)
     dest = _tarball_dossier()
-    distant = f"rise:/home/ubuntu/lourd/{m.group(1)}/{m.group(2)}/.twenty-out"
-    for fichier, cible in ((tgz_nom, tgz_nom), ("manifest.json", f"{nom}-{version}.manifest.json")):
-        q = subprocess.run(["scp", "-q", f"{distant}/{fichier}", str(dest / cible)], capture_output=True, text=True)
-        if q.returncode != 0:
-            raise Echec(f"rapatriement de {fichier} refusé : {q.stderr[-200:]}", 2)
+    for cible, contenu, empreinte in ((tgz_nom, recu[1], recu[3]), (f"{nom}-{version}.manifest.json", recu[2], recu[4])):
+        octets = base64.b64decode("".join(contenu.split()))
+        if hashlib.sha256(octets).hexdigest() != empreinte:
+            raise Echec(f"{cible} : empreinte reçue différente de celle du nœud", 2)
+        (dest / cible).write_bytes(octets)
     chemin = dest / tgz_nom
     with tarfile.open(chemin) as t:
         pkg = next((json.loads(t.extractfile(x).read()) for x in t.getmembers()
