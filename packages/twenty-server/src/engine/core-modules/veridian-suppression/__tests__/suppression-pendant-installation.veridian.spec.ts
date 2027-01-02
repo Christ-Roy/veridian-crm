@@ -320,15 +320,22 @@ describe('suppression d un espace', () => {
 });
 
 describe('attente du verrou par PostgreSQL', () => {
-  const buildLockService = (error?: Error & { code?: string }) => {
+  const buildLockService = (codes: string[] = [], refusals = Infinity) => {
     const queries: string[] = [];
+    let attempts = 0;
     const connection = {
       on: jest.fn(),
       removeListener: jest.fn(),
       query: jest.fn(async (sql: string, parameters?: string[]) => {
         queries.push(sql + (parameters ? ` ${parameters[0]}` : ''));
-        if (error && sql.startsWith('SELECT pg_advisory_lock(')) {
-          throw error;
+        if (sql.startsWith('SELECT pg_advisory_lock(') && codes.length > 0) {
+          attempts += 1;
+
+          if (attempts <= refusals) {
+            throw Object.assign(new Error('refus'), {
+              code: codes[(attempts - 1) % codes.length],
+            });
+          }
         }
 
         return { rows: [{ acquired: true, released: true }] };
@@ -356,17 +363,50 @@ describe('attente du verrou par PostgreSQL', () => {
   });
 
   it('dit non au bout du délai, sans perdre la connexion', async () => {
-    const { service, queries, release } = buildLockService(
-      Object.assign(new Error('délai'), { code: '55P03' }),
-    );
+    const { service, queries, release } = buildLockService(['55P03']);
 
     await service.tryWithLock('premier', async (session) =>
       expect(await session.waitForLock('second', 8000)).toBe(false),
     );
     expect(
+      queries.filter((sql) => sql.startsWith('SELECT pg_advisory_lock(')),
+    ).toHaveLength(16);
+    expect(
       queries.filter((sql) => sql.includes('pg_advisory_unlock')),
     ).toHaveLength(1);
     expect(release).toHaveBeenCalledWith();
+  });
+
+  // Production, 02/01/2027 : un index créé sous le verrou attend la fin de la requête qui attend ce verrou.
+  it('attend par tranches, plus courtes que la détection d interblocage', async () => {
+    const { service, queries } = buildLockService(['55P03', '40P01'], 4);
+
+    await service.tryWithLock('premier', async (session) =>
+      expect(await session.waitForLock('second', 8000)).toBe(true),
+    );
+    expect(
+      queries.filter((sql) => sql.startsWith('SELECT pg_advisory_lock(')),
+    ).toHaveLength(5);
+    expect(
+      Number(
+        queries
+          .find((sql) => sql.startsWith('SET lock_timeout = '))
+          ?.split(' = ')[1],
+      ),
+    ).toBeLessThan(1000);
+  });
+
+  it('une vraie panne n est pas prise pour une attente', async () => {
+    const { service, queries } = buildLockService(['57P01']);
+
+    await expect(
+      service.tryWithLock('premier', (session) =>
+        session.waitForLock('second', 8000),
+      ),
+    ).rejects.toThrow('refus');
+    expect(
+      queries.filter((sql) => sql.startsWith('SELECT pg_advisory_lock(')),
+    ).toHaveLength(1);
   });
 });
 

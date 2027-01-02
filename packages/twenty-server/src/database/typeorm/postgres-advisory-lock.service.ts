@@ -21,7 +21,10 @@ export type PostgresAdvisoryLockWaiter = {
   waitForLock(lockName: string, timeoutMs: number): Promise<boolean>;
 };
 
-const POSTGRES_LOCK_NOT_AVAILABLE = '55P03';
+const LOCK_WAIT_SLICE_MS = 500;
+
+// 55P03 lock_not_available, 40P01 deadlock_detected: outside a transaction, the connection stays usable.
+const LOCK_WAIT_RETRYABLE_CODES = ['55P03', '40P01'];
 
 @Injectable()
 export class PostgresAdvisoryLockService {
@@ -140,28 +143,37 @@ class PostgresAdvisoryLockSession {
     return lockSession;
   }
 
-  // Queued, unlike tryAcquire: while it waits, PostgreSQL refuses any new conflicting try-lock.
+  // Queued, unlike tryAcquire: while it waits, PostgreSQL refuses any new conflicting try-lock. In slices shorter than
+  // deadlock_timeout (1 s): a CREATE INDEX CONCURRENTLY run under the lock waits for the end of this very statement.
   async waitForLock(lockName: string, timeoutMs: number): Promise<boolean> {
-    await this.connection.query(
-      `SET lock_timeout = ${Math.max(1, Math.trunc(timeoutMs))}`,
-    );
+    const slices = Math.max(1, Math.ceil(timeoutMs / LOCK_WAIT_SLICE_MS));
+
+    await this.connection.query(`SET lock_timeout = ${LOCK_WAIT_SLICE_MS}`);
 
     try {
-      await this.connection.query(
-        'SELECT pg_advisory_lock(hashtextextended($1, 0))',
-        [lockName],
-      );
-      this.waitedLockNames.push(lockName);
+      for (let slice = 0; slice < slices; slice++) {
+        try {
+          await this.connection.query(
+            'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+            [lockName],
+          );
+          this.waitedLockNames.push(lockName);
 
-      return true;
-    } catch (error) {
-      if ((error as { code?: string }).code === POSTGRES_LOCK_NOT_AVAILABLE) {
-        return false;
+          return true;
+        } catch (error) {
+          if (
+            !LOCK_WAIT_RETRYABLE_CODES.includes(
+              (error as { code?: string }).code ?? '',
+            )
+          ) {
+            this.connectionError ??= toError(error);
+
+            throw error;
+          }
+        }
       }
 
-      this.connectionError ??= toError(error);
-
-      throw error;
+      return false;
     } finally {
       if (!this.connectionError) {
         await this.connection.query('RESET lock_timeout');

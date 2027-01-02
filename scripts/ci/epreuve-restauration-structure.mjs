@@ -30,6 +30,8 @@ await pg.exec(`
 CREATE SCHEMA core;
 CREATE TABLE core.workspace (id uuid PRIMARY KEY);
 CREATE TABLE core.member (id uuid PRIMARY KEY);
+CREATE TABLE core.application (id uuid PRIMARY KEY, "workspaceId" uuid, "universalIdentifier" uuid, name text);
+CREATE TABLE core."frontComponent" (id uuid PRIMARY KEY, "workspaceId" uuid NOT NULL, "applicationId" uuid REFERENCES core.application ON DELETE CASCADE);
 CREATE TABLE core.role (id uuid PRIMARY KEY, "workspaceId" uuid REFERENCES core.workspace ON DELETE CASCADE);
 CREATE TABLE core."objectMetadata" (id uuid PRIMARY KEY, "workspaceId" uuid NOT NULL REFERENCES core.workspace ON DELETE CASCADE, "nameSingular" text);
 CREATE TABLE core."fieldMetadata" (id uuid PRIMARY KEY, "workspaceId" uuid NOT NULL REFERENCES core.workspace ON DELETE CASCADE, name text, options jsonb,
@@ -180,6 +182,40 @@ try {
   const gens = await personnes();
   constat('fusion défaite plus tard : les retouches faites depuis restent', gens[0].ville === 'Paris' && gens[0].name === 'Anna B.' && gens[0].email === null && gens[1].email === 'a@x', JSON.stringify([rendu, gens]));
   constat('fusion défaite plus tard : une note redonnée à un autre reste à lui', (await notes()).find((n) => n.id === id(94)).personId === id(82));
+
+  const U = id(300);
+  const installer = (n) => pg.exec(`INSERT INTO core.application VALUES ('${id(n)}', '${ESPACE}', '${U}', 'Téléphonie');
+    INSERT INTO core."objectMetadata" ("id", "workspaceId", "nameSingular", "applicationId") VALUES ('${id(n + 1)}', '${ESPACE}', 'appel', '${id(n)}'), ('${id(n + 2)}', '${ESPACE}', 'ligne', '${id(n)}');
+    CREATE TABLE ${S}._ligne (id uuid PRIMARY KEY, nom text, recherche tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(nom, ''))) STORED);
+    CREATE TABLE ${S}._appel (id uuid PRIMARY KEY, duree int NOT NULL DEFAULT 0, "ligneId" uuid REFERENCES ${S}._ligne(id) ON DELETE SET NULL, "personId" uuid REFERENCES ${S}.person(id) ON DELETE SET NULL);
+    ALTER TABLE ${S}.person ADD COLUMN "ligneId" uuid REFERENCES ${S}._ligne(id) ON DELETE SET NULL`);
+  await pg.exec(`ALTER TABLE core."objectMetadata" ADD COLUMN "applicationId" uuid REFERENCES core.application ON DELETE CASCADE`);
+  await installer(301);
+  await pg.exec(`INSERT INTO ${S}._ligne VALUES ('${id(320)}', 'pro'); INSERT INTO ${S}._appel VALUES ('${id(321)}', 42, '${id(320)}', '${id(80)}'), ('${id(322)}', 7, '${id(320)}', '${id(82)}');
+    UPDATE ${S}.person SET "ligneId" = '${id(320)}' WHERE id = '${id(80)}'`);
+  const appels = async () => JSON.stringify([(await pg.query(`SELECT * FROM ${S}._appel ORDER BY id`)).rows, (await pg.query(`SELECT * FROM ${S}._ligne ORDER BY id`)).rows, (await pg.query(`SELECT "ligneId" FROM ${S}.person WHERE id = '${id(80)}'`)).rows]);
+  const appelsAvant = await appels();
+  geste = await openGesture(executor, S);
+  await keepDefinitions(executor, S, geste, [{ table: 'objectMetadata', ids: [id(302), id(303)] }]);
+  await keepRecords(executor, S, geste, '_appel');
+  await keepRecords(executor, S, geste, '_ligne');
+  await keepRecords(executor, S, geste, 'person', ['ligneId']);
+  await pg.exec(`ALTER TABLE ${S}.person DROP COLUMN "ligneId"; DROP TABLE ${S}._appel; DROP TABLE ${S}._ligne; DELETE FROM core.application`);
+  constat('app : nommée dans la liste', (await listGestures(executor, S))[0].apps.join() === 'Téléphonie');
+  rendu = await rendre(geste);
+  constat('app désinstallée : refusée, avec son nom', rendu.erreur === 'app_a_reinstaller' && rendu.message === 'Téléphonie', JSON.stringify(rendu));
+  constat('app désinstallée : la copie reste', (await listGestures(executor, S)).length === 1);
+  await installer(310);
+  rendu = await rendre(geste);
+  constat('app réinstallée : 3 fiches et 1 lien rendus', rendu.fiches === 3 && rendu.valeurs === 1, JSON.stringify(rendu));
+  constat('app réinstallée : fiches et liens identiques', (await appels()) === appelsAvant, await appels());
+
+  await pg.exec(`INSERT INTO core."frontComponent" VALUES ('${id(330)}', '${ESPACE}', NULL)`);
+  geste = await openGesture(executor, S);
+  await keepDefinitions(executor, S, geste, [{ table: 'fieldPermission', ids: [id(30)] }]);
+  await pg.exec(`DELETE FROM core."fieldPermission"; DELETE FROM core.role`);
+  constat('rien à rendre : dit, et la copie reste', (await rendre(geste)).erreur === 'rien_a_rendre' && (await listGestures(executor, S)).length === 1);
+  await pg.exec(`DELETE FROM ${S}."_veridianCorbeille"`);
 
   const champ = await openGesture(executor, S);
   await keepDefinitions(executor, S, champ, [{ table: 'fieldMetadata', ids: [id(20)] }]);

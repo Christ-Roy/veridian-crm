@@ -1058,10 +1058,16 @@ def cmd_jetable_retirer(a):
     if email_hub:
         if not email_hub.endswith("@test.veridian.site") or not email_hub.startswith("e2e-jetable-"):
             raise Echec(f"{email_hub} n'est pas un compte jetable : refus", 2)
+        code, texte, _ = c.signe(f"/api/users/by-email?email={quote(email_hub, safe='')}", None, "GET")
+        tenants = [w["tenant_id"] for w in json.loads(texte).get("workspaces", []) if w.get("tenant_id")] if code == 200 else []
         _hub_cmd("delete-tenant", email_hub, "--confirm", "--motif", f"jetable:retirer {a.workspace}")
+        # Un second retrait doit répondre 404 : 200 dit que l'espace avait survécu à son compte (production, 02/01/2027).
+        survivants = [t for t in tenants if c.signe(f"/api/tenants/{quote(t, safe='')}", None, "DELETE")[0] != 404]
         ecrire_creds({}, retirer=[f"{p}_{s}" for s in SUFFIXES + ("JETABLE_HUB_EMAIL",)])
         reste = [u for u in c.utilisateurs() if (u.get("email") or "").lower() == email_hub]
-        info(f"compte Hub {email_hub} retiré ; encore listé au CRM : {bool(reste)}")
+        info(f"compte Hub {email_hub} retiré ; encore listé au CRM : {bool(reste)} ; espaces vérifiés : {len(tenants)}")
+        if survivants or not tenants:
+            raise Echec(f"l'espace avait survécu au retrait du compte : {survivants}" if survivants else "espace d'essai non vérifié", 1 if survivants else 2)
         return 0 if not reste else 1
     tenant, hub_user = v.get(f"{p}_JETABLE_TENANT_ID"), v.get(f"{p}_JETABLE_HUB_USER_ID")
     if not tenant:

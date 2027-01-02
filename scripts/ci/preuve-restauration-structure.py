@@ -4,8 +4,9 @@
   preuve-restauration-structure.py [--env staging|prod]
 
 Sur un espace d'essai : un objet relié aux sociétés, deux champs, deux fiches, une vue. Le champ part et revient, la vue part et
-revient, puis l'objet part et revient ; deux sociétés fusionnent et se séparent. Après chaque retour, les fiches et les définitions relues par l'API sont celles d'avant,
-et une fiche neuve se crée encore. Témoin : entre les deux, la chose est vraiment partie.
+revient, puis l'objet part et revient ; deux sociétés fusionnent et se séparent ; une automatisation part et revient ; l'app
+Téléphonie se désinstalle, et ses fiches reviennent une fois l'app réinstallée. Après chaque retour, les fiches et les
+définitions relues par l'API sont celles d'avant, et une fiche neuve se crée encore. Témoin : la chose est vraiment partie.
 En prod : hub compte-service run --variable OPERATEUR_BASTION --audience crm -- python3 <ce script> --env prod
 Codes : 0 vrai, 1 faux, 2 non abouti.
 """
@@ -15,6 +16,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path.home() / ".claude/skills/twenty-cli/bin"))
 import twenty_admin as ta  # noqa: E402
@@ -75,7 +77,11 @@ def main():
             print(f"  lu : {str(lu)[:300]}")
             return False
 
-        corbeille = f"/api/veridian/workspaces/{args.workspace}/corbeille"
+        code, texte, _ = c.signe(f"/api/users/by-email?email={quote(v[f'{pf}_EMAIL'])}", None, "GET")
+        espaces = json.loads(texte).get("workspaces") if code == 200 else None
+        if not espaces or len(espaces) != 1:
+            raise ta.Echec(f"identifiant de l'espace d'essai introuvable ({code})", 2)
+        corbeille = f"/api/veridian/workspaces/{espaces[0].get('workspace_id') or espaces[0].get('id')}/corbeille"
 
         def rendre():
             code, texte, _ = c.signe(corbeille, None, "GET")
@@ -140,6 +146,51 @@ def main():
         constat("témoin : une seule société après la fusion", len(donnees(SOCIETES)["companies"]["edges"]) == 1)
         code, d = rendre()
         constat("fusion défaite : sociétés et contact identiques", code == 200 and revenu(lambda: donnees(SOCIETES), avant), f"{code} {d}")
+
+        _, session, _ = c.session(v[f"{pf}_EMAIL"], args.workspace)
+
+        def membre(chemin, q, var=None):
+            for _ in range(24):
+                try:
+                    return ta._gql_cle(c, url, session, q, var, chemin)
+                except ta.Echec as e:
+                    if "deferred schema action" not in str(e):
+                        raise
+                    time.sleep(5)
+            raise ta.Echec("les actions différées de l'espace d'essai ne finissent pas", 2)
+
+        flux = membre("/graphql", 'mutation{createCoreWorkflow(input:{name:"Essai flux"}){id}}')["createCoreWorkflow"]["id"]
+        versions = lambda: membre("/graphql", "query($i:UUID!){coreWorkflowVersionsByCoreWorkflowId(coreWorkflowId:$i){id}}",
+                                  {"i": flux})["coreWorkflowVersionsByCoreWorkflowId"]
+        avant = versions()
+        membre("/graphql", "mutation($i:[UUID!]!){deleteCoreWorkflows(input:{coreWorkflowIds:$i}){__typename}}", {"i": [flux]})
+        constat("témoin : l'automatisation est partie", bool(avant) and parti(versions))
+        code, d = rendre()
+        constat("automatisation rendue avec sa version", code == 200 and revenu(versions, avant), f"{code} {d}")
+
+        APP = "e3df4b02-559e-4624-b985-3fd49cfd1725"
+        installees = lambda: [a["universalIdentifier"] for a in membre("/metadata", "{findManyApplications{universalIdentifier}}")["findManyApplications"]]
+        for _ in range(24):
+            if APP in installees():
+                break
+            time.sleep(5)
+        else:
+            raise ta.Echec("l'app Téléphonie ne s'est pas installée sur l'espace d'essai", 2)
+        membre("/graphql", "mutation{createAppel(data:{}){id}}")
+        APPELS = "{appels{edges{node{id createdAt}}}}"
+        avant = membre("/graphql", APPELS)
+        membre("/metadata", "mutation($u:String!){uninstallApplication(universalIdentifier:$u)}", {"u": APP})
+        constat("témoin : l'app est désinstallée", APP not in installees())
+        code, d = rendre()
+        constat("app absente : refus qui la nomme", code == 409 and d.get("error") == "app_a_reinstaller" and "Téléphonie" in d.get("detail", ""), f"{code} {d}")
+        membre("/metadata", "mutation($u:String!){installApplication(universalIdentifier:$u){id}}", {"u": APP})
+        for _ in range(36):
+            if APP in installees():
+                break
+            time.sleep(5)
+        code, d = rendre()
+        constat("app réinstallée : ses fiches reviennent", code == 200 and d.get("fiches", 0) >= 1, f"{code} {d}")
+        constat("app : l'appel est identique", revenu(lambda: membre("/graphql", APPELS), avant))
         constat("la corbeille est vide", json.loads(c.signe(corbeille, None, "GET")[1]).get("gestes") == [])
         print("PREUVE CONFORME" if ok else "PREUVE ROUGE")
         return 0 if ok else 1

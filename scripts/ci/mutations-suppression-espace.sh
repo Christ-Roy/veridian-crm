@@ -57,7 +57,12 @@ saboter() {
 saboter "la migration ne prend plus le verrou" "$R" "!(await tryShareWorkspaceMetadataLockInTransaction(" "!(await (async (..._: unknown[]) => true)("
 saboter "la migration ignore la suppression qui attend" "$R" "if (await isWorkspaceDeletionWaiting(queryRunner, workspaceId)) {" "if (false) {"
 saboter "la suppression n'attend plus les migrations" "$W" "            !(await lockSession.waitForLock(" "            !(await (async (..._: unknown[]) => true)("
-saboter "la suppression passe outre un verrou refusé" "$P" "        return false;" "        return true;"
+saboter "la suppression passe outre un verrou refusé" "$P" "      return false;
+    } finally {" "      return true;
+    } finally {"
+saboter "attente d'un bloc, impasse avec un index" "$P" "LOCK_WAIT_SLICE_MS = 500" "LOCK_WAIT_SLICE_MS = 8000"
+saboter "une tranche refusée met fin à l'attente" "$P" "slice < slices; slice++" "slice < 1; slice++"
+saboter "impasse prise pour une panne" "$P" "['55P03', '40P01']" "['55P03']"
 saboter "les actions différées ignorent la suppression" "$D" "await withSharedWorkspaceMetadataLock(" "await (async (_a: unknown, _b: string, f: () => Promise<boolean>): Promise<boolean | string> => f())("
 saboter "espace disparu pris pour vivant" "$L" ")) && (await doesWorkspaceExist(executor, workspaceId));" "));"
 saboter "verrou de session non rendu" "$L" "'SELECT pg_advisory_unlock_shared(hashtextextended(\$1, 0))'," "'SELECT \$1',"
