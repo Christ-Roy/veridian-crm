@@ -15,6 +15,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path.home() / ".claude/skills/twenty-cli/bin"))
 import twenty_admin as ta  # noqa: E402
@@ -75,7 +76,11 @@ def main():
             print(f"  lu : {str(lu)[:300]}")
             return False
 
-        corbeille = f"/api/veridian/workspaces/{args.workspace}/corbeille"
+        code, texte, _ = c.signe(f"/api/users/by-email?email={quote(v[f'{pf}_EMAIL'])}", None, "GET")
+        espaces = json.loads(texte).get("workspaces") if code == 200 else None
+        if not espaces or len(espaces) != 1:
+            raise ta.Echec(f"identifiant de l'espace d'essai introuvable ({code})", 2)
+        corbeille = f"/api/veridian/workspaces/{espaces[0].get('workspace_id') or espaces[0].get('id')}/corbeille"
 
         def rendre():
             code, texte, _ = c.signe(corbeille, None, "GET")
