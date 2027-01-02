@@ -2,6 +2,7 @@ import { Injectable, type NestMiddleware } from '@nestjs/common';
 
 import { type NextFunction, type Request, type Response } from 'express';
 
+import { markRequestAsAutomated } from 'src/engine/core-modules/veridian-corbeille/utils/is-automated-caller.util';
 import { VeridianHubMcpAuthService } from 'src/engine/core-modules/veridian-hub-mcp/services/veridian-hub-mcp-auth.service';
 
 const BEARER_PREFIX = 'Bearer ';
@@ -55,6 +56,7 @@ export class VeridianHubRestAuthMiddleware implements NestMiddleware {
     }
 
     req.headers.authorization = `${BEARER_PREFIX}${result.accessToken}`;
+    markRequestAsAutomated(req);
     next();
   }
 }

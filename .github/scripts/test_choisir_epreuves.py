@@ -34,6 +34,9 @@ class Choix(unittest.TestCase):
         self.assertIn("mutations-emprunt-borne", c.choisir([SRV + "engine/core-modules/veridian-emprunt/services/x.ts"]))
         self.assertIn("mutations-webhook-champs", c.choisir([SRV + "engine/metadata-modules/webhook/jobs/x.ts"]))
 
+    def test_tout_fichier_du_serveur_rejoue_les_types(self):
+        self.assertIn("mutations-types-serveur", c.choisir([SRV + "modules/x/y.ts"]))
+
     def test_un_document_ne_rejoue_rien_d_autre_que_la_survie(self):
         self.assertEqual(c.choisir(["docs/claude/clean-room.md"]), ["patch-survival"])
 

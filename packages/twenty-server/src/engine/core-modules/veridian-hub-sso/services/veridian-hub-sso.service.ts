@@ -1185,7 +1185,10 @@ export class VeridianHubSsoService implements OnApplicationBootstrap {
                        WHERE p."userId" = u.id AND p."workspaceId" IS NULL AND p.key = $1)`
             : 'u.email = $1'
         }
-          AND u."deletedAt" IS NULL AND u.disabled = false`,
+          AND u."deletedAt" IS NULL AND u.disabled = false
+          AND NOT EXISTS (SELECT 1 FROM core."keyValuePair" x
+                           WHERE x."workspaceId" = w.id AND x."userId" IS NULL
+                             AND x.key LIKE 'veridian.hub\\_tenant\\_retire:%')`,
       [
         hubUserId ? hubUserKey(hubUserId) : (email ?? '').toLowerCase(),
         STANDARD_ROLE.admin.universalIdentifier,

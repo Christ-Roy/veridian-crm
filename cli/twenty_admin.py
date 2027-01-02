@@ -1131,8 +1131,21 @@ def cmd_espace_reprendre(a):
 
 def cmd_espace_supprimer(a):
     if a.confirm != a.tenant:
-        raise Echec("irréversible : relancer avec --confirm <le même tenant>", 1)
-    return _route_hub(a, "DELETE", f"/api/tenants/{quote(a.tenant, safe='')}")
+        raise Echec("irréversible sans --differe : relancer avec --confirm <le même tenant>", 1)
+    corps = {"cause": "espace_supprime", "effacement": "differe", "hub_user_id": None} if a.differe else None
+    return _route_hub(a, "DELETE", f"/api/tenants/{quote(a.tenant, safe='')}", corps)
+
+
+def cmd_espace_restaurer(a):
+    return _route_hub(a, "POST", f"/api/tenants/{quote(a.tenant, safe='')}/restore", {})
+
+
+def cmd_corbeille_lister(a):
+    return _route_hub(a, "GET", f"/api/veridian/workspaces/{quote(a.workspace_id, safe='')}/corbeille")
+
+
+def cmd_corbeille_restaurer(a):
+    return _route_hub(a, "POST", f"/api/veridian/workspaces/{quote(a.workspace_id, safe='')}/corbeille/{quote(a.geste, safe='')}/restore", {})
 
 
 def cmd_membre_synchroniser(a):
@@ -1656,8 +1669,16 @@ COMMANDES = [
              [("POST", "/api/tenants/suspend")]),
     Commande("espace:reprendre", "admin", "Lève la suspension d'un espace.", cmd_espace_reprendre, _a(("tenant", {})),
              [("POST", "/api/tenants/resume")]),
-    Commande("espace:supprimer", "admin", "Supprime un espace (irréversible) : --confirm <tenant> une seconde fois.",
-             cmd_espace_supprimer, _a(("tenant", {}), ("--confirm", {"required": True})), [("DELETE", "/api/tenants/:tenantId")]),
+    Commande("espace:supprimer", "admin", "Supprime un espace : irréversible, ou récupérable avec --differe ; --confirm <tenant> une seconde fois.",
+             cmd_espace_supprimer, _a(("tenant", {}), ("--confirm", {"required": True}), ("--differe", {"action": "store_true"})),
+             [("DELETE", "/api/tenants/:tenantId")]),
+    Commande("espace:restaurer", "admin", "Rend un espace supprimé en différé, dans son état d'avant.", cmd_espace_restaurer,
+             _a(("tenant", {})), [("POST", "/api/tenants/:tenantId/restore")]),
+    Commande("corbeille:lister", "admin", "Objets, champs, vues, automatisations et apps supprimés d'un espace, fiches fusionnées, encore récupérables.",
+             cmd_corbeille_lister, _a(("workspace_id", {})), [("GET", "/api/veridian/workspaces/:workspaceId/corbeille")]),
+    Commande("corbeille:restaurer", "admin", "Rend tout ce qu'un geste de suppression ou de fusion a emporté, données comprises.",
+             cmd_corbeille_restaurer, _a(("workspace_id", {}), ("geste", {})),
+             [("POST", "/api/veridian/workspaces/:workspaceId/corbeille/:geste/restore")]),
     Commande("membre:synchroniser", "admin", "Ajoute ou met à jour un membre d'un espace par son tenant (adresse prouvée) : --json.",
              cmd_membre_synchroniser, _a(("tenant", {}), JSON), [("POST", "/api/tenants/:tenantId/sync-member")]),
     Commande("membre:rattacher", "admin", "Rattache un compte du Hub à un espace par son identifiant : --json.",

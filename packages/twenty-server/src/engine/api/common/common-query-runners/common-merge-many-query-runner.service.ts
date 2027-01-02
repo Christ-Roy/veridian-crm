@@ -51,6 +51,11 @@ import { isMorphOrRelationFlatFieldMetadata } from 'src/engine/metadata-modules/
 import { type FlatIndexMetadata } from 'src/engine/metadata-modules/flat-index-metadata/types/flat-index-metadata.type';
 import { FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
 import { assertMutationNotOnRemoteObject } from 'src/engine/metadata-modules/object-metadata/utils/assert-mutation-not-on-remote-object.util';
+import {
+  keepMergeAfter,
+  keepMergeBefore,
+} from 'src/engine/core-modules/veridian-corbeille/utils/structure-bin-sql.util';
+import { getWorkspaceSchemaContextForMigration } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/utils/get-workspace-schema-context-for-migration.util';
 import { type WorkspaceTransactionScope } from 'src/engine/twenty-orm/types/workspace-transaction-scope.type';
 import { resolveEffectiveFlatEntityProperty } from 'src/engine/metadata-modules/overrides/utils/resolve-effective-flat-entity-property.util';
 
@@ -588,9 +593,33 @@ export class CommonMergeManyQueryRunnerService extends CommonBaseQueryRunnerServ
 
     return this.workspaceOrmManager.runInWorkspaceTransaction(
       async (transactionScope) => {
-        for (const relationField of this.getRelationFieldsPointingToCurrentObject(
-          queryRunnerContext,
-        )) {
+        const relationFields =
+          this.getRelationFieldsPointingToCurrentObject(queryRunnerContext);
+        const { workspaceId } = transactionScope;
+        const executor = {
+          query: (sql: string, parameters?: unknown[]) =>
+            transactionScope.executeRawQuery(sql, parameters),
+        };
+        const { schemaName, tableName } = getWorkspaceSchemaContextForMigration(
+          {
+            workspaceId,
+            objectMetadata: flatObjectMetadata,
+          },
+        );
+        const gesture = await keepMergeBefore(executor, schemaName, {
+          tableName,
+          absorbedIds: idsToDelete,
+          winnerId: priorityRecordId,
+          links: relationFields.map(({ objectMetadata, joinColumnName }) => ({
+            tableName: getWorkspaceSchemaContextForMigration({
+              workspaceId,
+              objectMetadata,
+            }).tableName,
+            column: joinColumnName,
+          })),
+        });
+
+        for (const relationField of relationFields) {
           await this.mergeRelatedRecordsIntoPriorityRecord({
             transactionScope,
             relationField,
@@ -646,6 +675,14 @@ export class CommonMergeManyQueryRunnerService extends CommonBaseQueryRunnerServ
             { userFriendlyMessage: STANDARD_ERROR_MESSAGE },
           );
         }
+
+        await keepMergeAfter(
+          executor,
+          schemaName,
+          gesture,
+          tableName,
+          priorityRecordId,
+        );
 
         return updatedRecords[0];
       },

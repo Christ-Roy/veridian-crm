@@ -35,11 +35,14 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | `app:retard` | Détecteur : installations en retard sur la version publiée (0 / 1 / 2). | `POST /metadata` |
 | `appliquer` | Espace as code : applique un fichier YAML ou JSON (membres attendus, plugins, objets, champs, données d'amorce). Rejouable : ne refait que ce qui manque. --a-blanc : le plan seul. | `GET /api/users/by-email`<br>`POST /api/sso/issue-magic-link`<br>`GET /api/hub/users`<br>`POST /metadata`<br>`/rest/*` |
 | `compte:mail` | Profil mail et agenda IMAP, SMTP, CalDAV d'un membre (testé par Twenty avant d'être gardé). | `POST /api/sso/issue-magic-link`<br>`GET /api/hub/users`<br>`POST /metadata` |
+| `corbeille:lister` | Objets, champs, vues, automatisations et apps supprimés d'un espace, fiches fusionnées, encore récupérables. | `GET /api/veridian/workspaces/:workspaceId/corbeille` |
+| `corbeille:restaurer` | Rend tout ce qu'un geste de suppression ou de fusion a emporté, données comprises. | `POST /api/veridian/workspaces/:workspaceId/corbeille/:geste/restore` |
 | `creds:retirer` | Retire du coffre les seules variables nommées d'un espace (aucun appel). | aucun appel au CRM |
 | `espace:plan` | Pose le plan d'un espace (normalement poussé par le Hub, CONTRAT-BILLING v2). | `POST /api/tenants/update-plan` |
 | `espace:provisionner` | Crée l'espace d'un compte à adresse prouvée (ce que fait le Hub à la première ouverture). | `POST /api/tenants/provision` |
 | `espace:reprendre` | Lève la suspension d'un espace. | `POST /api/tenants/resume` |
-| `espace:supprimer` | Supprime un espace (irréversible) : --confirm <tenant> une seconde fois. | `DELETE /api/tenants/:tenantId` |
+| `espace:restaurer` | Rend un espace supprimé en différé, dans son état d'avant. | `POST /api/tenants/:tenantId/restore` |
+| `espace:supprimer` | Supprime un espace : irréversible, ou récupérable avec --differe ; --confirm <tenant> une seconde fois. | `DELETE /api/tenants/:tenantId` |
 | `espace:suspendre` | Suspend un espace : plus aucun accès. | `POST /api/tenants/suspend` |
 | `jetable:creer` | Espace jetable (en prod par le Hub, compte de test prouvé) et sa clé Admin rangée. | `POST /api/tenants/provision`<br>`POST /api/sso/issue-magic-link`<br>`GET /api/hub/users`<br>`POST /metadata` |
 | `jetable:retirer` | Supprime un espace créé par jetable:creer (refuse tout autre). | `DELETE /api/tenants/:tenantId`<br>`POST /api/hub/users/sync`<br>`GET /api/hub/users` |
@@ -87,6 +90,7 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | POST | `/api/sso/issue-magic-link` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin agent:grant`, `twenty-admin agent:preuve`, `twenty-admin agent:revoke`, `twenty-admin appliquer`, `twenty-admin compte:mail`, `twenty-admin jetable:creer`, `twenty-admin lien` |
 | DELETE | `/api/tenants/:tenantId` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:supprimer`, `twenty-admin jetable:retirer` |
 | POST | `/api/tenants/:tenantId/remove-member` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin membre:retirer` |
+| POST | `/api/tenants/:tenantId/restore` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:restaurer` |
 | POST | `/api/tenants/:tenantId/sync-member` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin membre:synchroniser` |
 | POST | `/api/tenants/provision` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:provisionner`, `twenty-admin jetable:creer` |
 | POST | `/api/tenants/resume` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:reprendre` |
@@ -94,6 +98,8 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | POST | `/api/tenants/update-plan` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:plan` |
 | GET | `/api/users/by-email` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin appliquer`, `twenty-admin utilisateur`, `twenty-admin workspaces` |
 | POST | `/api/veridian/workspaces/:workspaceId/attach-member` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin membre:rattacher` |
+| GET | `/api/veridian/workspaces/:workspaceId/corbeille` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin corbeille:lister` |
+| POST | `/api/veridian/workspaces/:workspaceId/corbeille/:geste/restore` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin corbeille:restaurer` |
 | POST | `/apps/veridian/actions/:target/:action` | `packages/twenty-server/src/engine/core-modules/veridian-delegation/controllers/veridian-delegation.controller.ts` | machine : action déléguée d'un composant front ; CLI : outil MCP de l'app ou `rest` |
 | POST | `/apps/veridian/actions/state` | `packages/twenty-server/src/engine/core-modules/veridian-delegation/controllers/veridian-delegation.controller.ts` | machine : composants front des apps déléguées, avec la session du membre ; CLI : outil MCP de l'app |
 | GET | `/auth/hub/connexion` | `packages/twenty-server/src/engine/core-modules/veridian-hub-oidc/controllers/veridian-hub-oidc.controller.ts` | écran : connexion par le Hub (OIDC, code + PKCE) dans le navigateur |
@@ -140,7 +146,7 @@ Servis par `POST /mcp` avec les outils natifs de Twenty (`veridian-crm outils` l
 | `apercu_espace` | Overview of the workspace for the caller: contacts, open opportunities, tasks due today, and what is waiting for them. Counts only what the caller can read. |
 | `api_ecrire` | Create or update records with one GraphQL mutation (create, create many, update, update many by ids). Never deletes: use api_supprimer. Same rights as the member on screen. |
 | `api_lire` | Read records with one GraphQL query on the workspace objects (people, companies, custom objects...): findMany, findOne, groupBy, duplicates, relations included. Same rights as the member on screen. No fragments, no introspection: use get_object_metadata for names. Prefer find_many_* for a simple list. |
-| `api_supprimer` | Delete (trash), destroy (permanent) or merge records with one GraphQL mutation, by ids only, 100 at most. Ask the user first. Same rights as the member on screen. |
+| `api_supprimer` | Delete or destroy records (both go to the trash, kept 30 days, see restore_records) or merge them (final) with one GraphQL mutation, by ids only, 100 at most. Ask the user first. Same rights as the member on screen. |
 | `find_duplicate_records` | Find the records that look like duplicates of given records (ids) or of values about to be created (data). Pass ids or data, not both. Merge with merge_many_*. |
 | `get_my_permissions` | List the role ids and the settings permissions (which of the settings flags are granted) of the caller. Object and field access is read with find_many_* and list_roles. |
 | `get_record_calendar_events` | List the calendar events linked to a record (person, company, opportunity...), like the Calendar tab. Shows what the caller sees on screen, calendar visibility included. |

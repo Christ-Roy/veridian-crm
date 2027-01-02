@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isDefined } from 'twenty-shared/utils';
 import { In, LessThan } from 'typeorm';
 
+import { VERIDIAN_MIN_TRASH_RETENTION_DAYS } from 'src/engine/core-modules/veridian-corbeille/trash-retention.constant';
 import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
 import { TRASH_CLEANUP_BATCH_SIZE } from 'src/engine/trash-cleanup/constants/trash-cleanup-batch-size.constant';
 import { TRASH_CLEANUP_MAX_RECORDS_PER_WORKSPACE } from 'src/engine/trash-cleanup/constants/trash-cleanup-max-records-per-workspace.constant';
@@ -49,7 +50,9 @@ export class TrashCleanupService {
       return 0;
     }
 
-    const cutoffDate = this.calculateCutoffDate(trashRetentionDays);
+    const cutoffDate = this.calculateCutoffDate(
+      Math.max(trashRetentionDays, VERIDIAN_MIN_TRASH_RETENTION_DAYS),
+    );
     let deletedCount = 0;
 
     for (const objectName of objectNames) {

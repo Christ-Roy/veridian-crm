@@ -35,6 +35,8 @@ import { VeridianHubRoleService } from 'src/engine/core-modules/veridian-hub-sso
 import { VeridianHubPlatformAdminService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-platform-admin.service';
 import { VeridianHubSsoService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-sso.service';
 import { VeridianHubSuspensionService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-suspension.service';
+import { VeridianCorbeilleModule } from 'src/engine/core-modules/veridian-corbeille/veridian-corbeille.module';
+import { VeridianRetraitModule } from 'src/engine/core-modules/veridian-retrait/veridian-retrait.module';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { RoleEntity } from 'src/engine/metadata-modules/role/role.entity';
 import { RoleModule } from 'src/engine/metadata-modules/role/role.module';
@@ -76,6 +78,8 @@ import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-
     WorkspaceCacheModule,
     SubscriptionsModule,
     VeridianDelegationModule,
+    VeridianRetraitModule,
+    VeridianCorbeilleModule,
     ApplicationInstallModule,
   ],
   controllers: [VeridianHubSsoController],
