@@ -92,8 +92,8 @@ patche légalement. AGPL : le code du fork reste public, le copyright d'origine 
 | `preuve-stockage-s3.py`, `preuve-piece-jointe.py [--espace]`, `preuve-s3-pod.sh [ns] [pod]` | fichiers et pièces jointes relus sur Garage | ECONNREFUSED (30/11), `PREUVE_S3_SABOTAGE` code 2 |
 | `preuve-csp.py <jetable> --attendu report\|enforce` | CSP (VER-265) : connexion Hub, `onerror` | spec `'unsafe-inline'` |
 | `mutations-initiative-ia.sh` | initiative IA (VER-278) | 10 sabotages |
-| `preuve-suppression-installation.py`, `mutations-suppression-espace.sh` | un espace se supprime pendant l'installation de ses apps | ancien code, 12 sabotages (02/01) |
-| `mutations-connecter-claude.sh`, `-libelle-mcp.sh` | « Connecter Claude », libellé MCP unique | 8 sabotages (30/11) |
+| `preuve-suppression-installation.py` | un espace se supprime pendant l'installation de ses apps | impasse d'index, prod (02/01) |
+| `preuve-corbeille.py`, `preuve-restauration-structure.py`, `preuve-retrait-differe.py` | rien d'effacé par une IA n'est perdu : `corbeille:restaurer`, `espace:restaurer` | prod (02/01) |
 | `mutations-naissance.sh`, `preuve-acces-crm.py` | drapeaux natifs, motif d'accès (VER-300) | 9 sabotages |
 | `mutations-oidc-hub.sh` | OIDC du Hub (VER-275) | 14 sabotages (11/12) |
 | `mutations-compte-service.sh` | jeton de compte de service du Hub, admin seul (VER-283) | 14 sabotages (12/12) |

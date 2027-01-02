@@ -93,6 +93,16 @@ def main():
             code, texte, _ = c.signe(f"{corbeille}/{gestes[0]['geste']}/restore", {}, "POST")
             return code, json.loads(texte or "{}")
 
+        APP = "e3df4b02-559e-4624-b985-3fd49cfd1725"
+        BASE = {APP, "1a1ab23e-60e5-4eca-be1f-718c96055c79", "dccc9944-ddb7-4019-a95d-ec27679f70ba"}
+        installees = lambda: {a["universalIdentifier"] for a in meta("{findManyApplications{universalIdentifier}}")["findManyApplications"]}
+        for _ in range(36):
+            if BASE <= installees():
+                break
+            time.sleep(5)
+        else:
+            raise ta.Echec("les apps de base ne se sont pas installées sur l'espace d'essai", 2)
+
         trier = lambda o: sorted((f["node"]["name"], f["node"]["id"], f["node"]["type"]) for f in o["object"]["fields"]["edges"])
         societe = donnees('mutation{createCompany(data:{name:"Société essai"}){id}}')["createCompany"]["id"]
         modele = meta('{objects(paging:{first:200}){edges{node{id nameSingular}}}}')["objects"]["edges"]
@@ -168,14 +178,6 @@ def main():
         code, d = rendre()
         constat("automatisation rendue avec sa version", code == 200 and revenu(versions, avant), f"{code} {d}")
 
-        APP = "e3df4b02-559e-4624-b985-3fd49cfd1725"
-        installees = lambda: [a["universalIdentifier"] for a in membre("/metadata", "{findManyApplications{universalIdentifier}}")["findManyApplications"]]
-        for _ in range(24):
-            if APP in installees():
-                break
-            time.sleep(5)
-        else:
-            raise ta.Echec("l'app Téléphonie ne s'est pas installée sur l'espace d'essai", 2)
         membre("/graphql", "mutation{createAppel(data:{}){id}}")
         APPELS = "{appels{edges{node{id createdAt}}}}"
         avant = membre("/graphql", APPELS)

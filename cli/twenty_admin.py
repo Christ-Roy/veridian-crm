@@ -1028,10 +1028,27 @@ def _jetable_creer_par_le_hub(a):
     return 0
 
 
+def _attendre_cle(a):
+    """Une clé neuve est refusée moins d'une seconde par le serveur qui ne l'a pas créée (mesuré en production, 02/01/2027)."""
+    url, cle = _cle(a.env, a.workspace)
+    c, suite, fin = Client(a.env), 0, time.time() + 30
+    while suite < 10 and time.time() < fin:
+        try:
+            _gql_cle(c, url, cle, "{companies(first:1){edges{node{id}}}}", None, "/graphql")
+            suite += 1
+        except Echec:
+            suite = 0
+        time.sleep(0.1)
+    if suite < 10:
+        raise Echec(f"la clé de {a.workspace} n'est pas acceptée après 30 s", 2)
+
+
 def cmd_jetable_creer(a):
     """Workspace jetable : en prod par le Hub (compte de test prouvé), en staging par la route signée."""
     if a.env == "prod" and os.environ.get("TWENTY_ADMIN_HMAC") != "1":
-        return _jetable_creer_par_le_hub(a)
+        fait = _jetable_creer_par_le_hub(a)
+        _attendre_cle(a)
+        return fait
     c = Client(a.env)
     import uuid
     horodatage = datetime.now().strftime("%Y%m%d%H%M%S")
@@ -1047,6 +1064,7 @@ def cmd_jetable_creer(a):
     p = prefixe(a.env, a.workspace)
     ecrire_creds({f"{p}_JETABLE_TENANT_ID": tenant, f"{p}_JETABLE_HUB_USER_ID": hub_user})
     info(f"JETABLE {a.workspace} (tenant {tenant}, {email}) : à retirer par jetable:retirer {a.workspace}")
+    _attendre_cle(a)
     return 0
 
 
