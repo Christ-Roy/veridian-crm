@@ -62,6 +62,9 @@ saboter "gagnante non rétablie" "$Q" "  if (rewritten.length > 0) {" "  if (fal
 saboter "retouches écrasées" "$Q" "AND to_jsonb(t)->k.key IS NOT DISTINCT FROM a.\"donnee\"->k.key" ""
 saboter "note redonnée à un autre reprise de force" "$Q" "t.\${quote(name)}::text IN (m.\"identifiant\", b.\"donnee\"->>'avant')" "true"
 saboter "doublon laissé en corbeille" "$Q" "= m.\"supprimeLe\" THEN NULL" "IS NULL THEN NULL"
+saboter "app absente ignorée" "$Q" "  if (owners.some(({ reinstalled }) => !reinstalled)) {" "  if (false) {"
+saboter "liens d'une app réinstallée perdus" "$Q" "    for (const { column, parent } of links) {" "    for (const { column, parent } of [] as typeof links) {"
+saboter "succès annoncé sans rien rendre" "$Q" "  if (definitions + fiches + valeurs === 0) {" "  if (false) {"
 
 echo "$detectes/$total sabotages détectés"
 exit "$rate"

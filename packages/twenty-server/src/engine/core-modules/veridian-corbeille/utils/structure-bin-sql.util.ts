@@ -7,7 +7,12 @@ export type SqlExecutor = {
   query(sql: string, parameters?: unknown[]): Promise<unknown>;
 };
 
-type RestoreFailure = 'geste_inconnu' | 'table_absente' | 'liens_en_cercle';
+type RestoreFailure =
+  | 'geste_inconnu'
+  | 'table_absente'
+  | 'liens_en_cercle'
+  | 'app_a_reinstaller'
+  | 'rien_a_rendre';
 
 export class StructureRestoreError extends Error {
   readonly code: RestoreFailure;
@@ -107,6 +112,15 @@ export const keepDefinitions = async (
       );
     }
   }
+
+  // Uninstalling deletes the application itself right after: its name is what a restore needs to ask for it.
+  await executor.query(
+    `INSERT INTO ${binOf(schemaName)} ("geste", "genre", "source", "identifiant", "donnee")
+     SELECT $1, 'application', 'application', a."id"::text, jsonb_build_object('name', a."name", 'universalIdentifier', a."universalIdentifier")
+       FROM core."application" a
+      WHERE a."id"::text IN (SELECT b."donnee"->>'applicationId' FROM ${binOf(schemaName)} b WHERE b."geste" = $1 AND b."genre" = $2)`,
+    [gesture, 'definition'],
+  );
 };
 
 // Steps: 1 enums, 2 table, 3 columns, 4 data (not here), 5 defaults, 6 keys, 7 links, 8 indexes.
@@ -220,6 +234,7 @@ export type KeptGesture = {
   contenu: string[];
   fiches: number;
   fusion: string | null;
+  apps: string[];
 };
 
 const hasBin = async (executor: SqlExecutor, schemaName: string) =>
@@ -242,7 +257,8 @@ export const listGestures = async (
                 coalesce(array_agg(DISTINCT "source" || ' ' || coalesce("donnee"->>'nameSingular', "donnee"->>'name', "donnee"->>'label', "identifiant"))
                   FILTER (WHERE "genre" = 'definition' AND "source" IN ('objectMetadata', 'fieldMetadata', 'view', 'workflow', 'pageLayout', 'role', 'agent')), '{}') AS "contenu",
                 (count(*) FILTER (WHERE "genre" IN ('fiche', 'absorbee')))::int AS "fiches",
-                max("source") FILTER (WHERE "genre" = 'absorbee') AS "fusion"
+                max("source") FILTER (WHERE "genre" = 'absorbee') AS "fusion",
+                coalesce(array_agg(DISTINCT "donnee"->>'name') FILTER (WHERE "genre" = 'application'), '{}') AS "apps"
            FROM ${binOf(schemaName)} GROUP BY "geste" ORDER BY 2 DESC LIMIT 200`,
       )
     : [];
@@ -265,6 +281,28 @@ export const restoreGesture = async (
 
   if (sources.length === 0) {
     throw new StructureRestoreError('geste_inconnu', 'Nothing kept');
+  }
+
+  const owners = await missingOwners(executor, bin, workspaceId, gesture);
+
+  if (owners.some(({ reinstalled }) => !reinstalled)) {
+    throw new StructureRestoreError(
+      'app_a_reinstaller',
+      owners.map(({ name }) => name).join(', '),
+    );
+  }
+
+  if (owners.length > 0) {
+    const refilled = await refillReinstalledApp(
+      executor,
+      schemaName,
+      gesture,
+      sources,
+    );
+
+    await executor.query(`DELETE FROM ${bin} WHERE "geste" = $1`, [gesture]);
+
+    return { definitions: 0, ...refilled };
   }
 
   const shape = await rows<{ step: number; sql: string }>(
@@ -369,9 +407,141 @@ export const restoreGesture = async (
     sourcesOf('definition'),
   );
 
+  if (definitions + fiches + valeurs === 0) {
+    throw new StructureRestoreError(
+      'rien_a_rendre',
+      'Everything this deletion took depends on something deleted since',
+    );
+  }
+
   await executor.query(`DELETE FROM ${bin} WHERE "geste" = $1`, [gesture]);
 
   return { definitions, fiches, valeurs };
+};
+
+// The owner of what was deleted: of the objects if any, else of the fields, else of everything.
+const missingOwners = (
+  executor: SqlExecutor,
+  bin: string,
+  workspaceId: string,
+  gesture: string,
+) =>
+  rows<{ name: string; reinstalled: boolean }>(
+    executor,
+    `WITH d AS (
+       SELECT b."donnee"->>'applicationId' AS app,
+              CASE b."source" WHEN 'objectMetadata' THEN 1 WHEN 'fieldMetadata' THEN 2 ELSE 3 END AS rank
+         FROM ${bin} b WHERE b."geste" = $1 AND b."genre" = 'definition' AND b."donnee"->>'applicationId' IS NOT NULL
+     )
+     SELECT coalesce(k."donnee"->>'name', o.app) AS "name",
+            EXISTS (SELECT 1 FROM core."application" n
+                     WHERE n."workspaceId" = $2::uuid AND n."universalIdentifier"::text = k."donnee"->>'universalIdentifier') AS "reinstalled"
+       FROM (SELECT DISTINCT app FROM d WHERE rank = (SELECT min(rank) FROM d)) o
+       LEFT JOIN ${bin} k ON k."geste" = $1 AND k."genre" = 'application' AND k."identifiant" = o.app
+      WHERE NOT EXISTS (SELECT 1 FROM core."application" a WHERE a."id"::text = o.app)
+      ORDER BY 1`,
+    [gesture, workspaceId],
+  );
+
+// A reinstalled application has its own definitions, new and complete: only the data comes back. The links are set
+// last, when every record is there, and only towards records that still exist.
+const refillReinstalledApp = async (
+  executor: SqlExecutor,
+  schemaName: string,
+  gesture: string,
+  sources: { genre: string; source: string }[],
+): Promise<{ fiches: number; valeurs: number }> => {
+  const bin = binOf(schemaName);
+  const data = sources.filter(
+    ({ genre }) => genre === 'fiche' || genre === 'valeur',
+  );
+  const plans: {
+    genre: string;
+    source: string;
+    table: string;
+    names: string[];
+    links: { column: string; parent: string }[];
+  }[] = [];
+
+  for (const { genre, source } of data) {
+    const current = new Set(await storedColumns(executor, schemaName, source));
+
+    if (current.size === 0) {
+      throw new StructureRestoreError(
+        'table_absente',
+        `${source} does not exist in the reinstalled application`,
+      );
+    }
+
+    const names = (
+      await rows<{ name: string }>(
+        executor,
+        `SELECT DISTINCT jsonb_object_keys("donnee") AS "name" FROM ${bin} WHERE "geste" = $1 AND "genre" = $2 AND "source" = $3`,
+        [gesture, genre, source],
+      )
+    )
+      .map(({ name }) => name)
+      .filter((name) => current.has(name));
+    const links = await rows<{ column: string; parent: string }>(
+      executor,
+      `SELECT a.attname AS "column", k.confrelid::regclass::text AS "parent"
+         FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+        WHERE k.conrelid = to_regclass($1) AND k.contype = 'f' AND array_length(k.conkey, 1) = 1
+          AND NOT a.attnotnull AND a.attname = ANY($2::text[])`,
+      [`${quote(schemaName)}.${quote(source)}`, names],
+    );
+
+    plans.push({
+      genre,
+      source,
+      table: `${quote(schemaName)}.${quote(source)}`,
+      names,
+      links,
+    });
+  }
+
+  const total = { fiches: 0, valeurs: 0 };
+
+  for (const { genre, source, table, names, links } of plans) {
+    const linked = new Set(links.map(({ column }) => column));
+    const plain = names.filter((name) => !linked.has(name));
+
+    if (plain.length === 0) {
+      continue;
+    }
+
+    const from = `FROM ${bin} b, jsonb_populate_record(NULL::${table}, b."donnee") r WHERE b."geste" = $1 AND b."genre" = $2 AND b."source" = $3`;
+    const [{ count }] = await rows<{ count: number }>(
+      executor,
+      genre === 'fiche'
+        ? `WITH put AS (INSERT INTO ${table} (${plain.map(quote).join(', ')})
+             SELECT ${plain.map((name) => `r.${quote(name)}`).join(', ')} ${from} ON CONFLICT DO NOTHING RETURNING 1)
+           SELECT count(*)::int AS "count" FROM put`
+        : `WITH put AS (UPDATE ${table} t SET ${plain.map((name) => `${quote(name)} = r.${quote(name)}`).join(', ')}
+             ${from} AND t."id"::text = b."identifiant" RETURNING 1)
+           SELECT count(*)::int AS "count" FROM put`,
+      [gesture, genre, source],
+    );
+
+    total[genre === 'fiche' ? 'fiches' : 'valeurs'] += count;
+  }
+
+  for (const { genre, source, table, links } of plans) {
+    for (const { column, parent } of links) {
+      const [{ count }] = await rows<{ count: number }>(
+        executor,
+        `WITH put AS (UPDATE ${table} t SET ${quote(column)} = p."id"
+           FROM ${bin} b JOIN ${parent} p ON p."id"::text = b."donnee"->>$4
+          WHERE b."geste" = $1 AND b."genre" = $2 AND b."source" = $3 AND t."id"::text = b."identifiant" RETURNING 1)
+         SELECT count(*)::int AS "count" FROM put`,
+        [gesture, genre, source, column],
+      );
+
+      total.valeurs += genre === 'valeur' ? count : 0;
+    }
+  }
+
+  return total;
 };
 
 const storedColumns = async (

@@ -98,8 +98,8 @@ const run = async (
     definitions: inserted
       .filter(({ sql }) => sql.includes(`'definition'`))
       .map(({ parameters }) => [parameters[1], parameters[2]]),
-    records: inserted.filter(
-      ({ sql }) => !sql.includes(`'definition'`) && !sql.includes(`'forme'`),
+    records: inserted.filter(({ parameters }) =>
+      ['fiche', 'valeur'].includes(String(parameters[1])),
     ),
   };
 };
