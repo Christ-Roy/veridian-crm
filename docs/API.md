@@ -35,6 +35,8 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | `app:retard` | Détecteur : installations en retard sur la version publiée (0 / 1 / 2). | `POST /metadata` |
 | `appliquer` | Espace as code : applique un fichier YAML ou JSON (membres attendus, plugins, objets, champs, données d'amorce). Rejouable : ne refait que ce qui manque. --a-blanc : le plan seul. | `GET /api/users/by-email`<br>`POST /api/sso/issue-magic-link`<br>`GET /api/hub/users`<br>`POST /metadata`<br>`/rest/*` |
 | `compte:mail` | Profil mail et agenda IMAP, SMTP, CalDAV d'un membre (testé par Twenty avant d'être gardé). | `POST /api/sso/issue-magic-link`<br>`GET /api/hub/users`<br>`POST /metadata` |
+| `corbeille:lister` | Objets, champs, vues, automatisations et apps supprimés d'un espace, encore récupérables. | `GET /api/veridian/workspaces/:workspaceId/corbeille` |
+| `corbeille:restaurer` | Rend tout ce qu'un geste de suppression a emporté, données comprises. | `POST /api/veridian/workspaces/:workspaceId/corbeille/:geste/restore` |
 | `creds:retirer` | Retire du coffre les seules variables nommées d'un espace (aucun appel). | aucun appel au CRM |
 | `espace:plan` | Pose le plan d'un espace (normalement poussé par le Hub, CONTRAT-BILLING v2). | `POST /api/tenants/update-plan` |
 | `espace:provisionner` | Crée l'espace d'un compte à adresse prouvée (ce que fait le Hub à la première ouverture). | `POST /api/tenants/provision` |
@@ -96,6 +98,8 @@ Espace as code : `twenty-admin appliquer <fichier> [--a-blanc]`, format dans `do
 | POST | `/api/tenants/update-plan` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin espace:plan` |
 | GET | `/api/users/by-email` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin appliquer`, `twenty-admin utilisateur`, `twenty-admin workspaces` |
 | POST | `/api/veridian/workspaces/:workspaceId/attach-member` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin membre:rattacher` |
+| GET | `/api/veridian/workspaces/:workspaceId/corbeille` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin corbeille:lister` |
+| POST | `/api/veridian/workspaces/:workspaceId/corbeille/:geste/restore` | `packages/twenty-server/src/engine/core-modules/veridian-hub-sso/controllers/veridian-hub-sso.controller.ts` | `twenty-admin corbeille:restaurer` |
 | POST | `/apps/veridian/actions/:target/:action` | `packages/twenty-server/src/engine/core-modules/veridian-delegation/controllers/veridian-delegation.controller.ts` | machine : action déléguée d'un composant front ; CLI : outil MCP de l'app ou `rest` |
 | POST | `/apps/veridian/actions/state` | `packages/twenty-server/src/engine/core-modules/veridian-delegation/controllers/veridian-delegation.controller.ts` | machine : composants front des apps déléguées, avec la session du membre ; CLI : outil MCP de l'app |
 | GET | `/auth/hub/connexion` | `packages/twenty-server/src/engine/core-modules/veridian-hub-oidc/controllers/veridian-hub-oidc.controller.ts` | écran : connexion par le Hub (OIDC, code + PKCE) dans le navigateur |

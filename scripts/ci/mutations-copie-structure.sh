@@ -45,14 +45,15 @@ saboter() {
 }
 
 K=$B/engine/core-modules/veridian-corbeille/utils/keep-deleted-structure.util.ts
-saboter "les dépendances oubliées" "$K" "      visit(
+Q=$B/engine/core-modules/veridian-corbeille/utils/structure-bin-sql.util.ts
+saboter "les dépendances oubliées" "$Q" "      visit(
         child," "      void (
         child,"
-saboter "boucle sans fin ou doublons" "$K" "const fresh = ids.filter((id) => !known.has(id));" "const fresh = ids.filter((id) => known.size < 3 || !known.has(id));"
-saboter "les fiches d'un objet oubliées" "$K" "    await keep(flatObjectMetadata, 'fiche', undefined);" ""
+saboter "boucle sans fin ou doublons" "$Q" "const fresh = ids.filter((id) => !known.has(id));" "const fresh = ids.filter((id) => known.size < 3 || !known.has(id));"
+saboter "les fiches d'un objet oubliées" "$K" "  for (const flatObjectMetadata of objects) {" "  for (const flatObjectMetadata of [] as FlatObjectMetadata[]) {"
 saboter "les valeurs d'un champ oubliées" "$K" "    if (isDefined(flatObjectMetadata)) {" "    if (false) {"
 saboter "les valeurs copiées deux fois avec l'objet" "$K" "    if (deletedObjectIds.has(flatFieldMetadata.objectMetadataId)) {" "    if (false) {"
-saboter "toute la ligne copiée pour un champ" "$K" "const kept = (columnNames ?? existing).filter" "const kept = existing.filter"
+saboter "toute la ligne copiée pour un champ" "$Q" "columnNames?.includes(name) ?? true" "true"
 saboter "copie lancée sans suppression" "$K" "    if (action.type !== 'delete') {" "    if (false) {"
 
 echo "$detectes/$total sabotages détectés"

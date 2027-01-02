@@ -1,9 +1,7 @@
 import { FieldMetadataType } from 'twenty-shared/types';
 
-import {
-  keepDeletedStructure,
-  STRUCTURE_BIN_TABLE,
-} from 'src/engine/core-modules/veridian-corbeille/utils/keep-deleted-structure.util';
+import { keepDeletedStructure } from 'src/engine/core-modules/veridian-corbeille/utils/keep-deleted-structure.util';
+import { STRUCTURE_BIN_TABLE } from 'src/engine/core-modules/veridian-corbeille/utils/structure-bin-sql.util';
 
 const WORKSPACE_ID = '20202020-1111-4111-8111-111111111111';
 
@@ -46,7 +44,7 @@ const run = async (
     query: async (sql: string, parameters: unknown[] = []) => {
       calls.push({ sql, parameters });
 
-      if (sql.includes('pg_constraint')) {
+      if (sql.startsWith('SELECT child.relname')) {
         return [
           {
             child: 'view',
@@ -67,7 +65,10 @@ const run = async (
       }
 
       if (sql.includes('information_schema.columns')) {
-        return [{ name: 'id' }, { name: 'name' }, { name: 'montant' }];
+        return ['id', 'name', 'montant'].map((name) => ({
+          name,
+          stored: true,
+        }));
       }
 
       return [];
@@ -97,7 +98,9 @@ const run = async (
     definitions: inserted
       .filter(({ sql }) => sql.includes(`'definition'`))
       .map(({ parameters }) => [parameters[1], parameters[2]]),
-    records: inserted.filter(({ sql }) => !sql.includes(`'definition'`)),
+    records: inserted.filter(
+      ({ sql }) => !sql.includes(`'definition'`) && !sql.includes(`'forme'`),
+    ),
   };
 };
 
@@ -146,9 +149,12 @@ describe('copie avant effacement d une structure', () => {
   it('un même geste porte un seul numéro, dans la table de l espace', async () => {
     const { calls, inserted } = await run([['objectMetadata', 'objet-u']]);
 
-    expect(new Set(inserted.map(({ parameters }) => parameters[0])).size).toBe(
-      1,
+    const gestures = inserted.map(({ sql, parameters }) =>
+      sql.includes(`'forme'`) ? parameters[3] : parameters[0],
     );
+
+    expect(gestures.length).toBeGreaterThan(2);
+    expect(new Set(gestures).size).toBe(1);
     expect(calls[0].sql).toContain(`CREATE TABLE IF NOT EXISTS "workspace_`);
     expect(
       inserted.every(({ sql }) => sql.includes(`."${STRUCTURE_BIN_TABLE}"`)),

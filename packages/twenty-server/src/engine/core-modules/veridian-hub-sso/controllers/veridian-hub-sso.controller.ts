@@ -23,6 +23,8 @@ import { VeridianHubOrganisationService } from 'src/engine/core-modules/veridian
 import { VeridianHubRoleService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-role.service';
 import { VeridianHubApiKeyService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-api-key.service';
 import { VeridianHubPlatformAdminService } from 'src/engine/core-modules/veridian-hub-sso/services/veridian-hub-platform-admin.service';
+import { VeridianCorbeilleService } from 'src/engine/core-modules/veridian-corbeille/services/veridian-corbeille.service';
+import { StructureRestoreError } from 'src/engine/core-modules/veridian-corbeille/utils/structure-bin-sql.util';
 import { VeridianRetraitService } from 'src/engine/core-modules/veridian-retrait/services/veridian-retrait.service';
 import { type RetraitDemande } from 'src/engine/core-modules/veridian-retrait/types/retrait.type';
 import { readRetraitDemande } from 'src/engine/core-modules/veridian-retrait/veridian-retrait.constant';
@@ -138,6 +140,7 @@ export class VeridianHubSsoController {
     private readonly veridianAppsDeBaseService: VeridianAppsDeBaseService,
     private readonly veridianHubApiKeyService: VeridianHubApiKeyService,
     private readonly veridianRetraitService: VeridianRetraitService,
+    private readonly veridianCorbeilleService: VeridianCorbeilleService,
   ) {}
 
   private readonly signatureLogger = new Logger('VeridianHubSignature');
@@ -932,6 +935,81 @@ export class VeridianHubSsoController {
     return members === null
       ? response.status(404).json({ error: 'tenant_not_found' })
       : response.status(200).json({ members });
+  }
+
+  @Get('api/veridian/workspaces/:workspaceId/corbeille')
+  async listKeptStructures(
+    @Param('workspaceId') workspaceId: string,
+    @Req() request: RawBodyRequest<Request>,
+    @Res() response: Response,
+  ) {
+    if (
+      !(await this.isAuthenticHubCall(
+        request,
+        response,
+        request.rawBody ?? Buffer.alloc(0),
+      ))
+    ) {
+      return;
+    }
+
+    if (!UUID_PATTERN.test(workspaceId)) {
+      return this.rejectInvalidBody(response);
+    }
+
+    const gestes = await this.veridianCorbeilleService.lister(workspaceId);
+
+    return response.status(200).json({ gestes });
+  }
+
+  @Post('api/veridian/workspaces/:workspaceId/corbeille/:geste/restore')
+  async restoreKeptStructure(
+    @Param('workspaceId') workspaceId: string,
+    @Param('geste') geste: string,
+    @Req() request: RawBodyRequest<Request>,
+    @Res() response: Response,
+  ) {
+    if (
+      !(await this.isAuthenticHubCall(
+        request,
+        response,
+        request.rawBody ?? Buffer.alloc(0),
+      ))
+    ) {
+      return;
+    }
+
+    if (!UUID_PATTERN.test(workspaceId) || !UUID_PATTERN.test(geste)) {
+      return this.rejectInvalidBody(response);
+    }
+
+    try {
+      const restored = await this.veridianCorbeilleService.restaurer(
+        workspaceId,
+        geste,
+      );
+
+      return restored === null
+        ? response.status(409).json({ error: 'workspace_busy' })
+        : response.status(200).json({ geste, restored: true, ...restored });
+    } catch (error) {
+      if (error instanceof StructureRestoreError) {
+        return response
+          .status(error.code === 'geste_inconnu' ? 404 : 409)
+          .json({ error: error.code, detail: error.message });
+      }
+
+      // 23505, 42P07, 42701, 42710: something with the same name or id was created since.
+      if (
+        ['23505', '42P07', '42701', '42710'].includes(
+          (error as { code?: string })?.code ?? '',
+        )
+      ) {
+        return response.status(409).json({ error: 'deja_recree' });
+      }
+
+      throw error;
+    }
   }
 
   @Post('api/veridian/workspaces/:workspaceId/attach-member')

@@ -1140,6 +1140,14 @@ def cmd_espace_restaurer(a):
     return _route_hub(a, "POST", f"/api/tenants/{quote(a.tenant, safe='')}/restore", {})
 
 
+def cmd_corbeille_lister(a):
+    return _route_hub(a, "GET", f"/api/veridian/workspaces/{quote(a.workspace_id, safe='')}/corbeille")
+
+
+def cmd_corbeille_restaurer(a):
+    return _route_hub(a, "POST", f"/api/veridian/workspaces/{quote(a.workspace_id, safe='')}/corbeille/{quote(a.geste, safe='')}/restore", {})
+
+
 def cmd_membre_synchroniser(a):
     return _route_hub(a, "POST", f"/api/tenants/{quote(a.tenant, safe='')}/sync-member", _exiger(a, "hub_user_id", "email"))
 
@@ -1666,6 +1674,11 @@ COMMANDES = [
              [("DELETE", "/api/tenants/:tenantId")]),
     Commande("espace:restaurer", "admin", "Rend un espace supprimé en différé, dans son état d'avant.", cmd_espace_restaurer,
              _a(("tenant", {})), [("POST", "/api/tenants/:tenantId/restore")]),
+    Commande("corbeille:lister", "admin", "Objets, champs, vues, automatisations et apps supprimés d'un espace, encore récupérables.",
+             cmd_corbeille_lister, _a(("workspace_id", {})), [("GET", "/api/veridian/workspaces/:workspaceId/corbeille")]),
+    Commande("corbeille:restaurer", "admin", "Rend tout ce qu'un geste de suppression a emporté, données comprises.",
+             cmd_corbeille_restaurer, _a(("workspace_id", {}), ("geste", {})),
+             [("POST", "/api/veridian/workspaces/:workspaceId/corbeille/:geste/restore")]),
     Commande("membre:synchroniser", "admin", "Ajoute ou met à jour un membre d'un espace par son tenant (adresse prouvée) : --json.",
              cmd_membre_synchroniser, _a(("tenant", {}), JSON), [("POST", "/api/tenants/:tenantId/sync-member")]),
     Commande("membre:rattacher", "admin", "Rattache un compte du Hub à un espace par son identifiant : --json.",
