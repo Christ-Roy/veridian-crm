@@ -28,6 +28,7 @@ import { writeSseEvent } from 'src/engine/api/mcp/utils/write-sse-event.util';
 import { RestApiExceptionFilter } from 'src/engine/api/rest/rest-api-exception.filter';
 import { AuthRestApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-rest-api-exception.filter';
 import { buildWorkspaceAuthContextFromRequest } from 'src/engine/core-modules/auth/utils/build-workspace-auth-context-from-request.util';
+import { markRequestAsAutomated } from 'src/engine/core-modules/veridian-corbeille/utils/is-automated-caller.util';
 import { FlatApiKey } from 'src/engine/core-modules/api-key/types/flat-api-key.type';
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
 import { FlatWorkspace } from 'src/engine/core-modules/workspace/types/flat-workspace.type';
@@ -97,6 +98,8 @@ export class McpCoreController {
       ...(isDefined(mcpMethod) && { 'mcp.method': mcpMethod }),
       ...(isDefined(mcpToolName) && { 'mcp.tool_name': mcpToolName }),
     });
+
+    markRequestAsAutomated(request);
 
     // The guard authenticates after WorkspaceAuthContextMiddleware has run, so the context is built here
     const queryContext: McpCoreQueryContext = {

@@ -20,6 +20,7 @@ import {
   CommonQueryNames,
   DestroyManyQueryArgs,
 } from 'src/engine/api/common/types/common-query-args.type';
+import { isAutomatedCaller } from 'src/engine/core-modules/veridian-corbeille/utils/is-automated-caller.util';
 import { buildColumnsToReturn } from 'src/engine/api/graphql/graphql-query-runner/utils/build-columns-to-return';
 import { assertIsValidUuid } from 'src/engine/api/graphql/workspace-query-runner/utils/assert-is-valid-uuid.util';
 import { FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
@@ -57,7 +58,7 @@ export class CommonDestroyManyQueryRunnerService extends CommonBaseQueryRunnerSe
       queryRunnerContext,
       filter: args.filter,
       columnsToReturn,
-      kind: 'delete',
+      kind: isAutomatedCaller(authContext) ? 'soft-delete' : 'delete',
     });
 
     if (isDefined(args.selectedFieldsResult.relations)) {

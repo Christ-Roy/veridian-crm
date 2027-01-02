@@ -11,6 +11,7 @@ type UserAuthContextInput = {
   workspaceMemberId: NonNullable<RawAuthContext['workspaceMemberId']>;
   workspaceMember: NonNullable<RawAuthContext['workspaceMember']>;
   userSessionVariant: UserSessionVariant;
+  isAutomated?: boolean;
   application?: RawAuthContext['application'];
   agentId?: RawAuthContext['agentId'];
 };
@@ -26,6 +27,7 @@ export const buildUserAuthContext = (
     workspaceMemberId: input.workspaceMemberId,
     workspaceMember: input.workspaceMember,
     userSessionVariant: input.userSessionVariant,
+    ...(input.isAutomated === true ? { isAutomated: true as const } : {}),
     ...(isDefined(input.application) ? { application: input.application } : {}),
     ...(isDefined(input.agentId) ? { agentId: input.agentId } : {}),
   };

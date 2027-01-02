@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 
 import { SentryCronMonitor } from 'src/engine/core-modules/cron/sentry-cron-monitor.decorator';
 import { ExceptionHandlerService } from 'src/engine/core-modules/exception-handler/exception-handler.service';
@@ -11,6 +11,7 @@ import { Process } from 'src/engine/core-modules/message-queue/decorators/proces
 import { Processor } from 'src/engine/core-modules/message-queue/decorators/processor.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
+import { VERIDIAN_MIN_TRASH_RETENTION_DAYS } from 'src/engine/core-modules/veridian-corbeille/trash-retention.constant';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { TRASH_CLEANUP_CRON_PATTERN } from 'src/engine/trash-cleanup/constants/trash-cleanup-cron-pattern.constant';
 import {
@@ -34,6 +35,12 @@ export class TrashCleanupCronJob {
   @Process(TrashCleanupCronJob.name)
   @SentryCronMonitor(TrashCleanupCronJob.name, TRASH_CLEANUP_CRON_PATTERN)
   async handle(): Promise<void> {
+    // The settings page shows what is applied: a shorter retention is raised, at birth or after a change.
+    await this.workspaceRepository.update(
+      { trashRetentionDays: LessThan(VERIDIAN_MIN_TRASH_RETENTION_DAYS) },
+      { trashRetentionDays: VERIDIAN_MIN_TRASH_RETENTION_DAYS },
+    );
+
     const workspaces = await this.getActiveWorkspaces();
 
     if (workspaces.length === 0) {

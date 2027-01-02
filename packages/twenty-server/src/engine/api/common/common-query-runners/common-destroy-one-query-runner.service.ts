@@ -20,6 +20,7 @@ import {
   CommonQueryNames,
   DestroyOneQueryArgs,
 } from 'src/engine/api/common/types/common-query-args.type';
+import { isAutomatedCaller } from 'src/engine/core-modules/veridian-corbeille/utils/is-automated-caller.util';
 import { FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
 import { FlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/flat-field-metadata.type';
 import { FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
@@ -51,7 +52,9 @@ export class CommonDestroyOneQueryRunnerService extends CommonBaseQueryRunnerSer
 
     if (!isDefined(result) || result.length === 0) {
       throw new CommonQueryRunnerException(
-        'Record not found',
+        isAutomatedCaller(queryRunnerContext.authContext)
+          ? 'Record not found, or already in the trash, where it is kept 30 days before it is erased'
+          : 'Record not found',
         CommonQueryRunnerExceptionCode.RECORD_NOT_FOUND,
         {
           userFriendlyMessage: msg`This record does not exist or has been deleted.`,

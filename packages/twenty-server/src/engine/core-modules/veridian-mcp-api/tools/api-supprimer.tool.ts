@@ -14,7 +14,7 @@ import { VERIDIAN_MCP_API_POLICY } from 'src/engine/core-modules/veridian-mcp-ap
   category: ToolCategory.ACTION,
   accessPolicy: VERIDIAN_MCP_API_POLICY,
   description:
-    'Delete (trash), destroy (permanent) or merge records with one GraphQL mutation, by ids only, 100 at most. Ask the user first. Same rights as the member on screen.',
+    'Delete or destroy records (both go to the trash, kept 30 days, see restore_records) or merge them (final) with one GraphQL mutation, by ids only, 100 at most. Ask the user first. Same rights as the member on screen.',
 })
 export class ApiSupprimerTool extends BaseTool<typeof apiToolInputSchema> {
   readonly inputSchema = apiToolInputSchema;

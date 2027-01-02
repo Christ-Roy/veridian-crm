@@ -32,6 +32,8 @@ export interface UserWorkspaceAuthContext extends BaseWorkspaceAuthContext {
   workspaceMember: NonNullable<RawAuthContext['workspaceMember']>;
   // Taken from the request token; contexts rebuilt outside a request are standard
   userSessionVariant: UserSessionVariant;
+  // Veridian: a program acts with the member's own session (Hub token, MCP)
+  isAutomated?: true;
   application?: NonNullable<RawAuthContext['application']>;
   agentId?: string;
   // Set when an AI run narrows the caller to an inline scope

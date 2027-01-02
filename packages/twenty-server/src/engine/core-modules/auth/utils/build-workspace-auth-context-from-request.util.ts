@@ -12,6 +12,7 @@ import { buildApiKeyAuthContext } from 'src/engine/core-modules/auth/utils/build
 import { buildApplicationAuthContext } from 'src/engine/core-modules/auth/utils/build-application-auth-context.util';
 import { buildPendingActivationUserAuthContext } from 'src/engine/core-modules/auth/utils/build-pending-activation-user-auth-context.util';
 import { buildUserAuthContext } from 'src/engine/core-modules/auth/utils/build-user-auth-context.util';
+import { isRequestAutomated } from 'src/engine/core-modules/veridian-corbeille/utils/is-automated-caller.util';
 import { isImpersonating } from 'src/engine/guards/utils/is-impersonating.util';
 
 const getUserSessionVariant = (req: Request): UserSessionVariant => {
@@ -47,6 +48,7 @@ export const buildWorkspaceAuthContextFromRequest = (
       workspaceMemberId: req.workspaceMemberId,
       workspaceMember: req.workspaceMember,
       userSessionVariant: getUserSessionVariant(req),
+      isAutomated: isRequestAutomated(req),
       application: req.application,
       agentId: req.agentId,
     });
