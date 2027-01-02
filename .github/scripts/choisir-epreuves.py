@@ -57,7 +57,8 @@ def choisir(changes):
     for nom in toutes():
         ds = dossiers(nom)
         touche = any(f == f"scripts/ci/{nom}.sh" or f"/{d}/" in f"/{f}" for f in changes for d in ds or [""])
-        if nom == "patch-survival" or not ds or touche:
+        types = nom == "mutations-types-serveur" and any(f.startswith("packages/twenty-server/") for f in changes)
+        if nom == "patch-survival" or not ds or touche or types:
             garde.append(nom)
     return garde
 

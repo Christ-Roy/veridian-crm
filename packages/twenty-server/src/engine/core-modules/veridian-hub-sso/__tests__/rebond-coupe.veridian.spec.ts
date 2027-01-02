@@ -118,6 +118,7 @@ const monter = () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 
   jest

@@ -1134,12 +1134,10 @@ export class VeridianHubSsoController {
 
     const retrait = await this.veridianRetraitService.demasquer(tenantId);
 
-    if (retrait.status === 'not_found') {
-      return response.status(404).json({ error: 'tenant_not_found' });
-    }
-
-    if (retrait.status === 'espace_remplace') {
-      return response.status(409).json({ error: 'espace_remplace' });
+    if (retrait.status !== 'ok') {
+      return retrait.status === 'espace_remplace'
+        ? response.status(409).json({ error: 'espace_remplace' })
+        : response.status(404).json({ error: 'tenant_not_found' });
     }
 
     if (!retrait.etaitSuspendu) {

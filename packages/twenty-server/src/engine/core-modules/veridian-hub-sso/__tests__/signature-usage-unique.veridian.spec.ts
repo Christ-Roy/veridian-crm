@@ -163,6 +163,7 @@ const controleur = (): Porte => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   ) as unknown as Porte;
 };
 
