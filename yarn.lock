@@ -48627,18 +48627,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ws@npm:6.2.8":
-  version: 6.2.8
-  resolution: "ws@npm:6.2.8"
+"ws@npm:6.2.9":
+  version: 6.2.9
+  resolution: "ws@npm:6.2.9"
   dependencies:
     async-limiter: "npm:~1.0.0"
-  checksum: 10c0/129da735261ef796c20c4bd412344e4c986c72ccde9f11d862cd9d6425a5c92eb77ef910d967e9124296f6b3e379701b5bf6521bfd9422c620fdfbc55251157b
+  checksum: 10c0/0a3c089f11b3b0fddfd6a5415620e15ffcac8a3a4eb133c28c277dfb1908e8e85496447773b09e6bc148abc7bb6e2f9a3d472af598f6522534ff0635a5ba2c2c
   languageName: node
   linkType: hard
 
-"ws@npm:7.5.15":
-  version: 7.5.15
-  resolution: "ws@npm:7.5.15"
+"ws@npm:7.5.16":
+  version: 7.5.16
+  resolution: "ws@npm:7.5.16"
   peerDependencies:
     bufferutil: ^4.0.1
     utf-8-validate: ^5.0.2
@@ -48647,7 +48647,7 @@ __metadata:
       optional: true
     utf-8-validate:
       optional: true
-  checksum: 10c0/6ed42f65c38e08e1f190e24ced576831a87696cf0cc98a861de2cc0e55c678232665b22095a81238dcc0c868627b4538d94d949284c704c073d3b2c4f687bb8f
+  checksum: 10c0/936bdd04ea814bbcb45566fc97c344dce3bbad66c95737090b859a1880aafe2461e2372c03bd707dc6fe7cba74874c65b600778bc230e29f2217b04241cd7e5e
   languageName: node
   linkType: hard
 
